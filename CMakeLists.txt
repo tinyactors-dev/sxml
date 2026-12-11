@@ -82,15 +82,12 @@ if(SXML_BUILD_SHARED)
     set_target_properties(sxml PROPERTIES
         VERSION "${PROJECT_VERSION}"
         SOVERSION "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}"
-        MACOSX_RPATH ON)
+        MACOSX_RPATH ON
+        BUILD_WITH_INSTALL_RPATH ON
+        INSTALL_NAME_DIR "@rpath")
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR CMAKE_SYSTEM_NAME STREQUAL "Android")
         target_link_options(sxml PRIVATE
-            "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/cmake/sxml.map"
-            "-Wl,--exclude-libs,ALL")
-    elseif(APPLE)
-        target_link_options(sxml PRIVATE "-Wl,-exported_symbol,_sxml_*")
-    elseif(MINGW)
-        target_link_options(sxml PRIVATE "-Wl,--exclude-libs,ALL")
+            "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/cmake/sxml.map")
     endif()
 else()
     add_library(sxml STATIC ${SXML_SOURCES})

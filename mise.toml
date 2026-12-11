@@ -19,14 +19,46 @@ kotlin = "2.4.21"
 swift = "6.4.3"
 
 [tasks.dist]
-description = "Build the sxml archives of every target, then SHA256SUMS"
+description = "Build the CLI, C library (static + dynamic), and amalgamation archives, then SHA256SUMS"
 depends = [
     "dist:x86_64-linux", "dist:aarch64-linux",
     "dist:x86_64-macos", "dist:aarch64-macos",
     "dist:x86_64-windows", "dist:aarch64-windows",
     "dist:wasm32-wasi",
+    "dist:lib:x86_64-linux", "dist:lib:aarch64-linux",
+    "dist:lib:x86_64-macos", "dist:lib:aarch64-macos",
+    "dist:lib:x86_64-windows", "dist:lib:aarch64-windows",
+    "dist:amalgamation",
 ]
 run = "tools/dist.sh checksums"
+
+[tasks."dist:lib:x86_64-linux"]
+description = "C17 static + shared library archive for Linux on x86_64"
+run = "tools/dist.sh lib x86_64-linux"
+
+[tasks."dist:lib:aarch64-linux"]
+description = "C17 static + shared library archive for Linux on AArch64"
+run = "tools/dist.sh lib aarch64-linux"
+
+[tasks."dist:lib:x86_64-macos"]
+description = "C17 static + shared library archive for macOS on Intel"
+run = "tools/dist.sh lib x86_64-macos"
+
+[tasks."dist:lib:aarch64-macos"]
+description = "C17 static + shared library archive for macOS on Apple silicon"
+run = "tools/dist.sh lib aarch64-macos"
+
+[tasks."dist:lib:x86_64-windows"]
+description = "C17 static + shared library archive for Windows on x86_64"
+run = "tools/dist.sh lib x86_64-windows"
+
+[tasks."dist:lib:aarch64-windows"]
+description = "C17 static + shared library archive for Windows on ARM64"
+run = "tools/dist.sh lib aarch64-windows"
+
+[tasks."dist:amalgamation"]
+description = "Drop-in two-file C17 source amalgamation (sxml.h + sxml.c)"
+run = "tools/dist.sh amalgamation"
 
 [tasks."dist:x86_64-linux"]
 description = "sxml for Linux on x86_64: a static musl executable"
