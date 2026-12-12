@@ -1,41 +1,23 @@
 #!/bin/sh
-# Builds GitHub Release artifacts for the Kotlin binding (dev.tinyactors.sxml):
+# Builds release artifacts for the Kotlin binding (dev.tinyactors.sxml):
 #
 #   tools/dist-kotlin.sh jvm [TARGET...]   sxml-<version>-jvm.jar
 #   tools/dist-kotlin.sh android [ABI...]  sxml-<version>.aar
 #   tools/dist-kotlin.sh all               jvm (+ android if ANDROID_NDK_HOME is set)
 #
-# The JVM JAR bundles compiled Kotlin bytecode, the UCA collation table
-# (dev/tinyactors/sxml/allkeys.txt), and the native JNI shared libraries under
-# META-INF/native/<os>-<arch>/libsxml_kotlin.{so,dylib,dll} so Native.kt loads
-# them automatically with zero -Djava.library.path configuration.
-#
-# Default JVM targets:
-#   x86_64-linux aarch64-linux x86_64-macos aarch64-macos
-#   x86_64-windows aarch64-windows
-#
+# Reuses the shared per-target native build tree from tools/dist-common.sh.
 # Output goes under SXML_DIST_DIRECTORY (default: build/dist).
 
 set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 dist_directory=${SXML_DIST_DIRECTORY:-$repository_root/build/dist}
+dist_script_name="dist-kotlin.sh"
+# shellcheck source=tools/dist-common.sh
+. "$repository_root/tools/dist-common.sh"
+
 all_jvm_targets="x86_64-linux aarch64-linux x86_64-macos aarch64-macos x86_64-windows aarch64-windows"
 all_android_abis="arm64-v8a armeabi-v7a x86_64 x86"
-
-fail() {
-    echo "dist-kotlin.sh: $*" >&2
-    exit 1
-}
-
-read_version() {
-    header="$repository_root/include/sxml/version.h"
-    major=$(sed -n 's/^#define SXML_VERSION_MAJOR \([0-9]*\)$/\1/p' "$header")
-    minor=$(sed -n 's/^#define SXML_VERSION_MINOR \([0-9]*\)$/\1/p' "$header")
-    patch=$(sed -n 's/^#define SXML_VERSION_PATCH \([0-9]*\)$/\1/p' "$header")
-    [ -n "$major" ] && [ -n "$minor" ] && [ -n "$patch" ] || fail "no version in $header"
-    echo "$major.$minor.$patch"
-}
 
 find_jdk_include() {
     if [ -n "${JAVA_HOME:-}" ] && [ -f "$JAVA_HOME/include/jni.h" ]; then
@@ -43,25 +25,16 @@ find_jdk_include() {
         return
     fi
     java_bin=$(command -v java || true)
-    [ -n "$java_bin" ] || fail "java not found (set JAVA_HOME or install a JDK)"
+    [ -n "$java_bin" ] || dist_fail "java not found (set JAVA_HOME or install a JDK)"
     jdk_home=$(cd "$(dirname "$(readlink -f "$java_bin")")/.." && pwd)
-    [ -f "$jdk_home/include/jni.h" ] || fail "jni.h not found under $jdk_home/include"
+    [ -f "$jdk_home/include/jni.h" ] || dist_fail "jni.h not found under $jdk_home/include"
     echo "$jdk_home/include"
 }
 
 find_kotlinc() {
     kotlinc=${SXML_KOTLINC:-$(command -v kotlinc || true)}
-    [ -n "$kotlinc" ] && [ -x "$kotlinc" ] || fail "kotlinc not found (set SXML_KOTLINC or put kotlinc on PATH)"
+    [ -n "$kotlinc" ] && [ -x "$kotlinc" ] || dist_fail "kotlinc not found (set SXML_KOTLINC or put kotlinc on PATH)"
     echo "$kotlinc"
-}
-
-zig_jni_target_of() {
-    case $1 in
-        x86_64-linux | aarch64-linux) echo "$1-gnu.2.28" ;;
-        x86_64-macos | aarch64-macos) echo "$1.11.0" ;;
-        x86_64-windows | aarch64-windows) echo "$1-gnu" ;;
-        *) fail "unknown JVM target '$1'" ;;
-    esac
 }
 
 resource_path_of() {
@@ -72,7 +45,7 @@ resource_path_of() {
         aarch64-macos) echo "META-INF/native/macos-aarch64/libsxml_kotlin.dylib" ;;
         x86_64-windows) echo "META-INF/native/windows-x86_64/libsxml_kotlin.dll" ;;
         aarch64-windows) echo "META-INF/native/windows-aarch64/libsxml_kotlin.dll" ;;
-        *) fail "unknown JVM target '$1'" ;;
+        *) dist_fail "unknown JVM target '$1'" ;;
     esac
 }
 
@@ -120,65 +93,26 @@ compile_kotlin_classes() {
     rm -rf "$classes_dir"
     mkdir -p "$classes_dir"
     # shellcheck disable=SC2046
-    "$kotlinc" -nowarn -jvm-target 17 -d "$classes_dir" \
+    "$kotlinc" -jvm-target 17 -d "$classes_dir" \
         $(find "$repository_root/bindings/kotlin/src/main/kotlin" -name '*.kt' | sort)
     mkdir -p "$classes_dir/dev/tinyactors/sxml"
     cp "$repository_root/third_party/unicode-collation/allkeys.txt" \
         "$classes_dir/dev/tinyactors/sxml/allkeys.txt"
 }
 
-pack_zip_deterministic() {
-    root_dir=$1
-    output_file=$2
-    rm -f "$output_file"
-    python3 - "$root_dir" "$output_file" <<'PY'
-import os, sys, zipfile
-root_dir, out_file = sys.argv[1], sys.argv[2]
-entries = []
-for dirpath, dirnames, filenames in os.walk(root_dir):
-    dirnames.sort()
-    filenames.sort()
-    for name in filenames:
-        full = os.path.join(dirpath, name)
-        arc = os.path.relpath(full, root_dir).replace(os.sep, "/")
-        entries.append((arc, full))
-entries.sort(key=lambda item: item[0])
-with zipfile.ZipFile(out_file, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
-    for arc, full in entries:
-        zi = zipfile.ZipInfo(arc, date_time=(1980, 1, 1, 0, 0, 0))
-        zi.compress_type = zipfile.ZIP_DEFLATED
-        zi.external_attr = 0o644 << 16
-        with open(full, "rb") as f:
-            zf.writestr(zi, f.read())
-PY
-}
-
 build_jni_target() {
     target=$1
     jdk_include=$2
-    build_dir="$dist_directory/build/kotlin-$target"
+    build_dir=$(dist_native_build_dir "$target")
     md_dir="$build_dir/jni-md"
     prepare_jni_md_dir "$target" "$md_dir"
     echo "== kotlin-jni $target"
-    strip_flag=""
-    case $target in
-        *-linux | *-windows) strip_flag="-DCMAKE_SHARED_LINKER_FLAGS=-s" ;;
-    esac
-    cmake -S "$repository_root" -B "$build_dir" -G Ninja \
-        -DCMAKE_TOOLCHAIN_FILE="$repository_root/cmake/toolchains/zig.cmake" \
-        -DSXML_ZIG_TARGET="$(zig_jni_target_of "$target")" \
-        -DCMAKE_BUILD_TYPE=Release \
-        -DSXML_BUILD_TESTS=OFF \
-        -DSXML_BUILD_APPS=OFF \
-        -DSXML_JNI_INCLUDE_DIRS="$jdk_include;$md_dir" \
-        ${strip_flag:+"$strip_flag"} \
-        >/dev/null
-    cmake --build "$build_dir" --target sxml_kotlin
+    dist_build_native_targets "$target" "-DSXML_JNI_INCLUDE_DIRS=$jdk_include;$md_dir" sxml_kotlin
 }
 
 built_jni_file() {
     target=$1
-    build_dir="$dist_directory/build/kotlin-$target/bindings/kotlin"
+    build_dir="$(dist_native_build_dir "$target")/bindings/kotlin"
     case $target in
         *-linux) echo "$build_dir/libsxml_kotlin.so" ;;
         *-macos) echo "$build_dir/libsxml_kotlin.dylib" ;;
@@ -211,17 +145,15 @@ EOF
     for target in $targets; do
         build_jni_target "$target" "$jdk_include"
         built=$(built_jni_file "$target")
-        [ -f "$built" ] || fail "missing JNI library $built"
+        [ -f "$built" ] || dist_fail "missing JNI library $built"
         res_path=$(resource_path_of "$target")
         mkdir -p "$stage/$(dirname "$res_path")"
         cp "$built" "$stage/$res_path"
     done
 
     out_jar="$dist_directory/sxml-$version-jvm.jar"
-    mkdir -p "$dist_directory"
-    pack_zip_deterministic "$stage" "$out_jar"
+    pack_zip_deterministic "$stage" "." "$out_jar"
     rm -rf "$stage"
-    echo "dist-kotlin.sh: $out_jar"
 }
 
 build_android() {
@@ -238,11 +170,9 @@ build_android() {
     mkdir -p "$aar_stage"
 
     compile_kotlin_classes "$classes_stage"
-    cp "$repository_root/LICENSE" "$classes_stage/META-INF/LICENSE" 2>/dev/null || {
-        mkdir -p "$classes_stage/META-INF"
-        cp "$repository_root/LICENSE" "$classes_stage/META-INF/LICENSE"
-    }
-    pack_zip_deterministic "$classes_stage" "$aar_stage/classes.jar"
+    mkdir -p "$classes_stage/META-INF"
+    cp "$repository_root/LICENSE" "$classes_stage/META-INF/LICENSE"
+    pack_zip_deterministic "$classes_stage" "." "$aar_stage/classes.jar"
 
     cat >"$aar_stage/AndroidManifest.xml" <<EOF
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -253,16 +183,14 @@ EOF
     cp "$repository_root/LICENSE" "$aar_stage/LICENSE"
     for abi in $abis; do
         lib="$android_build/$abi/libsxml_kotlin.stripped.so"
-        [ -f "$lib" ] || fail "missing Android library $lib"
+        [ -f "$lib" ] || dist_fail "missing Android library $lib"
         mkdir -p "$aar_stage/jni/$abi"
         cp "$lib" "$aar_stage/jni/$abi/libsxml_kotlin.so"
     done
 
     out_aar="$dist_directory/sxml-$version.aar"
-    mkdir -p "$dist_directory"
-    pack_zip_deterministic "$aar_stage" "$out_aar"
+    pack_zip_deterministic "$aar_stage" "." "$out_aar"
     rm -rf "$stage"
-    echo "dist-kotlin.sh: $out_aar"
 }
 
 command=${1:-}

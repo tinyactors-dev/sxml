@@ -49,6 +49,12 @@ if(sxml_kotlin_has_jni)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR ANDROID)
         target_link_options(sxml_kotlin PRIVATE
             "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/sxml_kotlin.map")
+    elseif(APPLE)
+        target_link_options(sxml_kotlin PRIVATE
+            "-Wl,-exported_symbol,_JNI_OnLoad"
+            "-Wl,-exported_symbol,_Java_dev_tinyactors_sxml_*")
+    elseif(WIN32 AND NOT MSVC)
+        target_link_options(sxml_kotlin PRIVATE "-Wl,--exclude-all-symbols")
     endif()
     sxml_apply_project_flags(sxml_kotlin)
 endif()

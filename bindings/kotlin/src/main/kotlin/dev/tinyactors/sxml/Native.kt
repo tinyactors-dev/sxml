@@ -350,26 +350,58 @@ internal object Native {
             "aarch64", "arm64" -> "aarch64"
             else -> return false
         }
-        val (fileName, suffix) = when (osKey) {
-            "macos" -> "libsxml_kotlin.dylib" to ".dylib"
-            "windows" -> "libsxml_kotlin.dll" to ".dll"
-            else -> "libsxml_kotlin.so" to ".so"
+        val fileName = when (osKey) {
+            "macos" -> "libsxml_kotlin.dylib"
+            "windows" -> "libsxml_kotlin.dll"
+            else -> "libsxml_kotlin.so"
         }
         val resourcePath = "META-INF/native/$osKey-$archKey/$fileName"
-        val stream = Native::class.java.classLoader?.getResourceAsStream(resourcePath) ?: return false
-        val tempFile = java.io.File.createTempFile("libsxml_kotlin-", suffix)
-        tempFile.deleteOnExit()
-        stream.use { input ->
-            java.io.FileOutputStream(tempFile).use { output ->
-                val buffer = ByteArray(16384)
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read <= 0) break
-                    output.write(buffer, 0, read)
+        val bytes = Native::class.java.classLoader
+            ?.getResourceAsStream(resourcePath)
+            ?.use { it.readBytes() }
+            ?: return false
+
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+        val hash = buildString(16) {
+            for (index in 0 until 8) {
+                val value = digest[index].toInt() and 0xFF
+                append("0123456789abcdef"[value ushr 4])
+                append("0123456789abcdef"[value and 0x0F])
+            }
+        }
+        val baseDir = java.io.File(
+            System.getProperty("sxml.cache.dir") ?: System.getProperty("java.io.tmpdir"),
+            "sxml-native/$osKey-$archKey-$hash",
+        )
+        baseDir.mkdirs()
+        val cachedFile = java.io.File(baseDir, fileName)
+        if (!cachedFile.isFile || cachedFile.length() != bytes.size.toLong()) {
+            val stagingFile = java.io.File.createTempFile("sxml-", ".tmp", baseDir)
+            try {
+                stagingFile.writeBytes(bytes)
+                try {
+                    java.nio.file.Files.move(
+                        stagingFile.toPath(),
+                        cachedFile.toPath(),
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                    )
+                } catch (_: java.io.IOException) {
+                    if (!cachedFile.isFile || cachedFile.length() != bytes.size.toLong()) {
+                        java.nio.file.Files.move(
+                            stagingFile.toPath(),
+                            cachedFile.toPath(),
+                            java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        )
+                    }
+                }
+            } finally {
+                if (stagingFile.exists()) {
+                    stagingFile.delete()
                 }
             }
         }
-        System.load(tempFile.absolutePath)
+        System.load(cachedFile.absolutePath)
         return true
     }
 

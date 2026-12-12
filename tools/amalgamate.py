@@ -139,210 +139,26 @@ def generate_update_query_inc() -> str:
     return '\n'.join(lines) + '\n'
 
 
-def _part_languages(expr: str, label: str) -> list[str]:
-    all_langs = ['XPATH', 'XQUERY', 'XSLT']
-    if 'SXML_LANGUAGE_SET_ALL' in expr:
-        return list(all_langs)
-    langs = [
-        lang for lang in all_langs
-        if re.search(rf'SXML_LANGUAGE_{lang}(?:[^A-Z_]|$)', expr)
-    ]
-    if not langs:
-        raise RuntimeError(f'{label}: its languages name no language')
-    return langs
-
-
 def generate_part_registries() -> list[tuple[str, str]]:
-    """Mirror cmake/SxmlParts.cmake in Python."""
-    src_dir = REPO_ROOT / 'src'
-    generated: list[tuple[str, str]] = []
-    all_langs = ['XPATH', 'XQUERY', 'XSLT']
-
-    # 1. Library parts
-    lib_files = sorted(src_dir.glob('function_library_*.c'))
-    decls: list[str] = []
-    rows: list[str] = []
-    lang_decls: dict[str, list[str]] = {l: [] for l in all_langs}
-    lang_rows: dict[str, list[str]] = {l: [] for l in all_langs}
-    part_count = 0
-    for path in lib_files:
-        text = path.read_text('utf-8')
-        m = re.search(
-            r'const sxml_native_function_view\s+sxml_function_library_([a-z0-9_]+)\s*=',
-            text,
+    """Run cmake/SxmlParts.cmake via cmake/GenerateParts.cmake (single source of truth)."""
+    with tempfile.TemporaryDirectory(prefix='sxml-amalg-parts-') as tmp_dir:
+        tmp_path = pathlib.Path(tmp_dir)
+        subprocess.run(
+            [
+                'cmake',
+                f'-DSXML_SOURCE_DIR={REPO_ROOT}',
+                f'-DSXML_OUTPUT_DIR={tmp_path}',
+                '-P',
+                str(REPO_ROOT / 'cmake' / 'GenerateParts.cmake'),
+            ],
+            check=True,
+            stdout=subprocess.DEVNULL,
         )
-        if not m:
-            continue
-        name = m.group(1)
-        decl = f'extern const sxml_native_function_view sxml_function_library_{name};\n'
-        decls.append(decl)
-        lm = re.search(
-            rf'const sxml_language_set\s+sxml_function_library_{name}_languages\s*=([^;]*);',
-            text,
-        )
-        if lm:
-            langs = _part_languages(lm.group(1), str(path))
-            decls.append(
-                f'extern const sxml_language_set sxml_function_library_{name}_languages;\n'
-            )
-            decl_langs_ptr = f'&sxml_function_library_{name}_languages'
-        else:
-            langs = list(all_langs)
-            decl_langs_ptr = 'NULL'
-        bits = ' | '.join(f'SXML_LANGUAGE_{l}' for l in langs)
-        for l in langs:
-            lang_decls[l].append(decl)
-            lang_rows[l].append(f'    &sxml_function_library_{name},\n')
-        rows.append(
-            f'    {{.part_name = SXML_BYTE_VIEW_INITIALIZER("{name}"),\n'
-            f'     .native_functions = &sxml_function_library_{name},\n'
-            f'     .languages = (sxml_language_set)({bits}),\n'
-            f'     .declared_languages = {decl_langs_ptr}}},\n'
-        )
-        part_count += 1
-
-    lang_cases = []
-    for l in all_langs:
-        ln = l.lower()
-        lang_cases.append(
-            f'    case SXML_LANGUAGE_{l}:\n'
-            f'        return *sxml_function_library_{ln}_parts();\n'
-        )
-        generated.append((
-            f'generated/function_library_parts_{ln}.c',
-            '#include "function_library_parts_internal.h"\n#include <stddef.h>\n\n'
-            + ''.join(lang_decls[l])
-            + f'\nstatic const sxml_native_function_view *const sxml_{ln}_library_parts[] = {{\n'
-            + ''.join(lang_rows[l])
-            + '    NULL,\n};\n\n'
-            + f'static const sxml_native_function_view_list sxml_{ln}_library_list = {{\n'
-            + f'    .native_function_views = sxml_{ln}_library_parts,\n'
-            + f'    .native_function_view_count = {len(lang_rows[l])}}};\n\n'
-            + f'const sxml_native_function_view_list *sxml_function_library_{ln}_parts(void) {{\n'
-            + f'    return &sxml_{ln}_library_list;\n}}\n',
-        ))
-
-    generated.append((
-        'generated/function_library_parts.c',
-        '#include "function_library_parts_internal.h"\n#include <stddef.h>\n\n'
-        + ''.join(decls)
-        + '\nstatic const sxml_function_library_part sxml_registered_library_parts[] = {\n'
-        + ''.join(rows)
-        + '};\n\n'
-        + 'sxml_function_library_part_view sxml_function_library_registered_parts(void) {\n'
-        + '    return (sxml_function_library_part_view){\n'
-        + '        .parts = sxml_registered_library_parts,\n'
-        + f'        .part_count = {part_count}}};\n}}\n\n'
-        + 'sxml_native_function_view_list sxml_function_library_parts_for_language(\n'
-        + '    sxml_language language) {\n'
-        + '    switch (language) {\n'
-        + ''.join(lang_cases)
-        + '    }\n'
-        + '    return (sxml_native_function_view_list){.native_function_views = NULL,\n'
-        + '                                            .native_function_view_count = 0};\n}\n',
-    ))
-
-    # 2 & 3. Table part registries (evaluator + lowering)
-    def gen_table(
-        stem: str,
-        patterns: list[str],
-        part_type: str,
-        prefix: str,
-        languages_from: str,
-        header: str,
-        entry_type: str,
-        view_type: str,
-        reg_fn: str,
-        lang_fn_tpl: str,
-    ) -> None:
-        files: list[pathlib.Path] = []
-        for pat in patterns:
-            files.extend(src_dir.glob(pat))
-        files = sorted(set(files))
-        t_decls: list[str] = []
-        t_rows: list[str] = []
-        t_lang_decls: dict[str, list[str]] = {l: [] for l in all_langs}
-        t_lang_rows: dict[str, list[str]] = {l: [] for l in all_langs}
-        count = 0
-        for path in files:
-            text = path.read_text('utf-8')
-            m = re.search(rf'const {part_type}\s+{prefix}([a-z0-9_]+)\s*=', text)
-            if not m:
-                continue
-            name = m.group(1)
-            decl = f'extern const {part_type} {prefix}{name};\n'
-            t_decls.append(decl)
-            if languages_from == 'FIELD':
-                lm = re.search(
-                    rf'const {part_type}\s+{prefix}{name}\s*=\s*\{{[^}}]*\.languages\s*=([^,}}]*)',
-                    text,
-                )
-                if not lm:
-                    raise RuntimeError(f'{path}: part {name} sets no .languages')
-                langs = _part_languages(lm.group(1), str(path))
-            else:
-                lm = re.search(
-                    rf'const sxml_language_set\s+{prefix}{name}_languages\s*=([^;]*);',
-                    text,
-                )
-                langs = _part_languages(lm.group(1), str(path)) if lm else list(all_langs)
-            bits = ' | '.join(f'SXML_LANGUAGE_{l}' for l in langs)
-            row = (
-                f'    {{.part_name = SXML_BYTE_VIEW_INITIALIZER("{name}"),\n'
-                f'     .part = &{prefix}{name},\n'
-                f'     .languages = (sxml_language_set)({bits})}},\n'
-            )
-            t_rows.append(row)
-            for l in langs:
-                t_lang_decls[l].append(decl)
-                t_lang_rows[l].append(row)
-            count += 1
-
-        for l in all_langs:
-            ln = l.lower()
-            lfn = lang_fn_tpl.replace('LANGUAGE', ln)
-            generated.append((
-                f'generated/{stem}_{ln}.c',
-                f'#include "{header}"\n#include <stddef.h>\n\n'
-                + ''.join(t_lang_decls[l])
-                + f'\nstatic const {entry_type} sxml_{ln}_parts[] = {{\n'
-                + ''.join(t_lang_rows[l])
-                + '    {.part_name = {.bytes = NULL, .byte_count = 0}, .part = NULL, .languages = 0},\n};\n\n'
-                + f'static const {view_type} sxml_{ln}_part_view = {{\n'
-                + f'    .parts = sxml_{ln}_parts,\n'
-                + f'    .part_count = {len(t_lang_rows[l])}}};\n\n'
-                + f'const {view_type} *{lfn}(void) {{\n'
-                + f'    return &sxml_{ln}_part_view;\n}}\n',
-            ))
-
-        generated.append((
-            f'generated/{stem}.c',
-            f'#include "{header}"\n#include <stddef.h>\n\n'
-            + ''.join(t_decls)
-            + f'\nstatic const {entry_type} sxml_registered_parts[] = {{\n'
-            + ''.join(t_rows)
-            + '    {.part_name = {.bytes = NULL, .byte_count = 0}, .part = NULL, .languages = 0},\n};\n\n'
-            + f'{view_type} {reg_fn}(void) {{\n'
-            + f'    return ({view_type}){{\n'
-            + '        .parts = sxml_registered_parts,\n'
-            + f'        .part_count = {count}}};\n}}\n',
-        ))
-
-    gen_table(
-        'evaluator_parts', ['evaluator_*.c'],
-        'sxml_evaluator_part', 'sxml_evaluator_part_', 'VARIABLE',
-        'evaluator_machine_internal.h', 'sxml_evaluator_registered_part',
-        'sxml_evaluator_registered_part_view', 'sxml_evaluator_registered_parts',
-        'sxml_evaluator_LANGUAGE_parts',
-    )
-    gen_table(
-        'lowering_parts', ['*_lower.c', '*_lower_*.c'],
-        'sxml_xpath_lowering_part', 'sxml_xpath_lowering_part_', 'FIELD',
-        'xpath_lower_internal.h', 'sxml_xpath_lowering_registered_part',
-        'sxml_xpath_lowering_part_view', 'sxml_xpath_lowering_registered_parts',
-        'sxml_xpath_lowering_LANGUAGE_parts',
-    )
-    return generated
+        gen_dir = tmp_path / 'generated'
+        return [
+            (f'generated/{path.name}', path.read_text('utf-8'))
+            for path in sorted(gen_dir.glob('*.c'))
+        ]
 
 
 def strip_comments_and_strings(text: str) -> str:
@@ -1032,10 +848,7 @@ def build_amalgamation(out_dir: pathlib.Path, tarball: pathlib.Path | None) -> N
         f'#  endif\n'
         f'#endif\n'
         f'#define SXML_BUILDING_LIBRARY 1\n'
-        f'#define LIBMPDEC_SXML_BUILD 1\n'
-        f'#if !defined(NDEBUG)\n'
-        f'#  define NDEBUG 1\n'
-        f'#endif\n\n'
+        f'#define LIBMPDEC_SXML_BUILD 1\n\n'
         f'#include "sxml.h"\n\n'
     )
 
@@ -1120,7 +933,7 @@ def build_amalgamation(out_dir: pathlib.Path, tarball: pathlib.Path | None) -> N
 
     if tarball is not None:
         tarball.parent.mkdir(parents=True, exist_ok=True)
-        root_name = f'sxml-{version}-amalgamation'
+        root_name = f'sxml-amalgamation-{version}'
         buf = io.BytesIO()
         with tarfile.open(fileobj=buf, mode='w', format=tarfile.USTAR_FORMAT) as tf:
             for fname in ('LICENSE', 'README.md', 'quickstart.c', 'sxml.c', 'sxml.h'):
