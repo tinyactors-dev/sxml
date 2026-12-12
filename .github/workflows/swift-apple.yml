@@ -1,3 +1,6 @@
+# Builds CSxmlHost.xcframework and sxml-swift-<version>-apple.zip on macOS
+# via tools/dist-swift.sh apple and uploads them as workflow artifacts so
+# release.yml computes SHA256SUMS once across every release asset.
 name: swift-apple
 
 on:
@@ -12,11 +15,11 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version to build and attach Apple Swift archives for (e.g. 0.7.1)"
+        description: "Release version to build Apple Swift archives for (e.g. 0.7.1)"
         required: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   swift_apple:
@@ -24,7 +27,6 @@ jobs:
     runs-on: macos-latest
     env:
       VERSION: ${{ inputs.version }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,15 +37,11 @@ jobs:
           command -v ninja >/dev/null 2>&1 || brew install ninja
       - name: Build CSxmlHost XCFramework and Apple Swift package
         run: tools/dist-swift.sh apple
-      - name: Attach Apple Swift archives and update SHA256SUMS
-        run: |
-          gh release upload "v$VERSION" --clobber \
-            build/dist/CSxmlHost-"$VERSION".xcframework.zip \
-            build/dist/CSxmlHost-"$VERSION".xcframework.zip.sha256 \
-            build/dist/sxml-swift-"$VERSION"-apple.zip
-          gh release download "v$VERSION" -p SHA256SUMS -O build/dist/SHA256SUMS.existing
-          (cd build/dist && shasum -a 256 \
-            CSxmlHost-"$VERSION".xcframework.zip \
-            sxml-swift-"$VERSION"-apple.zip) >> build/dist/SHA256SUMS.existing
-          LC_ALL=C sort -u -k2 build/dist/SHA256SUMS.existing > build/dist/SHA256SUMS
-          gh release upload "v$VERSION" --clobber build/dist/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-swift-apple
+          path: |
+            build/dist/CSxmlHost-*.xcframework.zip
+            build/dist/CSxmlHost-*.xcframework.zip.sha256
+            build/dist/sxml-swift-*-apple.zip
+          if-no-files-found: error

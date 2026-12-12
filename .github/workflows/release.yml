@@ -1,25 +1,17 @@
-# Makes a release from its release commit, so that the owner needs no
-# computer of their own (docs/RELEASE.md, steps 6 and 7): a session or a
-# person pushes the commit "Release X.Y.Z" to main (step 5), and this
-# workflow
-#   1. tags that commit vX.Y.Z (annotated, "sxml X.Y.Z");
-#   2. makes the GitHub release vX.Y.Z, its notes the version's section
-#      of CHANGELOG.md (tools/release-notes.sh);
-#   3. starts npm.yml for the tag, which stages @tinyactors/sxml on npm
-#      (a tag pushed with this workflow's token starts no workflow, so it
-#      is started with "Run workflow"; npm's trusted publisher stays
-#      npm.yml);
-#   4. builds the sxml archives of every target (mise run dist) and
-#      attaches them, with SHA256SUMS, to the release;
-#   5. publishes sxml.tinyactors.dev from the release commit (site.yml).
-# What stays the owner's: approving the staged npm version with 2FA.
+# Release orchestration & provenance (docs/RELEASE.md).
+# All build, packaging, checksum, and consumer smoke-test logic lives in
+# tools/ and mise.toml so every step runs identically outside GitHub.
 #
-# On every push to main it does nothing unless include/sxml/version.h's
-# version has a commit "Release X.Y.Z" on main and no tag vX.Y.Z yet.
-# "Run workflow" with a version does the steps for that version again:
-# the tag and the release are made when missing (the notes are written
-# again), npm.yml is started again (a version npm has is skipped) and
-# the archives are uploaded again.
+# Flow:
+#   1. find: locate "Release X.Y.Z" commit on main.
+#   2. Parallel build + consumer smoke-test jobs:
+#        - build_cli (7 targets)
+#        - build_native (C static+shared libs, Kotlin JVM + Android, Swift Linux, amalgamation)
+#        - build_swift_apple (macOS/iOS XCFramework + Apple Swift package)
+#   3. publish (after ALL build jobs succeed):
+#        - compute SHA256SUMS once over all archives
+#        - tag vX.Y.Z, publish GitHub Release, attest build provenance, trigger npm.yml
+#   4. site (after publish succeeds): publish sxml.tinyactors.dev.
 name: release
 
 on:
@@ -28,12 +20,11 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "The version to release (again), such as 0.3.0; empty: version.h's"
+        description: "The version to release (again), such as 0.7.1; empty: version.h's"
         required: false
 
 permissions:
-  contents: write # the tag, the release and its files
-  actions: write # starting npm.yml
+  contents: read
 
 concurrency:
   group: release
@@ -41,7 +32,7 @@ concurrency:
 
 jobs:
   find:
-    name: Find the release to make
+    name: Find release
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.find.outputs.version }}
@@ -75,29 +66,132 @@ jobs:
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
           echo "Releasing $version from $commit."
 
-  release:
-    name: Release ${{ needs.find.outputs.version }}
+  build_cli:
+    name: Build CLI (${{ matrix.target }})
     needs: find
     if: needs.find.outputs.version != ''
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: true
+      matrix:
+        target:
+          - x86_64-linux
+          - aarch64-linux
+          - x86_64-macos
+          - aarch64-macos
+          - x86_64-windows
+          - aarch64-windows
+          - wasm32-wasi
     env:
-      VERSION: ${{ needs.find.outputs.version }}
-      COMMIT: ${{ needs.find.outputs.commit }}
-      GH_TOKEN: ${{ github.token }}
       MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.find.outputs.commit }}
-          fetch-depth: 0
-      - name: Take the release tools from main
-        # The archives and the notes are the release commit's, but a release
-        # commit may predate the tools this workflow runs.
+      - uses: jdx/mise-action@v2
+        with:
+          install: true
+      - name: Build CLI archive
+        run: mise run "dist:${{ matrix.target }}"
+      - name: Smoke-test CLI archive
+        run: mise run dist:verify
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-cli-${{ matrix.target }}
+          path: |
+            build/dist/sxml-*.tar.gz
+            build/dist/sxml-*.zip
+          if-no-files-found: error
+
+  build_native:
+    name: Build C libraries, amalgamation, Kotlin & Swift Linux
+    needs: find
+    if: needs.find.outputs.version != ''
+    runs-on: ubuntu-24.04
+    env:
+      MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.find.outputs.commit }}
+      - uses: jdx/mise-action@v2
+        with:
+          install: true
+      - name: Build C static + shared libraries (all 6 targets)
         run: |
-          git fetch --no-tags origin main
-          git show FETCH_HEAD:tools/release-notes.sh > tools/release-notes.sh
-          chmod +x tools/release-notes.sh
-      - name: Tag the release commit
+          for target in x86_64-linux aarch64-linux x86_64-macos aarch64-macos x86_64-windows aarch64-windows; do
+            mise run "dist:lib:$target"
+          done
+      - name: Build C amalgamation
+        run: mise run dist:amalgamation
+      - name: Build Kotlin JVM JAR (reuses native build trees)
+        run: mise run dist:kotlin:jvm
+      - name: Build Kotlin Android AAR
+        run: |
+          tools/fetch-binding-toolchains.sh "$RUNNER_TEMP/toolchains" ndk
+          ANDROID_NDK_HOME="$RUNNER_TEMP/toolchains/android-ndk-r28c" mise run dist:kotlin:android
+      - name: Build Swift Linux archives (reuses native build trees)
+        run: mise run dist:swift:linux
+      - name: Consumer smoke tests (C static/shared, amalgamation, Kotlin JAR, Swift Linux)
+        run: mise run dist:verify
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-native
+          path: |
+            build/dist/sxml-lib-*.tar.gz
+            build/dist/sxml-lib-*.zip
+            build/dist/sxml-amalgamation-*.tar.gz
+            build/dist/sxml-*-jvm.jar
+            build/dist/sxml-*.aar
+            build/dist/sxml-swift-*.tar.gz
+          if-no-files-found: error
+
+  build_swift_apple:
+    name: Build Apple Swift XCFramework
+    needs: find
+    if: needs.find.outputs.version != ''
+    uses: ./.github/workflows/swift-apple.yml
+    with:
+      version: ${{ needs.find.outputs.version }}
+      ref: ${{ needs.find.outputs.commit }}
+
+  publish:
+    name: Publish release ${{ needs.find.outputs.version }}
+    needs: [find, build_cli, build_native, build_swift_apple]
+    if: needs.find.outputs.version != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: write
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.find.outputs.version }}
+      COMMIT: ${{ needs.find.outputs.commit }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.find.outputs.commit }}
+          fetch-depth: 0
+      - name: Download all built artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: build/dist
+          merge-multiple: true
+      - name: Compute SHA256SUMS once over all archives
+        run: tools/dist.sh checksums
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            build/dist/sxml-*.tar.gz
+            build/dist/sxml-*.zip
+            build/dist/sxml-*.jar
+            build/dist/sxml-*.aar
+            build/dist/CSxmlHost-*.xcframework.zip
+            build/dist/SHA256SUMS
+      - name: Tag release commit
         run: |
           if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
             echo "v$VERSION exists."
@@ -107,7 +201,7 @@ jobs:
             git tag -a "v$VERSION" -m "sxml $VERSION" "$COMMIT"
             git push origin "v$VERSION"
           fi
-      - name: Make the GitHub release
+      - name: Create or update GitHub Release and upload all assets
         run: |
           tools/release-notes.sh "$VERSION" > "$RUNNER_TEMP/notes.md"
           if gh release view "v$VERSION" >/dev/null 2>&1; then
@@ -116,25 +210,6 @@ jobs:
             gh release create "v$VERSION" --verify-tag --title "sxml $VERSION" \
               --notes-file "$RUNNER_TEMP/notes.md"
           fi
-      - name: Start the npm publish
-        run: gh workflow run npm.yml --ref main -f tag="v$VERSION"
-      - uses: jdx/mise-action@v2
-        with:
-          install: true
-      - name: Build CLI, C libraries, and amalgamation
-        run: mise run dist
-      - name: Build Kotlin JVM JAR
-        run: mise run dist:kotlin:jvm
-      - name: Build Kotlin Android AAR
-        run: |
-          tools/fetch-binding-toolchains.sh "$RUNNER_TEMP/toolchains" ndk
-          ANDROID_NDK_HOME="$RUNNER_TEMP/toolchains/android-ndk-r28c" mise run dist:kotlin:android
-      - name: Build Linux Swift archives
-        run: mise run dist:swift:linux
-      - name: Compute SHA256SUMS
-        run: mise run dist:checksums
-      - name: Attach the archives
-        run: |
           gh release upload "v$VERSION" --clobber \
             build/dist/sxml-"$VERSION"-*.tar.gz \
             build/dist/sxml-"$VERSION"-*.zip \
@@ -144,7 +219,12 @@ jobs:
             build/dist/sxml-"$VERSION"-jvm.jar \
             build/dist/sxml-"$VERSION".aar \
             build/dist/sxml-swift-"$VERSION"-*.tar.gz \
+            build/dist/sxml-swift-"$VERSION"-apple.zip \
+            build/dist/CSxmlHost-"$VERSION".xcframework.zip \
+            build/dist/CSxmlHost-"$VERSION".xcframework.zip.sha256 \
             build/dist/SHA256SUMS
+      - name: Start npm publish
+        run: gh workflow run npm.yml --ref main -f tag="v$VERSION"
       - name: Summary
         run: |
           {
@@ -152,23 +232,16 @@ jobs:
             echo
             echo "- Tag: v$VERSION at $COMMIT"
             echo "- Release: ${{ github.server_url }}/${{ github.repository }}/releases/tag/v$VERSION"
-            echo "- npm: npm.yml started; approve the staged version on npmjs.com (Staged Packages)."
+            echo "- Provenance: build provenance attested for all release archives and SHA256SUMS."
+            echo "- npm: npm.yml started; approve the staged version on npmjs.com."
             echo
             cat "$RUNNER_TEMP/notes.md"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  swift_apple:
-    name: Build Apple Swift XCFramework for ${{ needs.find.outputs.version }}
-    needs: [find, release]
-    if: needs.find.outputs.version != ''
-    uses: ./.github/workflows/swift-apple.yml
-    with:
-      version: ${{ needs.find.outputs.version }}
-      ref: ${{ needs.find.outputs.commit }}
-
   site:
-    name: Publish the site of ${{ needs.find.outputs.version }}
-    needs: [find, release]
+    name: Publish site for ${{ needs.find.outputs.version }}
+    needs: [find, publish]
+    if: needs.find.outputs.version != ''
     uses: ./.github/workflows/site.yml
     with:
       ref: ${{ needs.find.outputs.commit }}

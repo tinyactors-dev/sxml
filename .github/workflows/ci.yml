@@ -1,13 +1,5 @@
-# Continuous integration, kept short so that it spends few Actions minutes
-# (D334; the owner, 2026-11-27): one Linux job, Clang, a release build of
-# everything and its tests (ctest, about a minute on four cores). The
-# CPU-heavy verification runs elsewhere, not here: the sanitizer presets,
-# clang-tidy (tools/lint.sh), the conformance suites (docs/CONFORMANCE.md),
-# fuzzing (tools/fuzz.sh), the WebAssembly module and the other platforms
-# (docs/RELEASE.md, step 4).
-#
-# A newer push cancels the run in progress, on main too: only the newest
-# commit's result matters, and a cancelled run costs nothing more.
+# Continuous integration: thin orchestration over the repository's CMake,
+# CTest, mise, and tools/ scripts so local and CI checks are identical.
 name: ci
 
 on:
@@ -29,22 +21,29 @@ concurrency:
 
 jobs:
   linux:
-    name: Linux (Clang, release)
+    name: Linux (Clang, release, bindings & smoke tests)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 35
+    env:
+      MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v4
-      - name: Install build tools
+      - name: Install host Clang
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build clang
+          sudo apt-get install -y clang pkg-config
+      - uses: jdx/mise-action@v2
+        with:
+          install: true
       - name: Configure
-        run: cmake --preset release
+        run: mise exec -- cmake --preset release -DCMAKE_C_COMPILER=/usr/bin/clang
       - name: Build
-        run: cmake --build --preset release
+        run: mise exec -- cmake --build --preset release
       - name: Check CLI documentation coverage
         run: tools/document-cli.sh build/release/apps/sxml --check
-      - name: Test
-        # The Swift and Kotlin bindings are paused (D255): the runner has both
-        # toolchains, so their tests are registered, and they are left out.
-        run: ctest --preset release --parallel 4 --timeout 300 --exclude-regex "^(kotlin|swift)/"
+      - name: Test (core, host_api_check, Kotlin JVM, Swift Linux)
+        run: mise exec -- ctest --preset release --parallel 4 --timeout 300 --output-on-failure
+      - name: Smoke-test C amalgamation artifact
+        run: |
+          SXML_DIST_DIRECTORY="$RUNNER_TEMP/dist-ci" mise run dist:amalgamation
+          SXML_DIST_DIRECTORY="$RUNNER_TEMP/dist-ci" mise run dist:verify
