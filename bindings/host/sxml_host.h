@@ -880,6 +880,18 @@ typedef struct sxml_host_bundle_write_request {
     size_t entry_count;
 } sxml_host_bundle_write_request;
 
+typedef struct sxml_host_bundle_run_request {
+    /* Opened bundle to mount for the duration of the call. */
+    const sxml_host_bundle *bundle;
+    /* Logical URI of the entry to run; empty uses bundle's entrypoint_uri. */
+    sxml_byte_view entry_uri;
+    /* Optional context value (XPath/XQuery context, XSLT global context and
+       initial match selection), or NULL. */
+    const sxml_host_value *context_value;
+    /* External variables (XPath/XQuery) or stylesheet parameters (XSLT). */
+    sxml_host_binding_list variables;
+} sxml_host_bundle_run_request;
+
 /* Opens or inspects a `.fast` application bundle into *bundle.
    archive is copied when needed, so the caller may release it after the call.
    Returns sxml_status. */
@@ -911,6 +923,14 @@ uint32_t sxml_host_bundle_read_entry(const sxml_host_bundle *bundle, uint32_t en
    outlive being mounted. Returns sxml_status. */
 uint32_t sxml_host_processor_mount_bundle(sxml_host_processor *processor,
                                           const sxml_host_bundle *bundle);
+
+/* Temporarily mounts request->bundle (restoring any previously mounted bundle
+   resolver on exit), runs its entrypoint (or request->entry_uri) for XPath,
+   XQuery, or XSLT entries, and returns the resulting XDM value (or an empty
+   sequence when an XSLT transformation produces none), or NULL with the
+   processor's error set. */
+sxml_host_value *sxml_host_processor_run_bundle(sxml_host_processor *processor,
+                                                const sxml_host_bundle_run_request *request);
 
 /* Streams a `.fast` application bundle into processor's output (or
    output writer). Returns sxml_status. */

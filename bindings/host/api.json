@@ -1,6 +1,6 @@
 {
   "format": "sxml-host-api\/1",
-  "summary": "The binding host contract of bindings\/host\/sxml_host.h and its shared public enums: seven processor-owned handles, flat request and side-result structs, synchronous resolver and streaming callbacks, and language-agnostic conformance scenarios. Checked against Clang AST descriptions by bindings\/host\/api-lint.xq and lowered to JavaScript, Kotlin, Swift, and documentation artifacts by bindings\/host\/api-generate.xq.",
+  "summary": "The binding host contract of bindings\/host\/sxml_host.h and its shared public enums: eight handles (seven processor-owned handles plus the shared immutable application bundle), flat request and side-result structs, synchronous resolver and streaming callbacks, and language-agnostic conformance scenarios. Checked against Clang AST descriptions by bindings\/host\/api-lint.xq and lowered to JavaScript, Kotlin, Swift, and documentation artifacts by bindings\/host\/api-generate.xq.",
   "constants": {
     "SXML_STATUS_OK": 0,
     "SXML_STATUS_INVALID_ARGUMENT": 1,
@@ -102,6 +102,11 @@
   "enums": {
     "sxml_status": {
       "stripPrefix": "SXML_STATUS_",
+      "title": "Status codes",
+      "note": "Returned by every fallible host operation. Exposed as Status in Kotlin and Swift and as the string status property on SxmlError in JavaScript.",
+      "jsName": "SxmlError.status",
+      "kotlinName": "Status",
+      "swiftName": "Status",
       "values": [
         {
           "name": "SXML_STATUS_OK",
@@ -226,6 +231,11 @@
     },
     "sxml_resource_kind": {
       "stripPrefix": "SXML_RESOURCE_KIND_",
+      "title": "Resource kinds",
+      "note": "Passed to the host resolver to distinguish XML documents, modules, schemas, timezone\/locale\/collation tables, Full Text data, and EXI schemas.",
+      "jsName": "ResourceKind",
+      "kotlinName": "ResourceKind",
+      "swiftName": "ResourceKind",
       "values": [
         {
           "name": "SXML_RESOURCE_KIND_XML_DOCUMENT",
@@ -343,6 +353,11 @@
     },
     "sxml_resource_form": {
       "stripPrefix": "SXML_RESOURCE_FORM_",
+      "title": "Resource forms",
+      "note": "Describes how a C host resolver delivers a resource (bytes, parsed tree, byte reader, or absent).",
+      "jsName": "internal",
+      "kotlinName": "internal",
+      "swiftName": "internal",
       "values": [
         {
           "name": "SXML_RESOURCE_FORM_NONE",
@@ -390,6 +405,11 @@
     },
     "sxml_source_location_policy": {
       "stripPrefix": "SXML_SOURCE_LOCATION_POLICY_",
+      "title": "Source location policies",
+      "note": "Controls whether parsed nodes retain line and column numbers (32 bytes per node).",
+      "jsName": "SourceLocationPolicy",
+      "kotlinName": "SourceLocationPolicy",
+      "swiftName": "SourceLocationPolicy",
       "values": [
         {
           "name": "SXML_SOURCE_LOCATION_POLICY_AUTOMATIC",
@@ -416,6 +436,11 @@
     },
     "sxml_xslt_invocation_kind": {
       "stripPrefix": "SXML_XSLT_INVOCATION_KIND_",
+      "title": "XSLT invocation kinds",
+      "note": "Selects apply-templates, call-template, or call-function at the C host ABI.",
+      "jsName": "TransformOptions",
+      "kotlinName": "TransformOptions",
+      "swiftName": "TransformOptions",
       "values": [
         {
           "name": "SXML_XSLT_INVOCATION_KIND_APPLY_TEMPLATES",
@@ -442,6 +467,11 @@
     },
     "sxml_xslt_result_delivery": {
       "stripPrefix": "SXML_XSLT_RESULT_DELIVERY_",
+      "title": "XSLT result delivery",
+      "note": "Controls whether principal and secondary XSLT results arrive serialized, as raw XDM values, or wrapped as document trees.",
+      "jsName": "ResultDelivery",
+      "kotlinName": "ResultDelivery",
+      "swiftName": "ResultDelivery",
       "values": [
         {
           "name": "SXML_XSLT_RESULT_DELIVERY_DEFAULT",
@@ -475,6 +505,11 @@
     },
     "sxml_validation_mode": {
       "stripPrefix": "SXML_VALIDATION_MODE_",
+      "title": "Validation modes",
+      "note": "Strict vs lax root assessment for XSD 1.1 validation.",
+      "jsName": "ValidationMode",
+      "kotlinName": "ValidationMode",
+      "swiftName": "ValidationMode",
       "values": [
         {
           "name": "SXML_VALIDATION_MODE_STRICT",
@@ -494,6 +529,11 @@
     },
     "sxml_validity": {
       "stripPrefix": "SXML_VALIDITY_",
+      "title": "Validation outcomes",
+      "note": "Resulting validity state of the assessed validation root.",
+      "jsName": "Validity",
+      "kotlinName": "Validity",
+      "swiftName": "Validity",
       "values": [
         {
           "name": "SXML_VALIDITY_VALID",
@@ -520,6 +560,11 @@
     },
     "sxml_exi_alignment": {
       "stripPrefix": "SXML_EXI_ALIGNMENT_",
+      "title": "EXI alignments",
+      "note": "Event and value layout options for EXI 1.0 binary XML streams.",
+      "jsName": "ExiAlignment",
+      "kotlinName": "ExiAlignment",
+      "swiftName": "ExiAlignment",
       "values": [
         {
           "name": "SXML_EXI_ALIGNMENT_BIT_PACKED",
@@ -553,6 +598,11 @@
     },
     "sxml_host_output_event_kind": {
       "stripPrefix": "SXML_HOST_OUTPUT_EVENT_KIND_",
+      "title": "Output stream events",
+      "note": "Marks chunked serialization boundaries for the principal result and secondary xsl:result-document outputs.",
+      "jsName": "internal",
+      "kotlinName": "internal",
+      "swiftName": "internal",
       "values": [
         {
           "name": "SXML_HOST_OUTPUT_EVENT_KIND_BYTES",
@@ -579,6 +629,11 @@
     },
     "sxml_host_side_result_kind": {
       "stripPrefix": "SXML_HOST_SIDE_RESULT_KIND_",
+      "title": "Side result kinds",
+      "note": "Discriminates secondary outputs returned alongside a query, transformation, or validation result.",
+      "jsName": "internal",
+      "kotlinName": "internal",
+      "swiftName": "internal",
       "values": [
         {
           "name": "SXML_HOST_SIDE_RESULT_KIND_UPDATED_TREE",
@@ -619,6 +674,11 @@
     },
     "sxml_program_language": {
       "stripPrefix": "SXML_PROGRAM_LANGUAGE_",
+      "title": "Precompiled program languages",
+      "note": "Identifies the language stored in a .sxmlc container or bundle entrypoint.",
+      "jsName": "ProgramLanguage",
+      "kotlinName": "ProgramLanguage",
+      "swiftName": "ProgramLanguage",
       "values": [
         {
           "name": "SXML_PROGRAM_LANGUAGE_NONE",
@@ -659,6 +719,11 @@
     },
     "sxml_program_code_format": {
       "stripPrefix": "SXML_PROGRAM_CODE_FORMAT_",
+      "title": "Precompiled code formats",
+      "note": "Executable representation inside a .sxmlc container.",
+      "jsName": "ProgramCodeFormat",
+      "kotlinName": "ProgramCodeFormat",
+      "swiftName": "ProgramCodeFormat",
       "values": [
         {
           "name": "SXML_PROGRAM_CODE_FORMAT_NONE",
@@ -685,6 +750,11 @@
     },
     "sxml_program_disassembly_format": {
       "stripPrefix": "SXML_PROGRAM_DISASSEMBLY_FORMAT_",
+      "title": "Disassembly formats",
+      "note": "Output format for bytecode disassembly (text, JSON, or XML).",
+      "jsName": "ProgramDisassemblyFormat",
+      "kotlinName": "ProgramDisassemblyFormat",
+      "swiftName": "ProgramDisassemblyFormat",
       "values": [
         {
           "name": "SXML_PROGRAM_DISASSEMBLY_FORMAT_TEXT",
@@ -711,6 +781,11 @@
     },
     "sxml_bundle_entry_kind": {
       "stripPrefix": "SXML_BUNDLE_ENTRY_KIND_",
+      "title": "Bundle entry kinds",
+      "note": "Logical role of an entry inside a .fast application bundle.",
+      "jsName": "BundleEntryKind",
+      "kotlinName": "BundleEntryKind",
+      "swiftName": "BundleEntryKind",
       "values": [
         {
           "name": "SXML_BUNDLE_ENTRY_KIND_NONE",
@@ -814,6 +889,11 @@
     },
     "sxml_bundle_entry_encoding": {
       "stripPrefix": "SXML_BUNDLE_ENTRY_ENCODING_",
+      "title": "Bundle entry encodings",
+      "note": "Payload encoding of an entry inside a .fast application bundle (raw source, .sxmlc bytecode, or EXI).",
+      "jsName": "BundleEntryEncoding",
+      "kotlinName": "BundleEntryEncoding",
+      "swiftName": "BundleEntryEncoding",
       "values": [
         {
           "name": "SXML_BUNDLE_ENTRY_ENCODING_RAW",
@@ -840,6 +920,11 @@
     },
     "sxml_bundle_compression": {
       "stripPrefix": "SXML_BUNDLE_COMPRESSION_",
+      "title": "Bundle compression modes",
+      "note": "Outer archive compression when writing a .fast application bundle.",
+      "jsName": "BundleCompression",
+      "kotlinName": "BundleCompression",
+      "swiftName": "BundleCompression",
       "values": [
         {
           "name": "SXML_BUNDLE_COMPRESSION_NONE",
@@ -864,6 +949,10 @@
       "type": "sxml_host_processor",
       "threading": "serialized",
       "phase": "runtime",
+      "jsName": "Processor",
+      "kotlinName": "Processor",
+      "swiftName": "Processor",
+      "subtitle": "Runtime root",
       "opens": [
         "sxml_host_processor_create"
       ],
@@ -883,6 +972,10 @@
       "type": "sxml_host_value",
       "threading": "serialized",
       "phase": "runtime",
+      "jsName": "Value",
+      "kotlinName": "Value",
+      "swiftName": "Value",
+      "subtitle": "XDM 4.0 sequence",
       "opens": [
         "sxml_host_parse",
         "sxml_host_string",
@@ -890,7 +983,8 @@
         "sxml_host_query_evaluate",
         "sxml_host_stylesheet_transform",
         "sxml_host_schema_validate",
-        "sxml_host_exi_parse"
+        "sxml_host_exi_parse",
+        "sxml_host_processor_run_bundle"
       ],
       "closes": "sxml_host_value_release",
       "outlivedBy": [],
@@ -901,6 +995,10 @@
       "type": "sxml_host_expression",
       "threading": "serialized",
       "phase": "build-time",
+      "jsName": "XPathExpression",
+      "kotlinName": "XPathExpression",
+      "swiftName": "XPathExpression",
+      "subtitle": "XPath 4.0",
       "opens": [
         "sxml_host_compile"
       ],
@@ -913,6 +1011,10 @@
       "type": "sxml_host_query",
       "threading": "serialized",
       "phase": "build-time",
+      "jsName": "XQuery",
+      "kotlinName": "XQuery",
+      "swiftName": "XQuery",
+      "subtitle": "XQuery 4.0",
       "opens": [
         "sxml_host_query_compile"
       ],
@@ -925,6 +1027,10 @@
       "type": "sxml_host_stylesheet",
       "threading": "serialized",
       "phase": "build-time",
+      "jsName": "Stylesheet",
+      "kotlinName": "Stylesheet",
+      "swiftName": "Stylesheet",
+      "subtitle": "XSLT 4.0",
       "opens": [
         "sxml_host_stylesheet_compile"
       ],
@@ -937,6 +1043,10 @@
       "type": "sxml_host_schema",
       "threading": "serialized",
       "phase": "build-time",
+      "jsName": "Schema",
+      "kotlinName": "Schema",
+      "swiftName": "Schema",
+      "subtitle": "XSD 1.1",
       "opens": [
         "sxml_host_schema_create"
       ],
@@ -949,6 +1059,10 @@
       "type": "sxml_host_schematron",
       "threading": "serialized",
       "phase": "build-time",
+      "jsName": "Schematron",
+      "kotlinName": "Schematron",
+      "swiftName": "Schematron",
+      "subtitle": "ISO Schematron",
       "opens": [
         "sxml_host_schematron_create"
       ],
@@ -961,6 +1075,10 @@
       "type": "sxml_host_bundle",
       "threading": "shared",
       "phase": "runtime",
+      "jsName": "Bundle",
+      "kotlinName": "Bundle",
+      "swiftName": "SxmlBundle",
+      "subtitle": "Application bundles",
       "opens": [
         "sxml_host_bundle_open"
       ],
@@ -1929,7 +2047,7 @@
       "name": "sxml_host_bundle_open",
       "returns": "uint32_t",
       "tier": "core",
-      "group": "lifecycle",
+      "group": "bundles",
       "summary": "Open or inspect a .fast SXML application bundle without a processor.",
       "params": [
         {
@@ -1953,7 +2071,7 @@
       "name": "sxml_host_bundle_destroy",
       "returns": "void",
       "tier": "core",
-      "group": "lifecycle",
+      "group": "bundles",
       "receiver": "bundle",
       "summary": "Release an opened bundle handle and all memory it owns.",
       "params": [
@@ -1968,7 +2086,7 @@
       "name": "sxml_host_bundle_get_info",
       "returns": "uint32_t",
       "tier": "core",
-      "group": "lifecycle",
+      "group": "bundles",
       "receiver": "bundle",
       "summary": "Populate top-level bundle metadata borrowed from bundle.",
       "params": [
@@ -1988,7 +2106,7 @@
       "name": "sxml_host_bundle_get_entry",
       "returns": "uint32_t",
       "tier": "core",
-      "group": "lifecycle",
+      "group": "bundles",
       "receiver": "bundle",
       "summary": "Populate entry metadata at entry_index borrowed from bundle.",
       "params": [
@@ -2013,7 +2131,7 @@
       "name": "sxml_host_bundle_find_uri",
       "returns": "uint32_t",
       "tier": "core",
-      "group": "lifecycle",
+      "group": "bundles",
       "receiver": "bundle",
       "summary": "Look up a logical URI in bundle and return its zero-based entry index.",
       "params": [
@@ -2038,7 +2156,7 @@
       "name": "sxml_host_bundle_read_entry",
       "returns": "uint32_t",
       "tier": "core",
-      "group": "lifecycle",
+      "group": "bundles",
       "receiver": "bundle",
       "summary": "Return a borrowed byte view of the loaded payload at entry_index.",
       "params": [
@@ -2063,7 +2181,7 @@
       "name": "sxml_host_processor_mount_bundle",
       "returns": "uint32_t",
       "tier": "core",
-      "group": "lifecycle",
+      "group": "bundles",
       "receiver": "processor",
       "summary": "Mount bundle as processor primary resource resolver, or unmount when NULL.",
       "params": [
@@ -2080,10 +2198,30 @@
       ]
     },
     {
+      "name": "sxml_host_processor_run_bundle",
+      "returns": "sxml_host_value *",
+      "tier": "core",
+      "group": "bundles",
+      "receiver": "processor",
+      "summary": "Temporarily mounts a bundle (preserving and restoring any previously mounted bundle), runs its XPath, XQuery, or XSLT entrypoint (or entry_uri), and returns the resulting XDM value.",
+      "params": [
+        {
+          "name": "processor",
+          "type": "sxml_host_processor *",
+          "direction": "in"
+        },
+        {
+          "name": "request",
+          "type": "const sxml_host_bundle_run_request *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
       "name": "sxml_host_bundle_write",
       "returns": "uint32_t",
       "tier": "core",
-      "group": "lifecycle",
+      "group": "bundles",
       "receiver": "processor",
       "summary": "Stream a .fast SXML application bundle into processor output.",
       "params": [
@@ -2264,6 +2402,38 @@
         "offsets": {
           "inspect_only": 0,
           "maximum_uncompressed_byte_count": 4
+        }
+      }
+    },
+    "sxml_host_bundle_run_request": {
+      "x86_64": {
+        "size": 48,
+        "align": 8,
+        "offsets": {
+          "bundle": 0,
+          "entry_uri": 8,
+          "context_value": 24,
+          "variables": 32
+        }
+      },
+      "aarch64": {
+        "size": 48,
+        "align": 8,
+        "offsets": {
+          "bundle": 0,
+          "entry_uri": 8,
+          "context_value": 24,
+          "variables": 32
+        }
+      },
+      "wasm32": {
+        "size": 24,
+        "align": 4,
+        "offsets": {
+          "bundle": 0,
+          "entry_uri": 4,
+          "context_value": 12,
+          "variables": 16
         }
       }
     },
@@ -3842,6 +4012,70 @@
       "expect": {
         "status": "SXML_STATUS_OK",
         "output": "<msg kind=\"ok\">ping<\/msg>"
+      }
+    },
+    {
+      "id": "bundle-run-xquery",
+      "summary": "Write, open, and run an XQuery bundle whose entrypoint imports a library module from the bundle",
+      "features": [],
+      "documents": [],
+      "resources": [],
+      "step": {
+        "kind": "bundle-run",
+        "text": "\n        module namespace m = 'urn:demo:math'; declare function m:triple($n) { $n * 3 };\n        import module namespace m = 'urn:demo:math' at 'fast:\/\/demo\/lib\/math.xqm'; m:triple(7)\n      ",
+        "entrypointUri": "fast:\/\/demo\/main.xq",
+        "entrypointLanguage": "xquery",
+        "entries": [
+          {
+            "path": "lib\/math.xqm",
+            "uri": "fast:\/\/demo\/lib\/math.xqm",
+            "kind": "xquery",
+            "encoding": "raw",
+            "text": "module namespace m = 'urn:demo:math'; declare function m:triple($n) { $n * 3 };"
+          },
+          {
+            "path": "main.xq",
+            "uri": "fast:\/\/demo\/main.xq",
+            "kind": "xquery",
+            "encoding": "raw",
+            "text": "import module namespace m = 'urn:demo:math' at 'fast:\/\/demo\/lib\/math.xqm'; m:triple(7)"
+          }
+        ]
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "21"
+      }
+    },
+    {
+      "id": "bundle-run-xslt-empty",
+      "summary": "Run an XSLT bundle entry that returns an empty sequence () rather than an empty array",
+      "features": [],
+      "documents": [
+        {
+          "uri": "urn:sxml:test:empty-doc",
+          "text": "<root\/>"
+        }
+      ],
+      "resources": [],
+      "step": {
+        "kind": "bundle-run",
+        "text": "\n        <xsl:stylesheet version=\"4.0\" xmlns:xsl=\"http:\/\/www.w3.org\/1999\/XSL\/Transform\"><xsl:template match=\"\/\"><xsl:sequence select=\"()\"\/><\/xsl:template><\/xsl:stylesheet>\n      ",
+        "entrypointUri": "fast:\/\/demo\/empty.xsl",
+        "entrypointLanguage": "xslt",
+        "entries": [
+          {
+            "path": "empty.xsl",
+            "uri": "fast:\/\/demo\/empty.xsl",
+            "kind": "xslt",
+            "encoding": "raw",
+            "text": "<xsl:stylesheet version=\"4.0\" xmlns:xsl=\"http:\/\/www.w3.org\/1999\/XSL\/Transform\"><xsl:template match=\"\/\"><xsl:sequence select=\"()\"\/><\/xsl:template><\/xsl:stylesheet>"
+          }
+        ]
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": ""
       }
     }
   ]

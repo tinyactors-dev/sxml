@@ -178,6 +178,14 @@ typedef struct sxml_kotlin_query_evaluate_fields {
     jfieldID accepts_put_documents;
 } sxml_kotlin_query_evaluate_fields;
 
+/* BundleRunRequest. */
+typedef struct sxml_kotlin_bundle_run_fields {
+    jfieldID bundle;
+    jfieldID entry_uri;
+    jfieldID context;
+    jfieldID variables;
+} sxml_kotlin_bundle_run_fields;
+
 /* QuerySerializeRequest (value and output are SerializeRequest's). */
 typedef struct sxml_kotlin_query_serialize_fields {
     jfieldID query;
@@ -324,6 +332,7 @@ typedef struct sxml_kotlin_field_table {
     sxml_kotlin_side_result_fields side_results;
     sxml_kotlin_binding_fields bindings;
     sxml_kotlin_query_evaluate_fields query_evaluate;
+    sxml_kotlin_bundle_run_fields bundle_run;
     sxml_kotlin_query_serialize_fields query_serialize;
     sxml_kotlin_stylesheet_compile_fields stylesheet_compile;
     sxml_kotlin_transform_fields transform;
@@ -442,6 +451,12 @@ static bool sxml_kotlin_look_up(JNIEnv *environment, sxml_kotlin_field_table *ta
          &table->query_evaluate.variables},
         {SXML_KOTLIN_CLASS("QueryEvaluateRequest"), "acceptsPutDocuments", "Z",
          &table->query_evaluate.accepts_put_documents},
+        {SXML_KOTLIN_CLASS("BundleRunRequest"), "bundleHandle", "J", &table->bundle_run.bundle},
+        {SXML_KOTLIN_CLASS("BundleRunRequest"), "entryUri", SXML_KOTLIN_BYTES,
+         &table->bundle_run.entry_uri},
+        {SXML_KOTLIN_CLASS("BundleRunRequest"), "context", "J", &table->bundle_run.context},
+        {SXML_KOTLIN_CLASS("BundleRunRequest"), "variables", SXML_KOTLIN_BINDINGS,
+         &table->bundle_run.variables},
         {SXML_KOTLIN_CLASS("QuerySerializeRequest"), "query", "J", &table->query_serialize.query},
         {SXML_KOTLIN_CLASS("StylesheetCompileRequest"), "stylesheetText", SXML_KOTLIN_BYTES,
          &table->stylesheet_compile.stylesheet_text},
@@ -1050,6 +1065,9 @@ JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_bundleReadEntry(JNIEnv *e
 JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_processorMountBundle(JNIEnv *environment,
                                                                             jclass owner,
                                                                             jobject request);
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_processorRunBundle(JNIEnv *environment,
+                                                                          jclass owner,
+                                                                          jobject request);
 JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_bundleWrite(JNIEnv *environment,
                                                                    jclass owner, jobject request);
 /* NOLINTEND(readability-identifier-naming) */
@@ -2932,6 +2950,60 @@ JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_processorMountBundle(JNIE
             .environment = environment, .glue = glue, .request = request};
         sxml_kotlin_write_error(&call);
     }
+}
+
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_processorRunBundle(JNIEnv *environment,
+                                                                          jclass owner,
+                                                                          jobject request) {
+    (void)owner;
+    sxml_kotlin_processor *glue = sxml_kotlin_glue_of(environment, request);
+    if (glue == NULL) {
+        return;
+    }
+    const sxml_kotlin_call call = {.environment = environment, .glue = glue, .request = request};
+    const sxml_kotlin_bundle_run_fields *fields = &glue->table.bundle_run;
+    const sxml_host_bundle *bundle = sxml_kotlin_pointer_of(environment, request, fields->bundle);
+    const sxml_kotlin_bindings variables = sxml_kotlin_bindings_of(&call, fields->variables);
+    jbyteArray entry_uri_array =
+        (jbyteArray)(*environment)->GetObjectField(environment, request, fields->entry_uri);
+    const size_t entry_uri_length =
+        entry_uri_array != NULL ? (size_t)(*environment)->GetArrayLength(environment, entry_uri_array)
+                                : 0U;
+    sxml_kotlin_block block = {
+        .memory = NULL,
+        .byte_count =
+            sxml_kotlin_measure_bindings(environment, &variables) + entry_uri_length,
+        .used_byte_count = 0};
+    if (!sxml_kotlin_block_allocate(&call, &block)) {
+        sxml_kotlin_write_out_of_memory(environment, request, &glue->table);
+    } else {
+        const sxml_host_binding_list copied_variables =
+            sxml_kotlin_copy_bindings(environment, &variables, &block);
+        sxml_byte_view entry_uri_view = {.bytes = NULL, .byte_count = 0U};
+        if (entry_uri_length > 0U) {
+            uint8_t *destination = block.memory + block.used_byte_count;
+            (*environment)->GetByteArrayRegion(environment, entry_uri_array, 0,
+                                               (jsize)entry_uri_length, (jbyte *)destination);
+            block.used_byte_count += entry_uri_length;
+            entry_uri_view =
+                (sxml_byte_view){.bytes = destination, .byte_count = entry_uri_length};
+        }
+        const sxml_host_bundle_run_request run_request = {
+            .bundle = bundle,
+            .entry_uri = entry_uri_view,
+            .context_value = sxml_kotlin_pointer_of(environment, request, fields->context),
+            .variables = copied_variables,
+        };
+        sxml_host_value *result = sxml_host_processor_run_bundle(glue->processor, &run_request);
+        if (!sxml_kotlin_finish(&call, result)) {
+            sxml_host_value_release(result);
+        }
+    }
+    if (entry_uri_array != NULL) {
+        (*environment)->DeleteLocalRef(environment, entry_uri_array);
+    }
+    sxml_host_release(glue->processor, block.memory);
+    sxml_kotlin_bindings_delete(environment, &variables);
 }
 
 typedef struct sxml_kotlin_pinned_array {

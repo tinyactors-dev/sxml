@@ -215,6 +215,12 @@ uint32_t sxml_javascript_processor_mount_bundle(sxml_host_processor *processor,
     return sxml_host_processor_mount_bundle(processor, bundle);
 }
 
+SXML_JAVASCRIPT_EXPORT("sxml_javascript_processor_run_bundle")
+sxml_host_value *sxml_javascript_processor_run_bundle(
+    sxml_host_processor *processor, const sxml_host_bundle_run_request *request) {
+    return sxml_host_processor_run_bundle(processor, request);
+}
+
 SXML_JAVASCRIPT_EXPORT("sxml_javascript_bundle_write")
 uint32_t sxml_javascript_bundle_write(sxml_host_processor *processor,
                                       const sxml_host_bundle_write_request *request) {

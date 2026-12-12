@@ -1,5 +1,5 @@
 <api:api xmlns:api="https://www.tinyactors.dev/ns/sxml/api">
-  <summary xmlns="https://www.tinyactors.dev/ns/sxml/api">The binding host contract of bindings/host/sxml_host.h and its shared public enums: seven processor-owned handles, flat request and side-result structs, synchronous resolver and streaming callbacks, and language-agnostic conformance scenarios. Checked against Clang AST descriptions by bindings/host/api-lint.xq and lowered to JavaScript, Kotlin, Swift, and documentation artifacts by bindings/host/api-generate.xq.</summary>
+  <summary xmlns="https://www.tinyactors.dev/ns/sxml/api">The binding host contract of bindings/host/sxml_host.h and its shared public enums: eight handles (seven processor-owned handles plus the shared immutable application bundle), flat request and side-result structs, synchronous resolver and streaming callbacks, and language-agnostic conformance scenarios. Checked against Clang AST descriptions by bindings/host/api-lint.xq and lowered to JavaScript, Kotlin, Swift, and documentation artifacts by bindings/host/api-generate.xq.</summary>
   <headers xmlns="https://www.tinyactors.dev/ns/sxml/api">
     <header path="bindings/host/sxml_host.h" prefix="sxml_host_" scope="full"/>
     <header path="include/sxml/status.h" prefix="sxml_" scope="enums"/>
@@ -11,14 +11,14 @@
     <header path="include/sxml/bundle.h" prefix="sxml_" scope="enums"/>
   </headers>
   <objects xmlns="https://www.tinyactors.dev/ns/sxml/api">
-    <object name="processor" type="sxml_host_processor" threading="serialized" opens="sxml_host_processor_create" closes="sxml_host_processor_destroy" outlived-by="value expression query stylesheet schema schematron" phase="runtime">The root runtime handle owning the counting allocator, name pool, item heap, optional features, resolver, streaming callbacks, and last error and output buffers. One call at a time; every other handle belongs to one processor and must be released before it.</object>
-    <object name="value" type="sxml_host_value" threading="serialized" opens="sxml_host_parse sxml_host_string sxml_host_evaluate sxml_host_query_evaluate sxml_host_stylesheet_transform sxml_host_schema_validate sxml_host_exi_parse" closes="sxml_host_value_release" phase="runtime">An owned XDM 4.0 sequence or node handle (document, element, atomic value, map, array, or function) bound to its creating processor.</object>
-    <object name="expression" type="sxml_host_expression" threading="serialized" opens="sxml_host_compile" closes="sxml_host_expression_destroy" phase="build-time">A compiled XPath 4.0 expression with fixed static namespaces and external variable declarations, reusable across many context values and bindings on its processor.</object>
-    <object name="query" type="sxml_host_query" threading="serialized" opens="sxml_host_query_compile" closes="sxml_host_query_destroy" phase="build-time">A compiled XQuery 4.0 main module (query or updating expression) holding its prolog output declarations and reusable across evaluations on its processor.</object>
-    <object name="stylesheet" type="sxml_host_stylesheet" threading="serialized" opens="sxml_host_stylesheet_compile" closes="sxml_host_stylesheet_destroy" phase="build-time">A compiled XSLT 4.0 stylesheet with resolved includes, imports, packages, and static parameters, reusable across transformations on its processor.</object>
-    <object name="schema" type="sxml_host_schema" threading="serialized" opens="sxml_host_schema_create" closes="sxml_host_schema_destroy" phase="build-time">A compiled XSD 1.1 schema used for document validation and schema-informed EXI encoding or decoding on its processor.</object>
-    <object name="schematron" type="sxml_host_schematron" threading="serialized" opens="sxml_host_schematron_create" closes="sxml_host_schematron_destroy" phase="build-time">A compiled ISO Schematron 2025 rule set bound to a phase and schema parameters, producing structured JSON findings and optional SVRL reports.</object>
-    <object name="bundle" type="sxml_host_bundle" threading="shared" opens="sxml_host_bundle_open" closes="sxml_host_bundle_destroy" phase="runtime">An immutable multi-language SXML application bundle (.fast) whose first entry is fast.xml. Safe to read and mount concurrently across processors.</object>
+    <object name="processor" type="sxml_host_processor" threading="serialized" opens="sxml_host_processor_create" closes="sxml_host_processor_destroy" outlived-by="value expression query stylesheet schema schematron" phase="runtime" js-name="Processor" kotlin-name="Processor" swift-name="Processor" subtitle="Runtime root">The root runtime handle owning the counting allocator, name pool, item heap, optional features, resolver, streaming callbacks, and last error and output buffers. One call at a time; every other handle belongs to one processor and must be released before it.</object>
+    <object name="value" type="sxml_host_value" threading="serialized" opens="sxml_host_parse sxml_host_string sxml_host_evaluate sxml_host_query_evaluate sxml_host_stylesheet_transform sxml_host_schema_validate sxml_host_exi_parse sxml_host_processor_run_bundle" closes="sxml_host_value_release" phase="runtime" js-name="Value" kotlin-name="Value" swift-name="Value" subtitle="XDM 4.0 sequence">An owned XDM 4.0 sequence or node handle (document, element, atomic value, map, array, or function) bound to its creating processor.</object>
+    <object name="expression" type="sxml_host_expression" threading="serialized" opens="sxml_host_compile" closes="sxml_host_expression_destroy" phase="build-time" js-name="XPathExpression" kotlin-name="XPathExpression" swift-name="XPathExpression" subtitle="XPath 4.0">A compiled XPath 4.0 expression with fixed static namespaces and external variable declarations, reusable across many context values and bindings on its processor.</object>
+    <object name="query" type="sxml_host_query" threading="serialized" opens="sxml_host_query_compile" closes="sxml_host_query_destroy" phase="build-time" js-name="XQuery" kotlin-name="XQuery" swift-name="XQuery" subtitle="XQuery 4.0">A compiled XQuery 4.0 main module (query or updating expression) holding its prolog output declarations and reusable across evaluations on its processor.</object>
+    <object name="stylesheet" type="sxml_host_stylesheet" threading="serialized" opens="sxml_host_stylesheet_compile" closes="sxml_host_stylesheet_destroy" phase="build-time" js-name="Stylesheet" kotlin-name="Stylesheet" swift-name="Stylesheet" subtitle="XSLT 4.0">A compiled XSLT 4.0 stylesheet with resolved includes, imports, packages, and static parameters, reusable across transformations on its processor.</object>
+    <object name="schema" type="sxml_host_schema" threading="serialized" opens="sxml_host_schema_create" closes="sxml_host_schema_destroy" phase="build-time" js-name="Schema" kotlin-name="Schema" swift-name="Schema" subtitle="XSD 1.1">A compiled XSD 1.1 schema used for document validation and schema-informed EXI encoding or decoding on its processor.</object>
+    <object name="schematron" type="sxml_host_schematron" threading="serialized" opens="sxml_host_schematron_create" closes="sxml_host_schematron_destroy" phase="build-time" js-name="Schematron" kotlin-name="Schematron" swift-name="Schematron" subtitle="ISO Schematron">A compiled ISO Schematron 2025 rule set bound to a phase and schema parameters, producing structured JSON findings and optional SVRL reports.</object>
+    <object name="bundle" type="sxml_host_bundle" threading="shared" opens="sxml_host_bundle_open" closes="sxml_host_bundle_destroy" phase="runtime" js-name="Bundle" kotlin-name="Bundle" swift-name="SxmlBundle" subtitle="Application bundles">An immutable multi-language SXML application bundle (.fast) whose first entry is fast.xml. Safe to read and mount concurrently across processors.</object>
   </objects>
   <types xmlns="https://www.tinyactors.dev/ns/sxml/api">
     <api:opaque name="sxml_host_expression"/>
@@ -29,7 +29,7 @@
     <api:opaque name="sxml_host_stylesheet"/>
     <api:opaque name="sxml_host_value"/>
     <api:opaque name="sxml_host_bundle"/>
-    <api:enum name="sxml_status" strip-prefix="SXML_STATUS_" header="include/sxml/status.h">
+    <api:enum name="sxml_status" strip-prefix="SXML_STATUS_" header="include/sxml/status.h" title="Status codes" note="Returned by every fallible host operation. Exposed as Status in Kotlin and Swift and as the string status property on SxmlError in JavaScript." js-name="SxmlError.status" kotlin-name="Status" swift-name="Status">
       <api:constant name="SXML_STATUS_OK" value="0" label="ok">The operation succeeded.</api:constant>
       <api:constant name="SXML_STATUS_INVALID_ARGUMENT" value="1" label="invalid-argument">An argument violated the function's preconditions.</api:constant>
       <api:constant name="SXML_STATUS_INSUFFICIENT_MEMORY" value="2" label="insufficient-memory">Caller-provided memory is smaller than required.</api:constant>
@@ -48,7 +48,7 @@
       <api:constant name="SXML_STATUS_DYNAMIC_ERROR" value="15" label="dynamic-error">A dynamic runtime error occurred during evaluation or transformation.</api:constant>
       <api:constant name="SXML_STATUS_TYPE_ERROR" value="16" label="type-error">A static or dynamic XDM type mismatch occurred.</api:constant>
     </api:enum>
-    <api:enum name="sxml_resource_kind" strip-prefix="SXML_RESOURCE_KIND_" header="include/sxml/processor.h">
+    <api:enum name="sxml_resource_kind" strip-prefix="SXML_RESOURCE_KIND_" header="include/sxml/processor.h" title="Resource kinds" note="Passed to the host resolver to distinguish XML documents, modules, schemas, timezone/locale/collation tables, Full Text data, and EXI schemas." js-name="ResourceKind" kotlin-name="ResourceKind" swift-name="ResourceKind">
       <api:constant name="SXML_RESOURCE_KIND_XML_DOCUMENT" value="0" label="xml-document">An XML document for fn:doc, fn:doc-available, fn:document, xsl:source-document, or Schematron includes.</api:constant>
       <api:constant name="SXML_RESOURCE_KIND_TEXT" value="1" label="text">A text resource for fn:unparsed-text, fn:unparsed-text-lines, or fn:json-doc.</api:constant>
       <api:constant name="SXML_RESOURCE_KIND_BINARY" value="2" label="binary">A binary resource for fn:unparsed-binary.</api:constant>
@@ -66,7 +66,7 @@
       <api:constant name="SXML_RESOURCE_KIND_FULL_TEXT_THESAURUS" value="14" label="full-text-thesaurus">A thesaurus document resolved for XQuery Full Text.</api:constant>
       <api:constant name="SXML_RESOURCE_KIND_EXI_SCHEMA" value="15" label="exi-schema">An XML Schema document identified by an EXI stream's schemaId.</api:constant>
     </api:enum>
-    <api:enum name="sxml_resource_form" strip-prefix="SXML_RESOURCE_FORM_" header="include/sxml/processor.h">
+    <api:enum name="sxml_resource_form" strip-prefix="SXML_RESOURCE_FORM_" header="include/sxml/processor.h" title="Resource forms" note="Describes how a C host resolver delivers a resource (bytes, parsed tree, byte reader, or absent)." js-name="internal" kotlin-name="internal" swift-name="internal">
       <api:constant name="SXML_RESOURCE_FORM_NONE" value="0" label="none">The resource is not available.</api:constant>
       <api:constant name="SXML_RESOURCE_FORM_BYTES" value="1" label="bytes">The resource is supplied whole as bytes allocated on the requesting processor.</api:constant>
       <api:constant name="SXML_RESOURCE_FORM_DOCUMENT_NODE" value="2" label="document-node">The resource is a pre-parsed document node (C API only).</api:constant>
@@ -74,67 +74,67 @@
       <api:constant name="SXML_RESOURCE_FORM_BYTE_READER" value="4" label="byte-reader">The XML document is delivered incrementally through the processor's byte reader.</api:constant>
       <api:constant name="SXML_RESOURCE_FORM_COLLECTION_MEMBERS" value="5" label="collection-members">The resource is a list of collection members (C API only).</api:constant>
     </api:enum>
-    <api:enum name="sxml_source_location_policy" strip-prefix="SXML_SOURCE_LOCATION_POLICY_" header="include/sxml/processor.h">
+    <api:enum name="sxml_source_location_policy" strip-prefix="SXML_SOURCE_LOCATION_POLICY_" header="include/sxml/processor.h" title="Source location policies" note="Controls whether parsed nodes retain line and column numbers (32 bytes per node)." js-name="SourceLocationPolicy" kotlin-name="SourceLocationPolicy" swift-name="SourceLocationPolicy">
       <api:constant name="SXML_SOURCE_LOCATION_POLICY_AUTOMATIC" value="0" label="automatic">Keep source locations when features such as Schematron or validation need them.</api:constant>
       <api:constant name="SXML_SOURCE_LOCATION_POLICY_ALWAYS" value="1" label="always">Always record line and column numbers on parsed nodes.</api:constant>
       <api:constant name="SXML_SOURCE_LOCATION_POLICY_NEVER" value="2" label="never">Never record line and column numbers on parsed nodes.</api:constant>
     </api:enum>
-    <api:enum name="sxml_xslt_invocation_kind" strip-prefix="SXML_XSLT_INVOCATION_KIND_" header="include/sxml/xslt.h">
+    <api:enum name="sxml_xslt_invocation_kind" strip-prefix="SXML_XSLT_INVOCATION_KIND_" header="include/sxml/xslt.h" title="XSLT invocation kinds" note="Selects apply-templates, call-template, or call-function at the C host ABI." js-name="TransformOptions" kotlin-name="TransformOptions" swift-name="TransformOptions">
       <api:constant name="SXML_XSLT_INVOCATION_KIND_APPLY_TEMPLATES" value="0" label="apply-templates">Invoke the stylesheet by applying templates to the initial match selection or streamed source.</api:constant>
       <api:constant name="SXML_XSLT_INVOCATION_KIND_CALL_TEMPLATE" value="1" label="call-template">Invoke a named initial template (or xsl:initial-template).</api:constant>
       <api:constant name="SXML_XSLT_INVOCATION_KIND_CALL_FUNCTION" value="2" label="call-function">Invoke a public stylesheet function with positional arguments.</api:constant>
     </api:enum>
-    <api:enum name="sxml_xslt_result_delivery" strip-prefix="SXML_XSLT_RESULT_DELIVERY_" header="include/sxml/xslt.h">
+    <api:enum name="sxml_xslt_result_delivery" strip-prefix="SXML_XSLT_RESULT_DELIVERY_" header="include/sxml/xslt.h" title="XSLT result delivery" note="Controls whether principal and secondary XSLT results arrive serialized, as raw XDM values, or wrapped as document trees." js-name="ResultDelivery" kotlin-name="ResultDelivery" swift-name="ResultDelivery">
       <api:constant name="SXML_XSLT_RESULT_DELIVERY_DEFAULT" value="0" label="default">Deliver serialized output when applying templates or calling a template, raw value for functions.</api:constant>
       <api:constant name="SXML_XSLT_RESULT_DELIVERY_RAW" value="1" label="raw">Return the raw XDM result sequence without wrapping in a document node.</api:constant>
       <api:constant name="SXML_XSLT_RESULT_DELIVERY_TREE" value="2" label="tree">Return the result as a constructed XDM document node.</api:constant>
       <api:constant name="SXML_XSLT_RESULT_DELIVERY_SERIALIZED" value="3" label="serialized">Serialize the result into the processor output buffer or configured output writer.</api:constant>
     </api:enum>
-    <api:enum name="sxml_validation_mode" strip-prefix="SXML_VALIDATION_MODE_" header="include/sxml/schema.h">
+    <api:enum name="sxml_validation_mode" strip-prefix="SXML_VALIDATION_MODE_" header="include/sxml/schema.h" title="Validation modes" note="Strict vs lax root assessment for XSD 1.1 validation." js-name="ValidationMode" kotlin-name="ValidationMode" swift-name="ValidationMode">
       <api:constant name="SXML_VALIDATION_MODE_STRICT" value="0" label="strict">Require a matching global element declaration or governing type.</api:constant>
       <api:constant name="SXML_VALIDATION_MODE_LAX" value="1" label="lax">Validate when a declaration is found; otherwise mark validity not-known.</api:constant>
     </api:enum>
-    <api:enum name="sxml_validity" strip-prefix="SXML_VALIDITY_" header="include/sxml/schema.h">
+    <api:enum name="sxml_validity" strip-prefix="SXML_VALIDITY_" header="include/sxml/schema.h" title="Validation outcomes" note="Resulting validity state of the assessed validation root." js-name="Validity" kotlin-name="Validity" swift-name="Validity">
       <api:constant name="SXML_VALIDITY_VALID" value="0" label="valid">The document or node satisfied the schema.</api:constant>
       <api:constant name="SXML_VALIDITY_INVALID" value="1" label="invalid">The document or node violated one or more schema constraints.</api:constant>
       <api:constant name="SXML_VALIDITY_NOT_KNOWN" value="2" label="not-known">No declaration governed the root in lax mode.</api:constant>
     </api:enum>
-    <api:enum name="sxml_exi_alignment" strip-prefix="SXML_EXI_ALIGNMENT_" header="include/sxml/exi.h">
+    <api:enum name="sxml_exi_alignment" strip-prefix="SXML_EXI_ALIGNMENT_" header="include/sxml/exi.h" title="EXI alignments" note="Event and value layout options for EXI 1.0 binary XML streams." js-name="ExiAlignment" kotlin-name="ExiAlignment" swift-name="ExiAlignment">
       <api:constant name="SXML_EXI_ALIGNMENT_BIT_PACKED" value="0" label="bit-packed">Pack events at bit granularity for compact streams.</api:constant>
       <api:constant name="SXML_EXI_ALIGNMENT_BYTE_ALIGNMENT" value="1" label="byte-alignment">Align each event to a byte boundary.</api:constant>
       <api:constant name="SXML_EXI_ALIGNMENT_PRE_COMPRESSION" value="2" label="pre-compression">Reorder channels for external compression without applying DEFLATE.</api:constant>
       <api:constant name="SXML_EXI_ALIGNMENT_COMPRESSION" value="3" label="compression">Apply EXI channel reordering and DEFLATE compression.</api:constant>
     </api:enum>
-    <api:enum name="sxml_host_output_event_kind" strip-prefix="SXML_HOST_OUTPUT_EVENT_KIND_">
+    <api:enum name="sxml_host_output_event_kind" strip-prefix="SXML_HOST_OUTPUT_EVENT_KIND_" title="Output stream events" note="Marks chunked serialization boundaries for the principal result and secondary xsl:result-document outputs." js-name="internal" kotlin-name="internal" swift-name="internal">
       <api:constant name="SXML_HOST_OUTPUT_EVENT_KIND_BYTES" value="0" label="bytes">A chunk of bytes belonging to the current principal output or open result document.</api:constant>
       <api:constant name="SXML_HOST_OUTPUT_EVENT_KIND_RESULT_DOCUMENT_OPENED" value="1" label="result-document-opened">A serialized xsl:result-document begins; bytes holds its absolute URI.</api:constant>
       <api:constant name="SXML_HOST_OUTPUT_EVENT_KIND_RESULT_DOCUMENT_CLOSED" value="2" label="result-document-closed">The current xsl:result-document ended; is_abandoned is nonzero if the transform failed.</api:constant>
     </api:enum>
-    <api:enum name="sxml_host_side_result_kind" strip-prefix="SXML_HOST_SIDE_RESULT_KIND_">
+    <api:enum name="sxml_host_side_result_kind" strip-prefix="SXML_HOST_SIDE_RESULT_KIND_" title="Side result kinds" note="Discriminates secondary outputs returned alongside a query, transformation, or validation result." js-name="internal" kotlin-name="internal" swift-name="internal">
       <api:constant name="SXML_HOST_SIDE_RESULT_KIND_UPDATED_TREE" value="0" label="updated-tree">An original root and updated root produced by an XQuery Update expression.</api:constant>
       <api:constant name="SXML_HOST_SIDE_RESULT_KIND_PUT_DOCUMENT" value="1" label="put-document">A document and optional serialization parameters produced by fn:put.</api:constant>
       <api:constant name="SXML_HOST_SIDE_RESULT_KIND_RESULT_DOCUMENT" value="2" label="result-document">A secondary document produced by xsl:result-document.</api:constant>
       <api:constant name="SXML_HOST_SIDE_RESULT_KIND_MESSAGE" value="3" label="message">A diagnostic from xsl:message, xsl:assert, fn:message, or fn:trace.</api:constant>
       <api:constant name="SXML_HOST_SIDE_RESULT_KIND_SCHEMA_REPORT" value="4" label="schema-report">A compile or validation diagnostic from XSD, XSLT, or Schematron.</api:constant>
     </api:enum>
-    <api:enum name="sxml_program_language" strip-prefix="SXML_PROGRAM_LANGUAGE_" header="include/sxml/program.h">
+    <api:enum name="sxml_program_language" strip-prefix="SXML_PROGRAM_LANGUAGE_" header="include/sxml/program.h" title="Precompiled program languages" note="Identifies the language stored in a .sxmlc container or bundle entrypoint." js-name="ProgramLanguage" kotlin-name="ProgramLanguage" swift-name="ProgramLanguage">
       <api:constant name="SXML_PROGRAM_LANGUAGE_NONE" value="0" label="none">No language.</api:constant>
       <api:constant name="SXML_PROGRAM_LANGUAGE_XPATH" value="1" label="xpath">Precompiled XPath 4.0 expression.</api:constant>
       <api:constant name="SXML_PROGRAM_LANGUAGE_XQUERY" value="2" label="xquery">Precompiled XQuery 4.0 main module.</api:constant>
       <api:constant name="SXML_PROGRAM_LANGUAGE_XSLT" value="3" label="xslt">Precompiled XSLT 4.0 stylesheet.</api:constant>
       <api:constant name="SXML_PROGRAM_LANGUAGE_SCHEMATRON" value="4" label="schematron">Precompiled ISO Schematron schema.</api:constant>
     </api:enum>
-    <api:enum name="sxml_program_code_format" strip-prefix="SXML_PROGRAM_CODE_FORMAT_" header="include/sxml/program.h">
+    <api:enum name="sxml_program_code_format" strip-prefix="SXML_PROGRAM_CODE_FORMAT_" header="include/sxml/program.h" title="Precompiled code formats" note="Executable representation inside a .sxmlc container." js-name="ProgramCodeFormat" kotlin-name="ProgramCodeFormat" swift-name="ProgramCodeFormat">
       <api:constant name="SXML_PROGRAM_CODE_FORMAT_NONE" value="0" label="none">No code format.</api:constant>
       <api:constant name="SXML_PROGRAM_CODE_FORMAT_IR" value="1" label="ir">Post-pass ANF IR container.</api:constant>
       <api:constant name="SXML_PROGRAM_CODE_FORMAT_BYTECODE" value="2" label="bytecode">Linear register bytecode container.</api:constant>
     </api:enum>
-    <api:enum name="sxml_program_disassembly_format" strip-prefix="SXML_PROGRAM_DISASSEMBLY_FORMAT_" header="include/sxml/program.h">
+    <api:enum name="sxml_program_disassembly_format" strip-prefix="SXML_PROGRAM_DISASSEMBLY_FORMAT_" header="include/sxml/program.h" title="Disassembly formats" note="Output format for bytecode disassembly (text, JSON, or XML)." js-name="ProgramDisassemblyFormat" kotlin-name="ProgramDisassemblyFormat" swift-name="ProgramDisassemblyFormat">
       <api:constant name="SXML_PROGRAM_DISASSEMBLY_FORMAT_TEXT" value="0" label="text">Human-readable instruction listing.</api:constant>
       <api:constant name="SXML_PROGRAM_DISASSEMBLY_FORMAT_JSON" value="1" label="json">Structured RFC 8259 JSON disassembly.</api:constant>
       <api:constant name="SXML_PROGRAM_DISASSEMBLY_FORMAT_XML" value="2" label="xml">Structured XML disassembly.</api:constant>
     </api:enum>
-    <api:enum name="sxml_bundle_entry_kind" strip-prefix="SXML_BUNDLE_ENTRY_KIND_" header="include/sxml/bundle.h">
+    <api:enum name="sxml_bundle_entry_kind" strip-prefix="SXML_BUNDLE_ENTRY_KIND_" header="include/sxml/bundle.h" title="Bundle entry kinds" note="Logical role of an entry inside a .fast application bundle." js-name="BundleEntryKind" kotlin-name="BundleEntryKind" swift-name="BundleEntryKind">
       <api:constant name="SXML_BUNDLE_ENTRY_KIND_NONE" value="0" label="none">Unrecognized entry kind.</api:constant>
       <api:constant name="SXML_BUNDLE_ENTRY_KIND_XPATH" value="1" label="xpath">XPath 4.0 expression.</api:constant>
       <api:constant name="SXML_BUNDLE_ENTRY_KIND_XQUERY" value="2" label="xquery">XQuery 4.0 main module.</api:constant>
@@ -150,12 +150,12 @@
       <api:constant name="SXML_BUNDLE_ENTRY_KIND_COLLATION_DATA" value="12" label="collation-data">UCA collation data.</api:constant>
       <api:constant name="SXML_BUNDLE_ENTRY_KIND_LOCALE_DATA" value="13" label="locale-data">CLDR locale data.</api:constant>
     </api:enum>
-    <api:enum name="sxml_bundle_entry_encoding" strip-prefix="SXML_BUNDLE_ENTRY_ENCODING_" header="include/sxml/bundle.h">
+    <api:enum name="sxml_bundle_entry_encoding" strip-prefix="SXML_BUNDLE_ENTRY_ENCODING_" header="include/sxml/bundle.h" title="Bundle entry encodings" note="Payload encoding of an entry inside a .fast application bundle (raw source, .sxmlc bytecode, or EXI)." js-name="BundleEntryEncoding" kotlin-name="BundleEntryEncoding" swift-name="BundleEntryEncoding">
       <api:constant name="SXML_BUNDLE_ENTRY_ENCODING_RAW" value="0" label="raw">Raw source or data bytes.</api:constant>
       <api:constant name="SXML_BUNDLE_ENTRY_ENCODING_SXMLC" value="1" label="sxmlc">Precompiled .sxmlc bytecode container.</api:constant>
       <api:constant name="SXML_BUNDLE_ENTRY_ENCODING_EXI" value="2" label="exi">EXI 1.0 stream with $EXI cookie.</api:constant>
     </api:enum>
-    <api:enum name="sxml_bundle_compression" strip-prefix="SXML_BUNDLE_COMPRESSION_" header="include/sxml/bundle.h">
+    <api:enum name="sxml_bundle_compression" strip-prefix="SXML_BUNDLE_COMPRESSION_" header="include/sxml/bundle.h" title="Bundle compression modes" note="Outer archive compression when writing a .fast application bundle." js-name="BundleCompression" kotlin-name="BundleCompression" swift-name="BundleCompression">
       <api:constant name="SXML_BUNDLE_COMPRESSION_NONE" value="0" label="none">Uncompressed .fast bundle (zero-copy mmap / C embedding).</api:constant>
       <api:constant name="SXML_BUNDLE_COMPRESSION_GZIP" value="1" label="gzip">Compressed .fast bundle (RFC 1952 gzip, default).</api:constant>
     </api:enum>
@@ -454,6 +454,12 @@
       <api:field name="entries" type="const sxml_host_bundle_write_entry *">Entries to package after fast.xml.</api:field>
       <api:field name="entry_count" type="size_t">Number of entries.</api:field>
     </api:record>
+    <api:record name="sxml_host_bundle_run_request" kind="struct">
+      <api:field name="bundle" type="const sxml_host_bundle *" lifetime="for-call">Opened bundle to mount temporarily for the duration of the call.</api:field>
+      <api:field name="entry_uri" type="sxml_byte_view" lifetime="for-call">Logical URI of the entry to run, or empty to run the bundle's default entrypoint.</api:field>
+      <api:field name="context_value" type="const sxml_host_value *" lifetime="for-call">Optional context value (XPath/XQuery context item, XSLT global context and initial match selection), or NULL.</api:field>
+      <api:field name="variables" type="sxml_host_binding_list" lifetime="for-call">External variables (XPath/XQuery) or stylesheet parameters (XSLT).</api:field>
+    </api:record>
   </types>
   <operations xmlns="https://www.tinyactors.dev/ns/sxml/api">
     <api:operation name="sxml_host_allocate" returns="void *" tier="c-low-level" group="memory" receiver="processor">
@@ -728,45 +734,50 @@
       <api:param name="schematron" type="sxml_host_schematron *" direction="in">Compiled or loaded ISO Schematron handle to disassemble.</api:param>
       <api:param name="request" type="const sxml_host_disassemble_request *" direction="in">Disassembly format and filter options, or NULL for text defaults.</api:param>
     </api:operation>
-    <api:operation name="sxml_host_bundle_open" returns="uint32_t" tier="core" group="lifecycle">
+    <api:operation name="sxml_host_bundle_open" returns="uint32_t" tier="core" group="bundles">
       <summary>Open or inspect a .fast SXML application bundle without a processor.</summary>
       <api:param name="archive" type="const sxml_byte_view *" direction="in">Bundle bytes (.fast, compression auto-detected).</api:param>
       <api:param name="options" type="const sxml_host_bundle_open_options *" direction="in">Optional inspect-only and size-limit options, or NULL.</api:param>
       <api:param name="bundle" type="sxml_host_bundle **" direction="out">Receives the opened bundle handle on success.</api:param>
     </api:operation>
-    <api:operation name="sxml_host_bundle_destroy" returns="void" tier="core" group="lifecycle" receiver="bundle">
+    <api:operation name="sxml_host_bundle_destroy" returns="void" tier="core" group="bundles" receiver="bundle">
       <summary>Release an opened bundle handle and all memory it owns.</summary>
       <api:param name="bundle" type="sxml_host_bundle *" direction="in">Bundle handle to destroy, or NULL.</api:param>
     </api:operation>
-    <api:operation name="sxml_host_bundle_get_info" returns="uint32_t" tier="core" group="lifecycle" receiver="bundle">
+    <api:operation name="sxml_host_bundle_get_info" returns="uint32_t" tier="core" group="bundles" receiver="bundle">
       <summary>Populate top-level bundle metadata borrowed from bundle.</summary>
       <api:param name="bundle" type="const sxml_host_bundle *" direction="in">Opened or inspected bundle handle.</api:param>
       <api:param name="info" type="sxml_host_bundle_info *" direction="out">Caller-supplied struct filled with bundle metadata.</api:param>
     </api:operation>
-    <api:operation name="sxml_host_bundle_get_entry" returns="uint32_t" tier="core" group="lifecycle" receiver="bundle">
+    <api:operation name="sxml_host_bundle_get_entry" returns="uint32_t" tier="core" group="bundles" receiver="bundle">
       <summary>Populate entry metadata at entry_index borrowed from bundle.</summary>
       <api:param name="bundle" type="const sxml_host_bundle *" direction="in">Opened or inspected bundle handle.</api:param>
       <api:param name="entry_index" type="uint32_t" direction="in">Zero-based index of the entry.</api:param>
       <api:param name="entry" type="sxml_host_bundle_entry_info *" direction="out">Caller-supplied struct filled with entry metadata.</api:param>
     </api:operation>
-    <api:operation name="sxml_host_bundle_find_uri" returns="uint32_t" tier="core" group="lifecycle" receiver="bundle">
+    <api:operation name="sxml_host_bundle_find_uri" returns="uint32_t" tier="core" group="bundles" receiver="bundle">
       <summary>Look up a logical URI in bundle and return its zero-based entry index.</summary>
       <api:param name="bundle" type="const sxml_host_bundle *" direction="in">Opened or inspected bundle handle.</api:param>
       <api:param name="uri" type="const sxml_byte_view *" direction="in">Resolved logical URI to find.</api:param>
       <api:param name="entry_index" type="uint32_t *" direction="out">Receives the entry index when found.</api:param>
     </api:operation>
-    <api:operation name="sxml_host_bundle_read_entry" returns="uint32_t" tier="core" group="lifecycle" receiver="bundle">
+    <api:operation name="sxml_host_bundle_read_entry" returns="uint32_t" tier="core" group="bundles" receiver="bundle">
       <summary>Return a borrowed byte view of the loaded payload at entry_index.</summary>
       <api:param name="bundle" type="const sxml_host_bundle *" direction="in">Opened bundle handle.</api:param>
       <api:param name="entry_index" type="uint32_t" direction="in">Zero-based entry index.</api:param>
       <api:param name="bytes" type="sxml_byte_view *" direction="out">Receives the borrowed payload bytes.</api:param>
     </api:operation>
-    <api:operation name="sxml_host_processor_mount_bundle" returns="uint32_t" tier="core" group="lifecycle" receiver="processor">
+    <api:operation name="sxml_host_processor_mount_bundle" returns="uint32_t" tier="core" group="bundles" receiver="processor">
       <summary>Mount bundle as processor primary resource resolver, or unmount when NULL.</summary>
       <api:param name="processor" type="sxml_host_processor *" direction="in">Processor to mount the bundle on.</api:param>
       <api:param name="bundle" type="const sxml_host_bundle *" direction="in">Opened bundle handle to mount, or NULL to unmount.</api:param>
     </api:operation>
-    <api:operation name="sxml_host_bundle_write" returns="uint32_t" tier="core" group="lifecycle" receiver="processor">
+    <api:operation name="sxml_host_processor_run_bundle" returns="sxml_host_value *" tier="core" group="bundles" receiver="processor">
+      <api:summary>Temporarily mounts a bundle (preserving and restoring any previously mounted bundle), runs its XPath, XQuery, or XSLT entrypoint (or entry_uri), and returns the resulting XDM value.</api:summary>
+      <api:param name="processor" type="sxml_host_processor *" direction="in">Processor executing the bundle entrypoint.</api:param>
+      <api:param name="request" type="const sxml_host_bundle_run_request *" direction="in">Bundle handle, optional entry URI, context value, and variable bindings.</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_bundle_write" returns="uint32_t" tier="core" group="bundles" receiver="processor">
       <summary>Stream a .fast SXML application bundle into processor output.</summary>
       <api:param name="processor" type="sxml_host_processor *" direction="in">Processor owning the output buffer or output writer.</api:param>
       <api:param name="request" type="const sxml_host_bundle_write_request *" direction="in">Manifest metadata, compression mode, and entries to write.</api:param>
@@ -857,5 +868,21 @@ return string-join(($s1?mode-stack?*, "|", $s2?value, "|", $s3?mode), "")</xquer
       <exi-roundtrip alignment="bit-packed"/>
       <expect status="SXML_STATUS_OK" output="&lt;msg kind=&quot;ok&quot;>ping&lt;/msg>"/>
     </scenario>
+    <api:scenario id="bundle-run-xquery">
+      <api:summary>Write, open, and run an XQuery bundle whose entrypoint imports a library module from the bundle</api:summary>
+      <api:bundle-run entrypoint-uri="fast://demo/main.xq" entrypoint-language="xquery">
+        <api:entry path="lib/math.xqm" uri="fast://demo/lib/math.xqm" kind="xquery">module namespace m = 'urn:demo:math'; declare function m:triple($n) { $n * 3 };</api:entry>
+        <api:entry path="main.xq" uri="fast://demo/main.xq" kind="xquery">import module namespace m = 'urn:demo:math' at 'fast://demo/lib/math.xqm'; m:triple(7)</api:entry>
+      </api:bundle-run>
+      <api:expect status="SXML_STATUS_OK" output="21"/>
+    </api:scenario>
+    <api:scenario id="bundle-run-xslt-empty">
+      <api:summary>Run an XSLT bundle entry that returns an empty sequence () rather than an empty array</api:summary>
+      <api:document uri="urn:sxml:test:empty-doc">&lt;root/&gt;</api:document>
+      <api:bundle-run entrypoint-uri="fast://demo/empty.xsl" entrypoint-language="xslt">
+        <api:entry path="empty.xsl" uri="fast://demo/empty.xsl" kind="xslt">&lt;xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;&lt;xsl:template match="/"&gt;&lt;xsl:sequence select="()"/&gt;&lt;/xsl:template&gt;&lt;/xsl:stylesheet&gt;</api:entry>
+      </api:bundle-run>
+      <api:expect status="SXML_STATUS_OK" output=""/>
+    </api:scenario>
   </scenarios>
 </api:api>

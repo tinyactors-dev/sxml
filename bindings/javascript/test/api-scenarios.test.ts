@@ -10,7 +10,10 @@ import { pathToFileURL } from 'node:url';
 import {
   load,
   SxmlError,
+  type BundleEntryEncoding,
+  type BundleEntryKind,
   type ExiAlignment,
+  type ProgramLanguage,
   type ResourceKind,
   type ValidationMode,
 } from '../src/index.ts';
@@ -29,11 +32,28 @@ interface ApiScenario {
   documents: { uri: string; text: string }[];
   resources: { kind: ResourceKind; uri: string; text: string }[];
   step: {
-    kind: 'xpath' | 'xquery' | 'transform' | 'validate' | 'schematron' | 'exi-roundtrip';
+    kind:
+      | 'xpath'
+      | 'xquery'
+      | 'transform'
+      | 'validate'
+      | 'schematron'
+      | 'exi-roundtrip'
+      | 'bundle-run';
     text: string;
     baseUri?: string;
     mode?: ValidationMode;
     alignment?: ExiAlignment;
+    entrypointUri?: string;
+    entrypointLanguage?: ProgramLanguage;
+    entryUri?: string;
+    entries?: {
+      path: string;
+      uri: string;
+      kind: BundleEntryKind;
+      encoding: BundleEntryEncoding;
+      text: string;
+    }[];
   };
   expect: {
     status: string;
@@ -186,6 +206,33 @@ describe('host API scenarios', () => {
               }
             } finally {
               decoded.dispose();
+            }
+            return;
+          }
+          case 'bundle-run': {
+            const entries = (scenario.step.entries ?? []).map((entry) => ({
+              path: entry.path,
+              uri: entry.uri,
+              kind: entry.kind,
+              encoding: entry.encoding,
+              content: entry.text,
+            }));
+            const archive = processor.writeBundle({
+              entrypointUri: scenario.step.entrypointUri,
+              entrypointLanguage: scenario.step.entrypointLanguage,
+              entries,
+            });
+            const value = processor.runBundle(archive, {
+              entryUri: scenario.step.entryUri,
+              context,
+            });
+            try {
+              const out = value.serialize();
+              if (scenario.expect.output !== undefined) {
+                assert.equal(out, scenario.expect.output);
+              }
+            } finally {
+              value.dispose();
             }
             return;
           }

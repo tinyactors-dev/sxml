@@ -431,6 +431,8 @@ internal object Native {
 
     @JvmStatic external fun processorMountBundle(request: BundleMountRequest)
 
+    @JvmStatic external fun processorRunBundle(request: BundleRunRequest)
+
     @JvmStatic external fun bundleWrite(request: BundleWriteRequestNative)
 }
 
@@ -472,6 +474,14 @@ internal class BundleMountRequest(
 ) : NativeRequest(processor) {
     @JvmField var status: Int = 0
 }
+
+internal class BundleRunRequest(
+    processor: Long,
+    @JvmField val bundleHandle: Long,
+    @JvmField val entryUri: ByteArray?,
+    @JvmField val context: Long,
+    @JvmField val variables: NativeBindings,
+) : NativeRequest(processor)
 
 internal class BundleWriteRequestNative(
     processor: Long,

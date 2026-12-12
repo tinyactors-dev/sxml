@@ -145,6 +145,41 @@ val apiScenarioSuites: List<TestSuite> = listOf(
                                     }
                                 }
                             }
+                            "bundle-run" -> {
+                                @Suppress("UNCHECKED_CAST")
+                                val rawEntries = (step["entries"] as? List<Map<String, Any?>>).orEmpty()
+                                val entries = rawEntries.map { entry ->
+                                    val kindName = (entry["kind"] as String).uppercase().replace('-', '_')
+                                    val encodingName =
+                                        ((entry["encoding"] as? String) ?: "raw").uppercase().replace('-', '_')
+                                    BundleWriteEntry(
+                                        path = entry["path"] as String,
+                                        uri = entry["uri"] as String,
+                                        kind = BundleEntryKind.valueOf(kindName),
+                                        encoding = BundleEntryEncoding.valueOf(encodingName),
+                                        text = entry["text"] as String,
+                                    )
+                                }
+                                val epLangName =
+                                    ((step["entrypointLanguage"] as? String) ?: "none").uppercase().replace('-', '_')
+                                val archive = processor.writeBundle(
+                                    BundleWriteRequest(
+                                        entrypointUri = (step["entrypointUri"] as? String) ?: "",
+                                        entrypointLanguage = ProgramLanguage.valueOf(epLangName),
+                                        entries = entries,
+                                    ),
+                                )
+                                processor.runBundle(
+                                    archive,
+                                    entryUri = step["entryUri"] as? String,
+                                    context = context,
+                                ).use { value ->
+                                    val expected = expect["output"] as? String
+                                    if (expected != null) {
+                                        assertEquals(expected, value.serialize(), "scenario $id")
+                                    }
+                                }
+                            }
                             else -> fail("unexpected scenario step kind $kind")
                         }
                     }

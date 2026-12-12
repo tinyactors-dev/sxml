@@ -1060,6 +1060,162 @@ static void test_bundle_write_inspect_open_mount(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, sxml_host_processor_destroy(processor) == 0U);
 }
 
+static void test_bundle_run_preserves_mounted_bundle_and_empty_xslt(sxml_test_state *state) {
+    sxml_host_processor *processor = sxml_host_processor_create(
+        &(sxml_host_processor_configuration){.feature_mask = 0xFFFFFFFFU});
+    SXML_TEST_EXPECT(state, processor != NULL);
+
+    /* Bundle A: mounted persistently on processor, provides fast://a/info.xml. */
+    const sxml_host_bundle_write_entry bundle_a_entries[] = {
+        {.path = SXML_BYTE_VIEW_FROM_LITERAL("data/info.xml"),
+         .uri = SXML_BYTE_VIEW_FROM_LITERAL("fast://a/info.xml"),
+         .kind = (uint32_t)SXML_BUNDLE_ENTRY_KIND_XML,
+         .encoding = (uint32_t)SXML_BUNDLE_ENTRY_ENCODING_RAW,
+         .content = SXML_BYTE_VIEW_FROM_LITERAL("<info>mounted-a</info>")},
+    };
+    SXML_TEST_EXPECT(
+        state,
+        sxml_host_bundle_write(
+            processor,
+            &(sxml_host_bundle_write_request){
+                .compression = (uint32_t)SXML_BUNDLE_COMPRESSION_NONE,
+                .name = SXML_BYTE_VIEW_FROM_LITERAL("bundle-a"),
+                .base_uri = SXML_BYTE_VIEW_FROM_LITERAL("fast://a/"),
+                .entries = bundle_a_entries,
+                .entry_count = 1U}) == SXML_STATUS_OK);
+    sxml_host_bundle *bundle_a = NULL;
+    SXML_TEST_EXPECT(state, sxml_host_bundle_open(sxml_host_output_of(processor), NULL,
+                                                  &bundle_a) == SXML_STATUS_OK);
+
+    /* Bundle B: XQuery entrypoint importing a module, plus an XSLT entry producing empty (). */
+    const sxml_host_bundle_write_entry bundle_b_entries[] = {
+        {.path = SXML_BYTE_VIEW_FROM_LITERAL("lib/math.xqm"),
+         .uri = SXML_BYTE_VIEW_FROM_LITERAL("fast://b/lib/math.xqm"),
+         .kind = (uint32_t)SXML_BUNDLE_ENTRY_KIND_XQUERY,
+         .encoding = (uint32_t)SXML_BUNDLE_ENTRY_ENCODING_RAW,
+         .content = SXML_BYTE_VIEW_FROM_LITERAL(
+             "module namespace m = 'urn:b:math'; declare function m:double($n) { $n * 2 };")},
+        {.path = SXML_BYTE_VIEW_FROM_LITERAL("main.xq"),
+         .uri = SXML_BYTE_VIEW_FROM_LITERAL("fast://b/main.xq"),
+         .kind = (uint32_t)SXML_BUNDLE_ENTRY_KIND_XQUERY,
+         .encoding = (uint32_t)SXML_BUNDLE_ENTRY_ENCODING_RAW,
+         .content = SXML_BYTE_VIEW_FROM_LITERAL(
+             "import module namespace m = 'urn:b:math' at 'fast://b/lib/math.xqm';\n"
+             "declare variable $x external;\n"
+             "m:double(xs:integer($x))")},
+        {.path = SXML_BYTE_VIEW_FROM_LITERAL("empty.xsl"),
+         .uri = SXML_BYTE_VIEW_FROM_LITERAL("fast://b/empty.xsl"),
+         .kind = (uint32_t)SXML_BUNDLE_ENTRY_KIND_XSLT,
+         .encoding = (uint32_t)SXML_BUNDLE_ENTRY_ENCODING_RAW,
+         .content = SXML_BYTE_VIEW_FROM_LITERAL(
+             "<xsl:stylesheet version='4.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform'>"
+             "<xsl:template match='/'><xsl:sequence select='()'/></xsl:template>"
+             "</xsl:stylesheet>")},
+        {.path = SXML_BYTE_VIEW_FROM_LITERAL("rules.sch"),
+         .uri = SXML_BYTE_VIEW_FROM_LITERAL("fast://b/rules.sch"),
+         .kind = (uint32_t)SXML_BUNDLE_ENTRY_KIND_SCHEMATRON,
+         .encoding = (uint32_t)SXML_BUNDLE_ENTRY_ENCODING_RAW,
+         .content = SXML_BYTE_VIEW_FROM_LITERAL(
+             "<schema xmlns='http://purl.oclc.org/dsdl/schematron'/>")},
+    };
+    SXML_TEST_EXPECT(
+        state,
+        sxml_host_bundle_write(
+            processor,
+            &(sxml_host_bundle_write_request){
+                .compression = (uint32_t)SXML_BUNDLE_COMPRESSION_GZIP,
+                .name = SXML_BYTE_VIEW_FROM_LITERAL("bundle-b"),
+                .base_uri = SXML_BYTE_VIEW_FROM_LITERAL("fast://b/"),
+                .entrypoint_uri = SXML_BYTE_VIEW_FROM_LITERAL("fast://b/main.xq"),
+                .entrypoint_language = (uint32_t)SXML_PROGRAM_LANGUAGE_XQUERY,
+                .entries = bundle_b_entries,
+                .entry_count = 4U}) == SXML_STATUS_OK);
+    sxml_host_bundle *bundle_b = NULL;
+    SXML_TEST_EXPECT(state, sxml_host_bundle_open(sxml_host_output_of(processor), NULL,
+                                                  &bundle_b) == SXML_STATUS_OK);
+
+    /* Mount bundle A persistently. */
+    SXML_TEST_EXPECT(state, sxml_host_processor_mount_bundle(processor, bundle_a) == SXML_STATUS_OK);
+
+    /* Run bundle B's XQuery entrypoint with $x = "21" -> 42. */
+    const sxml_byte_view twenty_one_text = SXML_BYTE_VIEW_FROM_LITERAL("21");
+    sxml_host_value *twenty_one = sxml_host_string(processor, &twenty_one_text);
+    SXML_TEST_EXPECT(state, twenty_one != NULL);
+    const sxml_host_binding bindings[] = {
+        {.name = {.local_name = SXML_BYTE_VIEW_FROM_LITERAL("x")}, .value = twenty_one},
+    };
+    sxml_host_value *xquery_result = sxml_host_processor_run_bundle(
+        processor,
+        &(sxml_host_bundle_run_request){
+            .bundle = bundle_b,
+            .variables = {.bindings = bindings, .binding_count = 1U}});
+    SXML_TEST_EXPECT(state, xquery_result != NULL);
+    SXML_TEST_EXPECT(
+        state,
+        sxml_host_serialize(processor, &(sxml_host_serialize_request){.value = xquery_result}) ==
+            SXML_STATUS_OK);
+    const sxml_byte_view xquery_out = *sxml_host_output_of(processor);
+    SXML_TEST_EXPECT(state, xquery_out.byte_count == 2U && memcmp(xquery_out.bytes, "42", 2U) == 0);
+    sxml_host_value_release(xquery_result);
+    sxml_host_value_release(twenty_one);
+
+    /* Run bundle B's empty-sequence XSLT entry: must return true empty sequence (), not []. */
+    const sxml_byte_view doc_text = SXML_BYTE_VIEW_FROM_LITERAL("<root/>");
+    sxml_host_value *doc = sxml_host_parse(
+        processor, &(sxml_host_parse_request){.input = doc_text});
+    SXML_TEST_EXPECT(state, doc != NULL);
+    sxml_host_value *empty_result = sxml_host_processor_run_bundle(
+        processor,
+        &(sxml_host_bundle_run_request){
+            .bundle = bundle_b,
+            .entry_uri = SXML_BYTE_VIEW_FROM_LITERAL("fast://b/empty.xsl"),
+            .context_value = doc});
+    SXML_TEST_EXPECT(state, empty_result != NULL);
+    SXML_TEST_EXPECT(
+        state,
+        sxml_host_serialize(processor, &(sxml_host_serialize_request){.value = empty_result}) ==
+            SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, sxml_host_output_of(processor)->byte_count == 0U);
+    sxml_host_value_release(empty_result);
+    sxml_host_value_release(doc);
+
+    /* Refuses Schematron entry with INVALID_ARGUMENT and a diagnostic description. */
+    SXML_TEST_EXPECT(
+        state,
+        sxml_host_processor_run_bundle(
+            processor,
+            &(sxml_host_bundle_run_request){
+                .bundle = bundle_b,
+                .entry_uri = SXML_BYTE_VIEW_FROM_LITERAL("fast://b/rules.sch")}) == NULL);
+    SXML_TEST_EXPECT(state, sxml_host_error_of(processor)->status ==
+                                (uint32_t)SXML_STATUS_INVALID_ARGUMENT);
+    SXML_TEST_EXPECT(state, sxml_host_error_of(processor)->description.byte_count > 0U);
+
+    /* Bundle A MUST still be mounted after both successful and failed run_bundle calls! */
+    sxml_host_expression *check_a = sxml_host_compile(
+        processor,
+        &(sxml_host_compile_request){
+            .expression_text = SXML_BYTE_VIEW_FROM_LITERAL("string(fn:doc('fast://a/info.xml'))")});
+    SXML_TEST_EXPECT(state, check_a != NULL);
+    sxml_host_value *a_result =
+        sxml_host_evaluate(check_a, &(sxml_host_evaluate_request){0});
+    SXML_TEST_EXPECT(state, a_result != NULL);
+    SXML_TEST_EXPECT(
+        state,
+        sxml_host_serialize(processor, &(sxml_host_serialize_request){.value = a_result}) ==
+            SXML_STATUS_OK);
+    const sxml_byte_view a_out = *sxml_host_output_of(processor);
+    SXML_TEST_EXPECT(state,
+                     a_out.byte_count == 11U && memcmp(a_out.bytes, "\"mounted-a\"", 11U) == 0);
+    sxml_host_value_release(a_result);
+    sxml_host_expression_destroy(check_a);
+
+    SXML_TEST_EXPECT(state, sxml_host_processor_mount_bundle(processor, NULL) == SXML_STATUS_OK);
+    sxml_host_bundle_destroy(bundle_b);
+    sxml_host_bundle_destroy(bundle_a);
+    SXML_TEST_EXPECT(state, sxml_host_processor_destroy(processor) == 0U);
+}
+
 static const sxml_test_case host_shim_test_cases[] = {
     {.name = "xpath_through_a_resolver", .function = test_xpath_through_a_resolver},
     {.name = "resolver_failure_stops_the_call",
@@ -1089,6 +1245,8 @@ static const sxml_test_case host_shim_test_cases[] = {
      .function = test_program_save_load_inspect_disassemble},
     {.name = "bundle_write_inspect_open_mount",
      .function = test_bundle_write_inspect_open_mount},
+    {.name = "bundle_run_preserves_mounted_bundle_and_empty_xslt",
+     .function = test_bundle_run_preserves_mounted_bundle_and_empty_xslt},
 };
 
 int main(int argument_count, char **arguments) {

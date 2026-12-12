@@ -23,12 +23,23 @@ private struct ApiSpec: Decodable {
         let uri: String
         let text: String
     }
+    struct BundleEntryInput: Decodable {
+        let path: String
+        let uri: String
+        let kind: String
+        let encoding: String
+        let text: String
+    }
     struct Step: Decodable {
         let kind: String
         let text: String
         let baseUri: String?
         let mode: String?
         let alignment: String?
+        let entrypointUri: String?
+        let entrypointLanguage: String?
+        let entryUri: String?
+        let entries: [BundleEntryInput]?
     }
     struct Expect: Decodable {
         let status: String
@@ -142,6 +153,24 @@ struct ApiScenarioTests {
                             "omit-xml-declaration": true,
                         ])
                         #expect(out == expected, "scenario \(scenario.id)")
+                    }
+                case "bundle-run":
+                    let entries = (scenario.step.entries ?? []).map { entry in
+                        SxmlBundleWriteEntry(
+                            path: entry.path,
+                            uri: entry.uri,
+                            kind: BundleEntryKind(rawValue: entry.kind) ?? .none,
+                            encoding: BundleEntryEncoding(rawValue: entry.encoding) ?? .raw,
+                            text: entry.text)
+                    }
+                    let archive = try processor.writeBundle(SxmlBundleWriteRequest(
+                        entrypointURI: scenario.step.entrypointUri ?? "",
+                        entrypointLanguage: ProgramLanguage(rawValue: scenario.step.entrypointLanguage ?? "none") ?? .none,
+                        entries: entries))
+                    let value = try processor.runBundle(
+                        archive, entryURI: scenario.step.entryUri, context: context)
+                    if let expected = scenario.expect.output {
+                        #expect(try value.serialize() == expected, "scenario \(scenario.id)")
                     }
                 default:
                     Issue.record("unexpected scenario step kind \(scenario.step.kind)")

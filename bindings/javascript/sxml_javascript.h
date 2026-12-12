@@ -164,5 +164,7 @@ uint32_t sxml_javascript_bundle_read_entry(const sxml_host_bundle *bundle, uint3
                                            sxml_byte_view *bytes);
 uint32_t sxml_javascript_processor_mount_bundle(sxml_host_processor *processor,
                                                 const sxml_host_bundle *bundle);
+sxml_host_value *sxml_javascript_processor_run_bundle(
+    sxml_host_processor *processor, const sxml_host_bundle_run_request *request);
 uint32_t sxml_javascript_bundle_write(sxml_host_processor *processor,
                                       const sxml_host_bundle_write_request *request);

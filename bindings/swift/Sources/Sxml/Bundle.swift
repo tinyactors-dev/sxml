@@ -235,72 +235,30 @@ extension Processor {
         }
     }
 
-    /// Mounts `bundle`, runs its entrypoint (or `entryURI`), and returns the resulting XDM `Value`.
-    /// Supports XPath, XQuery, and XSLT entries; for Schematron, call `mountBundle` + `loadSchematron`.
+    /// Temporarily mounts `bundle`, runs its entrypoint (or `entryURI`),
+    /// restores any previously mounted bundle, and returns the resulting XDM
+    /// `Value`. Supports XPath, XQuery, and XSLT entries; for Schematron,
+    /// call `mountBundle` and `loadSchematron`.
     public func runBundle(_ bundle: SxmlBundle, entryURI: String? = nil,
                           context: (any XdmInput)? = nil,
                           variables: [String: (any XdmInput)?] = [:]) throws -> Value
     {
-        let targetURI = entryURI ?? bundle.info.entrypointURI
-        guard !targetURI.isEmpty else {
-            throw bundleError(SXML_STATUS_INVALID_ARGUMENT.rawValue,
-                              "bundle has no entrypoint URI; pass entryURI")
+        try enter()
+        var scratch = Scratch(processor: handle)
+        var made: [Value] = []
+        let contextValue: Value? = try context.map { try input($0, made: &made) }
+        var request = sxml_host_bundle_run_request(
+            bundle: bundle.handle,
+            entry_uri: try entryURI.map { try scratch.view($0) } ?? sxml_byte_view(bytes: nil, byte_count: 0),
+            context_value: contextValue?.handle,
+            variables: try bindingList(variables, scratch: &scratch, made: &made))
+        let result = withExtendedLifetime((bundle, contextValue, made)) {
+            sxml_host_processor_run_bundle(handle, &request)
         }
-        guard let index = bundle.findURI(targetURI) else {
-            throw bundleError(SXML_STATUS_INDEX_OUT_OF_RANGE.rawValue,
-                              "bundle URI not found: \(targetURI)")
+        guard let result else {
+            throw failure()
         }
-        let entry = bundle.entries[index]
-        let payload = try bundle.readEntry(at: index)
-        let language: ProgramLanguage
-        if entryURI == nil && bundle.info.entrypointLanguage != .none {
-            language = bundle.info.entrypointLanguage
-        } else {
-            switch entry.kind {
-            case .xpath: language = .xpath
-            case .xquery: language = .xquery
-            case .xslt: language = .xslt
-            case .schematron: language = .schematron
-            default: language = .none
-            }
-        }
-
-        try mountBundle(bundle)
-        defer { try? mountBundle(nil) }
-
-        switch language {
-        case .xquery:
-            let query: XQuery =
-                entry.encoding == .sxmlc
-                ? try loadQuery(payload)
-                : try compileQuery(String(decoding: payload, as: UTF8.self), baseURI: entry.uri)
-            return try query.evaluate(context: context, variables: variables)
-        case .xpath:
-            let expression: XPathExpression =
-                entry.encoding == .sxmlc
-                ? try loadExpression(payload)
-                : try compile(String(decoding: payload, as: UTF8.self), baseURI: entry.uri)
-            return try expression.evaluate(context: context, variables: variables)
-        case .xslt:
-            let sheet: Stylesheet =
-                entry.encoding == .sxmlc
-                ? try loadStylesheet(payload)
-                : try compileStylesheet(payload, baseURI: entry.uri)
-            let transformed = try sheet.transform(
-                source: context, parameters: variables, delivery: .raw)
-            if let value = transformed.value {
-                return value
-            }
-            return try value([] as [(any XdmInput)?])
-        case .schematron:
-            throw bundleError(
-                SXML_STATUS_INVALID_ARGUMENT.rawValue,
-                "Schematron bundle entries return a validation report; use mountBundle + loadSchematron")
-        case .none:
-            throw bundleError(
-                SXML_STATUS_INVALID_ARGUMENT.rawValue,
-                "bundle entry '\(targetURI)' is not a runnable XPath, XQuery, or XSLT program")
-        }
+        return Value(processor: self, handle: result)
     }
 
     /// Opens raw `.fast` bytes and runs the bundle's entrypoint (or `entryURI`).

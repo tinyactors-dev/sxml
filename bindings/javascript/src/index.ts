@@ -1004,6 +1004,7 @@ interface Exports {
   sxml_javascript_bundle_find_uri(bundle: number, uri: number, entryIndexOut: number): number;
   sxml_javascript_bundle_read_entry(bundle: number, entryIndex: number, bytesOut: number): number;
   sxml_javascript_processor_mount_bundle(processor: number, bundle: number): number;
+  sxml_javascript_processor_run_bundle(processor: number, request: number): number;
   sxml_javascript_bundle_write(processor: number, request: number): number;
   // Streams (sxml_javascript_stream.c, D294).
   sxml_javascript_set_output(processor: number, chunkByteCount: number): number;
@@ -2175,85 +2176,49 @@ export class Processor {
   }
 
   /**
-   * Mounts `bundle` (or opens raw `.fast` bytes), executes its entrypoint (or
-   * `options.entryUri`), and returns the resulting XDM `Value`. Supports XPath,
-   * XQuery, and XSLT entrypoints; for Schematron validation, mount the bundle
-   * and call `loadSchematron(bundle.readEntry(uri))`.
+   * Temporarily mounts `bundle` (or opens raw `.fast` bytes), executes its
+   * entrypoint (or `options.entryUri`), restores any previously mounted bundle,
+   * and returns the resulting XDM `Value`. Supports XPath, XQuery, and XSLT
+   * entrypoints; for Schematron validation, mount the bundle and call
+   * `loadSchematron(bundle.readEntry(uri))`.
    */
   runBundle(bundle: Bundle | Uint8Array, options: BundleRunOptions = {}): Value {
     const owned = bundle instanceof Uint8Array;
     const opened = owned ? this.openBundle(bundle) : bundle;
     try {
-      const targetUri = options.entryUri ?? opened.info.entrypointUri;
-      if (targetUri.length === 0) {
-        throw new Error('sxml: bundle has no entrypoint URI; pass options.entryUri');
-      }
-      const entryIndex = opened.findUri(targetUri);
-      if (entryIndex === null) {
-        throw new RangeError(`sxml: bundle entry not found: ${targetUri}`);
-      }
-      const entry = opened.entries[entryIndex]!;
-      const payload = opened.readEntry(entryIndex);
-      const language: ProgramLanguage =
-        options.entryUri === undefined && opened.info.entrypointLanguage !== 'none'
-          ? opened.info.entrypointLanguage
-          : entry.kind === 'xpath' || entry.kind === 'xquery' || entry.kind === 'xslt' || entry.kind === 'schematron'
-            ? entry.kind
-            : 'none';
-      this.mountBundle(opened);
+      const state = this.enter();
+      const scratch = new Scratch(state);
+      const made: Value[] = [];
+      let result = 0;
+      let failure: unknown;
       try {
-        if (language === 'xquery') {
-          const query =
-            entry.encoding === 'sxmlc'
-              ? this.loadQuery(payload)
-              : this.compileQuery(decoder.decode(payload), { baseUri: entry.uri });
-          try {
-            return query.evaluate({ context: options.context, variables: options.variables });
-          } finally {
-            query.dispose();
-          }
+        const entryUri =
+          options.entryUri === undefined || options.entryUri.length === 0
+            ? [0, 0]
+            : scratch.view(options.entryUri);
+        const contextAddress =
+          options.context === undefined ? 0 : this.input(options.context, made).address();
+        const request = scratch.words([
+          opened.address(),
+          entryUri[0]!,
+          entryUri[1]!,
+          contextAddress,
+          ...this.bindingWords(scratch, options.variables, made),
+        ]);
+        result = state.module.exports.sxml_javascript_processor_run_bundle(state.address, request);
+        if (result === 0) {
+          failure = this.failure();
         }
-        if (language === 'xpath') {
-          const expression =
-            entry.encoding === 'sxmlc'
-              ? this.loadExpression(payload)
-              : this.compile(decoder.decode(payload), { baseUri: entry.uri });
-          try {
-            return expression.evaluate({ context: options.context, variables: options.variables });
-          } finally {
-            expression.dispose();
-          }
-        }
-        if (language === 'xslt') {
-          const stylesheet =
-            entry.encoding === 'sxmlc'
-              ? this.loadStylesheet(payload)
-              : this.compileStylesheet(payload, { baseUri: entry.uri });
-          try {
-            const transformed = stylesheet.transform({
-              source: options.context,
-              parameters: options.variables,
-              delivery: 'raw',
-            });
-            for (const doc of transformed.resultDocuments) {
-              doc.value?.dispose();
-            }
-            if (transformed.value !== undefined) {
-              return transformed.value;
-            }
-            return this.value([]);
-          } finally {
-            stylesheet.dispose();
-          }
-        }
-        throw new Error(
-          language === 'schematron'
-            ? 'sxml: Schematron bundle entries return a validation report; use mountBundle + loadSchematron'
-            : `sxml: bundle entry '${targetUri}' is not a runnable XPath, XQuery, or XSLT program`,
-        );
       } finally {
-        this.mountBundle(null);
+        scratch.release();
+        for (const value of made) {
+          value.dispose();
+        }
       }
+      if (result === 0) {
+        throw failure;
+      }
+      return this.adopt(result);
     } finally {
       if (owned) {
         opened.dispose();

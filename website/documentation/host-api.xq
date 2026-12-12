@@ -9,6 +9,10 @@ map {
       "type": string($o/@type),
       "threading": string($o/@threading),
       "phase": string($o/@phase),
+      "jsName": string($o/@js-name),
+      "kotlinName": string($o/@kotlin-name),
+      "swiftName": string($o/@swift-name),
+      "subtitle": string($o/@subtitle),
       "opens": array { tokenize(normalize-space(string($o/@opens)), '\s+')[. ne ''] },
       "closes": string($o/@closes),
       "outlivedBy": array { tokenize(normalize-space(string($o/@outlived-by)), '\s+')[. ne ''] },
@@ -21,6 +25,11 @@ map {
       "name": string($e/@name),
       "header": string(($e/@header, "bindings/host/sxml_host.h")[1]),
       "stripPrefix": string($e/@strip-prefix),
+      "title": string($e/@title),
+      "note": string($e/@note),
+      "jsName": string($e/@js-name),
+      "kotlinName": string($e/@kotlin-name),
+      "swiftName": string($e/@swift-name),
       "values": array {
         for $c in $e/api:constant
         return map {
@@ -73,7 +82,7 @@ map {
   },
   "scenarios": array {
     for $sc in /api:api/api:scenarios/api:scenario
-    let $step := ($sc/api:xpath, $sc/api:xquery, $sc/api:transform, $sc/api:validate, $sc/api:schematron, $sc/api:exi-roundtrip)[1]
+    let $step := ($sc/api:xpath, $sc/api:xquery, $sc/api:transform, $sc/api:validate, $sc/api:schematron, $sc/api:exi-roundtrip, $sc/api:bundle-run)[1]
     return map {
       "id": string($sc/@id),
       "summary": normalize-space(string($sc/api:summary)),

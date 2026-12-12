@@ -82,9 +82,14 @@ declare function local:emit-json($api as element(api:api)) as xs:string {
   )
   let $enums := map:merge(
     for $e in $api/api:types/api:enum
-    return map:entry(string($e/@name), map {
-      "stripPrefix": string($e/@strip-prefix),
-      "values": array {
+    return map:entry(string($e/@name), map:merge((
+      map:entry("stripPrefix", string($e/@strip-prefix)),
+      if ($e/@title) then map:entry("title", string($e/@title)) else (),
+      if ($e/@note) then map:entry("note", string($e/@note)) else (),
+      if ($e/@js-name) then map:entry("jsName", string($e/@js-name)) else (),
+      if ($e/@kotlin-name) then map:entry("kotlinName", string($e/@kotlin-name)) else (),
+      if ($e/@swift-name) then map:entry("swiftName", string($e/@swift-name)) else (),
+      map:entry("values", array {
         for $c in $e/api:constant
         return map {
           "name": string($c/@name),
@@ -93,21 +98,25 @@ declare function local:emit-json($api as element(api:api)) as xs:string {
           "value": xs:integer($c/@value),
           "summary": normalize-space(string($c))
         }
-      }
-    })
+      })
+    )))
   )
   let $objects := array {
     for $o in $api/api:objects/api:object
-    return map {
-      "name": string($o/@name),
-      "type": string($o/@type),
-      "threading": string($o/@threading),
-      "phase": string($o/@phase),
-      "opens": array { tokenize(normalize-space(string($o/@opens)), " ")[. ne ""] },
-      "closes": string($o/@closes),
-      "outlivedBy": array { tokenize(normalize-space(string($o/@outlived-by)), " ")[. ne ""] },
-      "summary": normalize-space(string($o))
-    }
+    return map:merge((
+      map:entry("name", string($o/@name)),
+      map:entry("type", string($o/@type)),
+      map:entry("threading", string($o/@threading)),
+      map:entry("phase", string($o/@phase)),
+      if ($o/@js-name) then map:entry("jsName", string($o/@js-name)) else (),
+      if ($o/@kotlin-name) then map:entry("kotlinName", string($o/@kotlin-name)) else (),
+      if ($o/@swift-name) then map:entry("swiftName", string($o/@swift-name)) else (),
+      if ($o/@subtitle) then map:entry("subtitle", string($o/@subtitle)) else (),
+      map:entry("opens", array { tokenize(normalize-space(string($o/@opens)), " ")[. ne ""] }),
+      map:entry("closes", string($o/@closes)),
+      map:entry("outlivedBy", array { tokenize(normalize-space(string($o/@outlived-by)), " ")[. ne ""] }),
+      map:entry("summary", normalize-space(string($o)))
+    ))
   }
   let $operations := array {
     for $op in $api/api:operations/api:operation
@@ -130,7 +139,7 @@ declare function local:emit-json($api as element(api:api)) as xs:string {
   }
   let $scenarios := array {
     for $sc in $api/api:scenarios/api:scenario
-    let $step := ($sc/api:xpath, $sc/api:xquery, $sc/api:transform, $sc/api:validate, $sc/api:schematron, $sc/api:exi-roundtrip)[1]
+    let $step := ($sc/api:xpath, $sc/api:xquery, $sc/api:transform, $sc/api:validate, $sc/api:schematron, $sc/api:exi-roundtrip, $sc/api:bundle-run)[1]
     return map {
       "id": string($sc/@id),
       "summary": normalize-space(string($sc/api:summary)),
@@ -155,7 +164,20 @@ declare function local:emit-json($api as element(api:api)) as xs:string {
         map:entry("text", string($step)),
         if ($step/@base-uri) then map:entry("baseUri", string($step/@base-uri)) else (),
         if ($step/@mode) then map:entry("mode", string($step/@mode)) else (),
-        if ($step/@alignment) then map:entry("alignment", string($step/@alignment)) else ()
+        if ($step/@alignment) then map:entry("alignment", string($step/@alignment)) else (),
+        if ($step/@entrypoint-uri) then map:entry("entrypointUri", string($step/@entrypoint-uri)) else (),
+        if ($step/@entrypoint-language) then map:entry("entrypointLanguage", string($step/@entrypoint-language)) else (),
+        if ($step/@entry-uri) then map:entry("entryUri", string($step/@entry-uri)) else (),
+        if ($step/api:entry) then map:entry("entries", array {
+          for $ent in $step/api:entry
+          return map {
+            "path": string($ent/@path),
+            "uri": string($ent/@uri),
+            "kind": string($ent/@kind),
+            "encoding": string(($ent/@encoding, "raw")[1]),
+            "text": string($ent)
+          }
+        }) else ()
       )),
       "expect": map:merge((
         map:entry("status", string($sc/api:expect/@status)),
@@ -258,7 +280,8 @@ declare function local:emit-typescript($api as element(api:api)) as xs:string {
     "sxml_host_bundle_info",
     "sxml_host_bundle_entry_info",
     "sxml_host_bundle_write_entry",
-    "sxml_host_bundle_write_request"
+    "sxml_host_bundle_write_request",
+    "sxml_host_bundle_run_request"
   )
   let $layout-lines := (
     for $n in $wasm-structs return $layout-entry($host-wasm, $n),
@@ -345,7 +368,9 @@ declare function local:emit-kotlin($api as element(api:api)) as xs:string {
     let $prefix := string($e/@strip-prefix)
     let $entries := string-join(
       for $c in $e/api:constant
-      return "    " || local:strip-prefix(string($c/@name), $prefix) || ",",
+      let $doc := replace(normalize-space(string($c)), "\*/", "* /")
+      let $doc-line := if ($doc ne "") then "    /** " || $doc || " */" || $nl else ""
+      return $doc-line || "    " || local:strip-prefix(string($c/@name), $prefix) || ",",
       $nl
     )
     return
@@ -363,7 +388,9 @@ declare function local:emit-kotlin($api as element(api:api)) as xs:string {
   let $delivery-entries := string-join(
     for $name in ("SXML_XSLT_RESULT_DELIVERY_SERIALIZED", "SXML_XSLT_RESULT_DELIVERY_RAW", "SXML_XSLT_RESULT_DELIVERY_TREE")
     let $c := $delivery/api:constant[@name = $name]
-    return "    " || local:strip-prefix($name, string($delivery/@strip-prefix)) || "(" || string($c/@value) || "),",
+    let $doc := replace(normalize-space(string($c)), "\*/", "* /")
+    let $doc-line := if ($doc ne "") then "    /** " || $doc || " */" || $nl else ""
+    return $doc-line || "    " || local:strip-prefix($name, string($delivery/@strip-prefix)) || "(" || string($c/@value) || "),",
     $nl
   )
   let $side := $enum("sxml_host_side_result_kind")
@@ -428,12 +455,16 @@ declare function local:emit-kotlin($api as element(api:api)) as xs:string {
 
 declare function local:emit-swift($api as element(api:api)) as xs:string {
   let $enum := function($name as xs:string) as element(api:enum) { $api/api:types/api:enum[@name = $name] }
+  let $swift-doc := function($c as element(api:constant)) as xs:string {
+    let $doc := normalize-space(string($c))
+    return if ($doc ne "") then "    /// " || $doc || $nl else ""
+  }
   let $status := $enum("sxml_status")
   let $status-cases := string-join(
     for $c in $status/api:constant
     let $short := local:strip-prefix(string($c/@name), string($status/@strip-prefix))
     let $case-name := local:camel-case($short, ("UTF8"))
-    return "    case " || $case-name || " = " || local:swift-string($short),
+    return $swift-doc($c) || "    case " || $case-name || " = " || local:swift-string($short),
     $nl
   )
   let $rk := $enum("sxml_resource_kind")
@@ -441,21 +472,21 @@ declare function local:emit-swift($api as element(api:api)) as xs:string {
     for $c in $rk/api:constant
     let $short := local:strip-prefix(string($c/@name), string($rk/@strip-prefix))
     let $case-name := local:camel-case($short, ())
-    return "    case " || $case-name || " = " || local:swift-string(string($c/@label)),
+    return $swift-doc($c) || "    case " || $case-name || " = " || local:swift-string(string($c/@label)),
     $nl
   )
   let $vm := $enum("sxml_validation_mode")
   let $vm-cases := string-join(
     for $c in $vm/api:constant
     let $short := local:strip-prefix(string($c/@name), string($vm/@strip-prefix))
-    return "    case " || local:camel-case($short, ()) || " = " || string($c/@value),
+    return $swift-doc($c) || "    case " || local:camel-case($short, ()) || " = " || string($c/@value),
     $nl
   )
   let $val := $enum("sxml_validity")
   let $val-cases := string-join(
     for $c in $val/api:constant
     let $short := local:strip-prefix(string($c/@name), string($val/@strip-prefix))
-    return "    case " || local:camel-case($short, ()) || " = " || local:swift-string(string($c/@label)),
+    return $swift-doc($c) || "    case " || local:camel-case($short, ()) || " = " || local:swift-string(string($c/@label)),
     $nl
   )
   let $del := $enum("sxml_xslt_result_delivery")
@@ -463,63 +494,63 @@ declare function local:emit-swift($api as element(api:api)) as xs:string {
     for $c in $del/api:constant
     let $short := local:strip-prefix(string($c/@name), string($del/@strip-prefix))
     where $short ne "DEFAULT"
-    return "    case " || local:camel-case($short, ()) || " = " || string($c/@value),
+    return $swift-doc($c) || "    case " || local:camel-case($short, ()) || " = " || string($c/@value),
     $nl
   )
   let $exi := $enum("sxml_exi_alignment")
   let $exi-cases := string-join(
     for $c in $exi/api:constant
     let $short := local:strip-prefix(string($c/@name), string($exi/@strip-prefix))
-    return "    case " || local:camel-case($short, ()) || " = " || string($c/@value),
+    return $swift-doc($c) || "    case " || local:camel-case($short, ()) || " = " || string($c/@value),
     $nl
   )
   let $pl := $enum("sxml_program_language")
   let $pl-cases := string-join(
     for $c in $pl/api:constant
     let $short := local:strip-prefix(string($c/@name), string($pl/@strip-prefix))
-    return "    case " || local:camel-case($short, ()) || " = " || local:swift-string(string($c/@label)),
+    return $swift-doc($c) || "    case " || local:camel-case($short, ()) || " = " || local:swift-string(string($c/@label)),
     $nl
   )
   let $pcf := $enum("sxml_program_code_format")
   let $pcf-cases := string-join(
     for $c in $pcf/api:constant
     let $short := local:strip-prefix(string($c/@name), string($pcf/@strip-prefix))
-    return "    case " || local:camel-case($short, ()) || " = " || local:swift-string(string($c/@label)),
+    return $swift-doc($c) || "    case " || local:camel-case($short, ()) || " = " || local:swift-string(string($c/@label)),
     $nl
   )
   let $pdf := $enum("sxml_program_disassembly_format")
   let $pdf-cases := string-join(
     for $c in $pdf/api:constant
     let $short := local:strip-prefix(string($c/@name), string($pdf/@strip-prefix))
-    return "    case " || local:camel-case($short, ()) || " = " || string($c/@value),
+    return $swift-doc($c) || "    case " || local:camel-case($short, ()) || " = " || string($c/@value),
     $nl
   )
   let $bek := $enum("sxml_bundle_entry_kind")
   let $bek-cases := string-join(
     for $c in $bek/api:constant
     let $short := local:strip-prefix(string($c/@name), string($bek/@strip-prefix))
-    return "    case " || local:camel-case($short, ()) || " = " || local:swift-string(string($c/@label)),
+    return $swift-doc($c) || "    case " || local:camel-case($short, ()) || " = " || local:swift-string(string($c/@label)),
     $nl
   )
   let $bee := $enum("sxml_bundle_entry_encoding")
   let $bee-cases := string-join(
     for $c in $bee/api:constant
     let $short := local:strip-prefix(string($c/@name), string($bee/@strip-prefix))
-    return "    case " || local:camel-case($short, ()) || " = " || local:swift-string(string($c/@label)),
+    return $swift-doc($c) || "    case " || local:camel-case($short, ()) || " = " || local:swift-string(string($c/@label)),
     $nl
   )
   let $bc := $enum("sxml_bundle_compression")
   let $bc-cases := string-join(
     for $c in $bc/api:constant
     let $short := local:strip-prefix(string($c/@name), string($bc/@strip-prefix))
-    return "    case " || local:camel-case($short, ()) || " = " || string($c/@value),
+    return $swift-doc($c) || "    case " || local:camel-case($short, ()) || " = " || string($c/@value),
     $nl
   )
   let $loc := $enum("sxml_source_location_policy")
   let $loc-cases := string-join(
     for $c in $loc/api:constant
     let $short := local:strip-prefix(string($c/@name), string($loc/@strip-prefix))
-    return "    case " || local:camel-case($short, ()) || " = " || string($c/@value),
+    return $swift-doc($c) || "    case " || local:camel-case($short, ()) || " = " || string($c/@value),
     $nl
   )
   return string-join((

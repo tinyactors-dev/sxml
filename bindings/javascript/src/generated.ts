@@ -456,6 +456,16 @@ export const WASM32_LAYOUT = {
       entry_count: 9,
     },
   },
+  sxml_host_bundle_run_request: {
+    bytes: 24,
+    words: 6,
+    fieldWords: {
+      bundle: 0,
+      entry_uri: 1,
+      context_value: 3,
+      variables: 4,
+    },
+  },
   sxml_javascript_processor_request: {
     bytes: 24,
     words: 6,

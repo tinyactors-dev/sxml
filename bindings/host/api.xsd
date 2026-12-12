@@ -39,6 +39,7 @@
       <xs:enumeration value="exi"/>
       <xs:enumeration value="streaming"/>
       <xs:enumeration value="memory"/>
+      <xs:enumeration value="bundles"/>
     </xs:restriction>
   </xs:simpleType>
   <xs:element name="api">
@@ -110,6 +111,10 @@
                     </xs:restriction>
                   </xs:simpleType>
                 </xs:attribute>
+                <xs:attribute name="js-name" type="xs:token"/>
+                <xs:attribute name="kotlin-name" type="xs:token"/>
+                <xs:attribute name="swift-name" type="xs:token"/>
+                <xs:attribute name="subtitle" type="xs:string"/>
                 <xs:assert test="normalize-space(.)"/>
               </xs:extension>
             </xs:complexContent>
@@ -160,6 +165,11 @@
       </xs:sequence>
       <xs:attributeGroup ref="declared"/>
       <xs:attribute name="strip-prefix" type="c-name"/>
+      <xs:attribute name="title" type="xs:string"/>
+      <xs:attribute name="note" type="xs:string"/>
+      <xs:attribute name="js-name" type="xs:token"/>
+      <xs:attribute name="kotlin-name" type="xs:token"/>
+      <xs:attribute name="swift-name" type="xs:token"/>
       <xs:assert test="count(constant/@name) = count(distinct-values(constant/@name))"/>
     </xs:complexType>
   </xs:element>
@@ -314,6 +324,27 @@
                 <xs:element name="exi-roundtrip">
                   <xs:complexType>
                     <xs:attribute name="alignment" type="xs:token" default="bit-packed"/>
+                  </xs:complexType>
+                </xs:element>
+                <xs:element name="bundle-run">
+                  <xs:complexType>
+                    <xs:sequence>
+                      <xs:element name="entry" maxOccurs="unbounded">
+                        <xs:complexType>
+                          <xs:simpleContent>
+                            <xs:extension base="text">
+                              <xs:attribute name="path" type="xs:string" use="required"/>
+                              <xs:attribute name="uri" type="xs:anyURI" use="required"/>
+                              <xs:attribute name="kind" type="xs:token" use="required"/>
+                              <xs:attribute name="encoding" type="xs:token" default="raw"/>
+                            </xs:extension>
+                          </xs:simpleContent>
+                        </xs:complexType>
+                      </xs:element>
+                    </xs:sequence>
+                    <xs:attribute name="entrypoint-uri" type="xs:anyURI"/>
+                    <xs:attribute name="entrypoint-language" type="xs:token"/>
+                    <xs:attribute name="entry-uri" type="xs:anyURI"/>
                   </xs:complexType>
                 </xs:element>
               </xs:choice>
