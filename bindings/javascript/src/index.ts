@@ -2688,7 +2688,9 @@ export class Processor {
   /** @internal Serializes value with a map or element of parameters, or
    *  by the adaptive method without; to sink when given. */
   serializeWith(value: Value, options: Value | undefined): string;
+  /** @internal */
   serializeWith(value: Value, options: Value | undefined, sink: OutputSink): void;
+  /** @internal */
   serializeWith(value: Value, options: Value | undefined, sink?: OutputSink): string | void {
     const state = this.enter();
     const scratch = new Scratch(state);

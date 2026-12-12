@@ -44,12 +44,30 @@ for (const name of ['c', 'javascript', 'swift', 'kotlin']) {
     if (!html.includes(entry.source) || !entry.source.includes('/blob/' + commit + '/')) {
       throw new Error('Missing source link for ' + entry.name)
     }
+    if (name === 'swift') {
+      const open = (entry.signature.match(/\(/g) || []).length
+      const close = (entry.signature.match(/\)/g) || []).length
+      if (open !== close || /[,:]$/.test(entry.signature.trim())) {
+        throw new Error('Truncated Swift signature for ' + entry.name + ': ' + entry.signature)
+      }
+    }
+    if ((name === 'swift' || name === 'kotlin') && entry.kind === 'enum' && entry.name !== 'Sxml') {
+      const cases = symbols.filter(other => other.owner === entry.name && other.kind === 'case')
+      if (cases.length < 2) {
+        throw new Error('Missing enum cases for ' + name + ' enum ' + entry.name)
+      }
+    }
+  }
+  if (name === 'javascript' && symbols.some(entry => entry.name === 'Processor.serializeWith')) {
+    throw new Error('Internal Processor.serializeWith leaked into JavaScript API docs')
   }
 }
 for (const entry of Object.values(api('cli').commands)) {
   for (const option of entry.options) checkAnchor(entry.url + '#option-' + option.name)
 }
-for (const directory of ['guide', 'reference/c', 'reference/javascript', 'reference/swift', 'reference/kotlin', 'reference/cli', 'reference/architecture']) {
+const docDirs = ['guide', 'reference/c', 'reference/javascript', 'reference/swift', 'reference/kotlin', 'reference/cli', 'reference/architecture']
+const bindingRefDirs = new Set(['reference/javascript', 'reference/swift', 'reference/kotlin'])
+for (const directory of docDirs) {
   for (const file of readdirSync(join(site, directory)).filter(name => name.endsWith('.html'))) {
     const route = '/' + directory + '/' + (file === 'index.html' ? '' : file.slice(0, -5))
     const content = page(route).split('<div class="vp-doc')[1]?.split('<!--after-content-->')[0] ?? page(route)
@@ -58,6 +76,22 @@ for (const directory of ['guide', 'reference/c', 'reference/javascript', 'refere
       if (!linkExists(href)) throw new Error('Missing built page or download ' + href + ' on ' + route)
       if (href.includes('#') && /^\/(?:guide\/|reference\/(?:c|cli|javascript|swift|kotlin)\/)/.test(href)) checkAnchor(href)
     }
+    if (route === '/guide/host-header' || route === '/guide/host-spec') continue
+    if (content.includes('loadSxml')) {
+      throw new Error('Broken symbol name loadSxml found on ' + route)
+    }
+    if (/&amp;(?:lt|gt);/.test(content)) {
+      throw new Error('Double-escaped HTML entity found inside code or prose on ' + route)
+    }
+    if (bindingRefDirs.has(directory)) {
+      const withoutCodeBlocks = content.replace(/<pre[\s\S]*?<\/pre>/g, '')
+      if (withoutCodeBlocks.includes('/**') || /@(?:param|return|throws)\s/.test(withoutCodeBlocks)) {
+        throw new Error('Raw KDoc/JSDoc leaked into rendered HTML on ' + route)
+      }
+      if (/Golden file:|\(D\d{3}\)/.test(withoutCodeBlocks)) {
+        throw new Error('Internal design note leaked into rendered HTML on ' + route)
+      }
+    }
   }
 }
-console.log('Verified API entry anchors, source URLs, CLI options and guide links')
+console.log('Verified API anchors, source URLs, signatures, enum cases, prose hygiene, CLI options and guide links')

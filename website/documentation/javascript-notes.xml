@@ -12,7 +12,7 @@
   <note names="OutputSinkObject.abort">Handle a failed or abandoned delivery, for example by discarding a staged output file.</note>
   <note names="OutputSinkObject.close">Observe successful completion of the output after its last chunk.</note>
   <note names="OutputSinkObject.write">Consume a chunk as it leaves the serializer. The chunk is a JavaScript-owned copy.</note>
-  <note names="Processor.serializeWith">Serialize with XDM serialization parameters already represented as a value. Pass a sink for incremental delivery or omit it to return text.</note>
+  
   <note names="ProcessorOptions">Set the processor's feature set, resource resolver, limits, and optional source-code languages before making values or compiling programs.</note>
   <note names="PutDocument.node">Access the value staged for one put operation. Pair the node with its requested URI when implementing an application delivery policy.</note>
   <note names="QueryCompileOptions">Provide namespace bindings and base URI for an XQuery compilation. The query declares its own external variables.</note>

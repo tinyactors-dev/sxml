@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="UTF-8"?>
 <documentation>
   <page id="index" title="SXML documentation">
     <summary>Query an XML file, run a transformation in the browser, or embed SXML into a C, JavaScript, Swift, or Kotlin application. Start with the environment and workload you have.</summary>
@@ -16,7 +15,7 @@
     <section title="Follow the data">
 [Explore the architecture map](/reference/architecture/). It follows input from readers and parsers, through compilation and execution, to serialized output.
 
-- [Concepts &amp; Host API](/guide/concepts) covers the seven processor-owned handles, threading and lifetime rules, and the shared contract across bindings.
+- [Concepts &amp; Host API](/guide/concepts) covers the eight shared handles (Processor, Value, Bundle, and five compiled program types), threading and lifetime rules, and the shared contract across bindings.
 - [Execution and XDM](/guide/execution) explains what you can bind, reuse, and return.
 - [Streaming](/guide/streaming) explains when to work a chunk at a time.
 - [Snapshot storage](/guide/storage) covers reusable, indexed projections.
@@ -162,6 +161,10 @@ Use `Processor.value` for structured JavaScript data. Plain objects become XDM m
 | Inspect a context tree and bind a few values | `Processor.compile` or `Processor.evaluate` |
 | Filter, group, and sort records with FLWOR, or update a document | `Processor.compileQuery` |
 | Run reusable tree-to-tree or document-to-text templates | `Processor.compileStylesheet` |
+| Validate XML against XSD 1.1 or ISO Schematron rules | `Processor.compileSchema` · `Processor.compileSchematron` |
+| Encode or decode compact EXI 1.0 binary XML | `Processor.encodeExi` · `Processor.parseExi` |
+| Open, build, mount, or execute `.fast` bundles and `.sxmlc` bytecode | `Sxml.openBundle` · `Processor.runBundle` · `Processor.loadQuery` |
+| Parse HTML, CSV, Invisible XML, or source code trees | Built-in XPath/XQuery functions (`fn:parse-html`, `fn:csv-to-xml`, `fn:invisible-xml`, `tree-sitter:parse`) |
 | Work through input or output in chunks | [Streaming guide](/guide/streaming) |
 | Load documents and language modules under application policy | [Host services](/guide/hosts) and `Resolver` |
 | Inspect a failure | `SxmlError` and `SchemaError` |
@@ -215,10 +218,29 @@ Create a `Processor`, parse XML from a `String` or `[UInt8]`, compile an XPath e
 
 The example prints `Queued jobs: 1`.
 </section>
-    <section title="Bundles and next steps">
-- Open and execute a [`.fast` application bundle](/guide/bundles) with `Sxml.openBundle` and `Processor.runBundle`, or mount its resources on a processor with `Processor.mountBundle`.
-- Compile XQuery 4.0 (`Processor.compileQuery`), XSLT 4.0 (`Processor.compileStylesheet`), XSD 1.1 (`Processor.compileSchema`), and Schematron (`Processor.compileSchematron`) on the same processor.
-- Browse the full [Swift API reference](/reference/swift/) for all types, methods, and error structures.
+    <section title="Languages, values, and bundles">
+Pass Swift strings, numbers, arrays, and dictionaries into any query with `Processor.value` or directly in `variables:`. Extract structured results from a `Value` by serializing with `method: "json"`, `"text"`, `"xml"`, or `"adaptive"`, then decoding JSON with `JSONDecoder`:
+
+```swift
+let json = try processor.evaluate(
+    "array { /jobs/job[@status = 'queued']/@name ! string() }",
+    context: jobs
+).serialize(["method": "json"])
+```
+
+One `Processor` exposes the full SXML engine:
+
+| Need | Entry point |
+| --- | --- |
+| XPath 4.0 expressions | `Processor.compile` · `Processor.evaluate` |
+| XQuery 4.0 queries and updates | `Processor.compileQuery` (`XQuery.evaluate`, `XQuery.run`) |
+| XSLT 4.0 transformations | `Processor.compileStylesheet` (`Stylesheet.transform`) |
+| XSD 1.1 &amp; ISO Schematron validation | `Processor.compileSchema` · `Processor.compileSchematron` |
+| EXI 1.0 binary XML | `Processor.encodeExi` · `Processor.parseExi` |
+| `.fast` bundles &amp; `.sxmlc` bytecode | `Sxml.openBundle` · `Processor.runBundle` · `Processor.mountBundle` · `Processor.loadQuery` |
+| HTML, CSV, iXML, tree-sitter, graph, lex | Call `fn:parse-html`, `fn:csv-to-xml`, `fn:invisible-xml`, or `tree-sitter:parse` inside XPath or XQuery |
+
+Browse the full [Swift API reference](/reference/swift/) and the [Concepts &amp; Host API](/guide/concepts) cross-binding map.
 </section>
     <section title="Concurrency and lifetime rules" audience="agent">
 A `Processor` is single-threaded and intentionally not `Sendable`: Swift 6 strict concurrency rejects sharing one across isolation domains at compile time. Create one `Processor` per actor or task when running queries concurrently. Every child object retains its `Processor`, so destroying the processor is deferred until all derived values and compiled programs are released.
@@ -267,10 +289,29 @@ Open a `Processor` inside a `use` block (`AutoCloseable`), parse XML from a `Str
 
 The example prints `Queued jobs: 1`.
 </section>
-    <section title="Bundles and next steps">
-- Open and execute a [`.fast` application bundle](/guide/bundles) with `Sxml.openBundle` and `Processor.runBundle`, or mount its resources on a processor with `Processor.mountBundle`.
-- Compile XQuery 4.0 (`Processor.compileQuery`), XSLT 4.0 (`Processor.compileStylesheet`), XSD 1.1 (`Processor.compileSchema`), and Schematron (`Processor.compileSchematron`) on the same processor.
-- Browse the full [Kotlin API reference](/reference/kotlin/) for all classes, extension functions, and exceptions.
+    <section title="Languages, values, and bundles">
+Pass Kotlin strings, numbers, lists, and maps into any query with `Processor.value` or directly in `variables`. Extract structured results from a `Value` by serializing with `mapOf("method" to "json")` (or `"text"`, `"xml"`, `"adaptive"`) and parsing with your JSON library:
+
+```kotlin
+val json = processor.evaluate(
+    "array { /jobs/job[@status = 'queued']/@name ! string() }",
+    context = jobs,
+).use { it.serialize(mapOf("method" to "json")) }
+```
+
+One `Processor` exposes the full SXML engine:
+
+| Need | Entry point |
+| --- | --- |
+| XPath 4.0 expressions | `Processor.compile` · `Processor.evaluate` |
+| XQuery 4.0 queries and updates | `Processor.compileQuery` (`XQuery.evaluate`, `XQuery.run`) |
+| XSLT 4.0 transformations | `Processor.compileStylesheet` (`Stylesheet.transform`) |
+| XSD 1.1 &amp; ISO Schematron validation | `Processor.compileSchema` · `Processor.compileSchematron` |
+| EXI 1.0 binary XML | `Processor.encodeExi` · `Processor.parseExi` |
+| `.fast` bundles &amp; `.sxmlc` bytecode | `Sxml.openBundle` · `Processor.runBundle` · `Processor.mountBundle` · `Processor.loadQuery` |
+| HTML, CSV, iXML, tree-sitter, graph, lex | Call `fn:parse-html`, `fn:csv-to-xml`, `fn:invisible-xml`, or `tree-sitter:parse` inside XPath or XQuery |
+
+On the JVM, the embedded JNI library is extracted once into a content-hashed directory under `java.io.tmpdir` (override with `-Dsxml.cache.dir=/path`) and reused across launches. Browse the full [Kotlin API reference](/reference/kotlin/) and the [Concepts &amp; Host API](/guide/concepts) cross-binding map.
 </section>
     <section title="Resource cleanup and threading" audience="agent">
 `Processor`, `Value`, `XPathExpression`, `XQuery`, `Stylesheet`, `Schema`, `Schematron`, and `Bundle` implement `AutoCloseable`. Close short-lived results with `use { ... }` to release native memory promptly; unclosed handles are also freed by a `Cleaner` when unreachable. Calls on a single `Processor` synchronize internally, while separate `Processor` instances run concurrently without sharing state.
@@ -555,15 +596,15 @@ SXML_BE_SXML=1 ./dist/orders-full xpath '1 + 1'
 Use `--format=c-app` to emit the generated C source instead of invoking the system C compiler, or `--format=c` to emit only the embedded byte array.
 </section>
     <section title="Run a .fast bundle from bindings and C">
-Every binding opens `.fast` bundles (including shebang-prefixed ones) directly from bytes.
+Every binding opens `.fast` bundles (including shebang-prefixed ones) directly from bytes and executes them through the shared host `runBundle` operation.
 
 In JavaScript, pass raw `.fast` bytes or an opened `Bundle` to `Processor.runBundle`, or mount a `Bundle` persistently with `Processor.mountBundle`:
 
 ```js
 import { readFileSync } from 'node:fs';
-import { loadSxml } from '@tinyactors/sxml';
+import { load } from '@tinyactors/sxml';
 
-const sxml = await loadSxml();
+const sxml = await load();
 const processor = sxml.createProcessor();
 const bytes = readFileSync('orders.fast');
 
@@ -583,7 +624,25 @@ bundle.dispose();
 processor.dispose();
 ```
 
-In C, open the bundle with `sxml_bundle_open`, attach it as a resolver with `sxml_bundle_resolver_create`, and load precompiled entries with `sxml_xquery_query_load`, `sxml_xslt_stylesheet_load`, `sxml_xpath_expression_load`, or `sxml_schematron_load`. See the [bundle C API](/reference/c/bundle) and [program C API](/reference/c/program) references. Swift (`Processor.runBundle`, `Sxml.openBundle`) and Kotlin (`Processor.runBundle`, `Sxml.openBundle`) expose the same operations.
+In Swift and Kotlin, `Sxml.openBundle`, `Processor.runBundle`, and `Processor.mountBundle` take the same byte array or opened bundle handle:
+
+```swift
+let bundle = try Sxml.openBundle(bytes)
+let output = try processor.runBundle(bundle, variables: ["currency": "EUR"])
+print(try output.serialize())
+```
+
+```kotlin
+Sxml.openBundle(bytes).use { bundle -&gt;
+    processor.runBundle(bundle, variables = mapOf("currency" to "EUR")).use { output -&gt;
+        println(output.serialize())
+    }
+}
+```
+
+For single compiled programs without a multi-file archive, every binding also supports `.sxmlc` bytecode serialization (`save()` on `XPathExpression`, `XQuery`, `Stylesheet`, or `Schematron`, paired with `Processor.loadExpression`, `Processor.loadQuery`, `Processor.loadStylesheet`, and `Processor.loadSchematron`) and building `.fast` archives programmatically via `Processor.writeBundle`.
+
+In C, open the bundle with `sxml_bundle_open`, attach it as a resolver with `sxml_bundle_resolver_create`, and load precompiled entries with `sxml_xquery_query_load`, `sxml_xslt_stylesheet_load`, `sxml_xpath_expression_load`, or `sxml_schematron_load`. See the [bundle C API](/reference/c/bundle) and [program C API](/reference/c/program) references.
 </section>
     <section title="Manifest and URI resolution contract" audience="agent">
 Every `.fast` file carries `fast.xml` (namespace `urn:sxml:fast:1`, `version="1"`) as its first entry so streaming readers (`sxml_bundle_inspect`, `Sxml.inspectBundle`) can inspect metadata and required optional features without decoding the rest of the bundle.

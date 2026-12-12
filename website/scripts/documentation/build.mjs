@@ -6,7 +6,7 @@ import { readC } from './c-api.mjs'
 import { renderConceptsPage, renderHostSourcePages } from './concepts.mjs'
 import { readJavaScript } from './js-api.mjs'
 import { readKotlin } from './kotlin-api.mjs'
-import { readSwift } from './swift-api.mjs'
+import { readSwift, sanitizeBindingProse } from './swift-api.mjs'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const site = join(root, 'website')
@@ -42,7 +42,8 @@ const unique = values => [...new Set(values)]
 const source = entry => repository + '/blob/' + commit + '/' + entry.file +
   '#L' + entry.line + (entry.lastLine > entry.line ? '-L' + entry.lastLine : '')
 const slug = name => name.toLowerCase().replace(/[^a-z0-9_]+/g, '-').replace(/^-|-$/g, '')
-const clean = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+const cleanText = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+const clean = value => value.split(/(`[^`]+`)/g).map((part, idx) => (idx % 2 === 1 ? part : cleanText(part))).join('')
 const body = (...parts) => parts.filter(Boolean).join('\n\n') + '\n'
 const heading = (level, title) => '#'.repeat(level) + ' ' + title
 const related = (label, entries) => entries.length ? label + ' ' + entries.join(' · ') : ''
@@ -98,9 +99,20 @@ for (const entry of c) {
 
 const js = sort(readJavaScript(root, join(site, 'public/api/javascript/types')))
 const classes = new Set(js.filter(entry => entry.kind === 'class').map(entry => entry.name))
+const jsEnumNames = new Set(hostApi.enums.map(e => e.jsName).filter(Boolean))
+const jsCoreExportNames = new Set([
+  'load', 'LoadOptions', 'WasmSource', 'Resolver', 'ResourceRequest',
+  'ProcessorOptions', 'Input', 'JsonData', 'CodeLanguageOptions',
+  'SerializationOptions', 'ExiOptions',
+])
 for (const entry of js) {
   const family = entry.owner ?? entry.name
-  entry.module = classes.has(family) ? slug(family) : entry.file.endsWith('/stream.ts') ? 'streams' : 'exports'
+  if (classes.has(family)) entry.module = slug(family)
+  else if (entry.file.endsWith('/stream.ts')) entry.module = 'streams'
+  else if (jsEnumNames.has(family)) entry.module = 'enums'
+  else if (/^(?:DisassembleOptions|ProgramDisassembly)/.test(family)) entry.module = 'disassembly'
+  else if (jsCoreExportNames.has(family)) entry.module = 'exports'
+  else entry.module = 'options'
   entry.url = '/reference/javascript/' + entry.module + '#api-' + slug(entry.name)
   entry.source = source(entry)
 }
@@ -109,7 +121,7 @@ for (const name of Object.keys(javascriptNotes)) {
   if (!jsByName.has(name)) throw new Error("JavaScript annotation for missing symbol " + name)
 }
 for (const entry of js) {
-  entry.prose = javascriptNotes[entry.name] || entry.prose
+  entry.prose = sanitizeBindingProse(javascriptNotes[entry.name] || entry.prose)
   if (!entry.prose) throw new Error("Missing JavaScript contract for " + entry.name)
 }
 const cliHelp = join(authoring, 'cli-help')
@@ -250,13 +262,25 @@ write('reference/c/index.md', body(
     '- ' + markdownLink(group.title, '/reference/c/' + id) + ' · ' + code('sxml/' + id + '.h') + '\n  ' + group.body),
 ))
 
-const jsGroups = new Map([['exports', 'Functions and option types'], ['streams', 'Streams and adapters'],
-  ...js.filter(entry => entry.kind === 'class').map(entry => [entry.module, entry.name])])
+const jsGroups = new Map([
+  ['exports', 'Entry point and core types'],
+  ['options', 'Request and result types'],
+  ['enums', 'Shared enumerations'],
+  ['streams', 'Streams and adapters'],
+  ['disassembly', 'Bytecode disassembly types'],
+  ...js.filter(entry => entry.kind === 'class').map(entry => [entry.module, entry.name]),
+])
 const jsSidebar = [{ text: 'JavaScript API', link: '/reference/javascript/' }]
 const jsGuide = entry => entry.module === 'streams' || /(?:Stream|Sink|Source|Chunk|Reader)/.test(entry.name)
   ? '/guide/streaming' : /(?:Resolver|Resource|Host|Error|Limit)/.test(entry.name)
     ? '/guide/hosts' : /(?:Schema|Validation|Schematron)/.test(entry.name) ? '/guide/validation'
       : /(?:EXI|Exi|Serial)/.test(entry.name) ? '/guide/formats' : '/guide/javascript'
+function renderCompactMember(member, linkFn) {
+  const id = 'api-' + slug(member.name)
+  const sig = member.signature.replace(/\s+/g, ' ').trim()
+  const desc = member.prose ? ' — ' + linkFn(clean(member.prose)) : ''
+  return '- <span id="' + id + '"></span>' + code(sig) + desc + ' (' + markdownLink('source', member.source) + ')'
+}
 function jsEntry(entry, level) {
   const members = js.filter(other => other.owner === entry.name)
   const uses = js.filter(other => other !== entry && !other.owner && words(other.signature).includes(entry.name))
@@ -265,14 +289,17 @@ function jsEntry(entry, level) {
     ...signatureLinks(entry, jsByName),
     ...uses.slice(0, 3).map(other => reference(other.name)),
   ])
+  const compactMembers = entry.kind !== 'class' && members.length > 0
   return body(
     heading(level, code(entry.name)) + ' {#api-' + slug(entry.name) + '}',
     entry.prose && crosslink(clean(entry.prose), { bare: true }),
     block('ts', entry.signature),
     markdownLink('View on GitHub', entry.source),
     related('See also', [markdownLink('Usage guide', jsGuide(entry)), ...seeAlso]),
-    members.length && related('Members', members.map(tocLine)),
-    ...members.map(member => jsEntry(member, level + 1)),
+    !compactMembers && members.length && related('Members', members.map(tocLine)),
+    ...(compactMembers
+      ? [members.map(member => renderCompactMember(member, text => crosslink(text, { bare: true }))).join('\n')]
+      : members.map(member => jsEntry(member, level + 1))),
   ).trim()
 }
 for (const [id, title] of jsGroups) {
@@ -289,10 +316,14 @@ for (const [id, title] of jsGroups) {
 const typePath = 'public/api/javascript/types'
 const definitions = readdirSync(join(site, typePath)).filter(file => file.endsWith('.d.ts')).sort()
 const typeDownloads = definitions.map(name => markdownLink(name, '/api/javascript/types/' + name)).join(' · ')
+const loadEntry = jsByName.get('load')
 write('reference/javascript/index.md', body(
   heading(1, 'JavaScript and TypeScript API'),
-  'The package exports the WebAssembly loader, processors, compiled programs, values, stream adapters, and types for requests and results.',
-  '[Start with the JavaScript guide](/guide/javascript) · [Machine-readable API inventory](/api/javascript.json)',
+  'The `@tinyactors/sxml` package exports the WebAssembly loader (`load`), processors, compiled programs, values, stream adapters, and types for requests and results.',
+  '[Start with the JavaScript guide](/guide/javascript) · [Binding recipes](/guide/javascript-recipes) · [Machine-readable API inventory](/api/javascript.json)',
+  '## Entry point',
+  'Call ' + markdownLink(code('load()'), loadEntry.url) + ' once to instantiate the WebAssembly module, then create one or more ' + markdownLink(code('Processor'), jsByName.get('Processor').url) + ' handles:',
+  block('ts', 'import { load } from \'@tinyactors/sxml\'\n\nconst sxml = await load()\nconst processor = sxml.createProcessor()'),
   apiLookup('javascript'),
   '## API reference',
   ...jsSidebar.slice(1).map(item => '- ' + markdownLink(item.text, item.link)),
@@ -301,21 +332,37 @@ write('reference/javascript/index.md', body(
   typeDownloads,
 ))
 
-function buildBindingReference({ id, label, codeLanguage, guideUrl, intro, rawSymbols, primaryKinds }) {
+function crosslinkLocal(markdown, byName) {
+  return markdown.split(/(\[[^\]]*\]\([^)]*\)|`[^`]+`)/g).map((part, idx) => {
+    if (idx % 2 === 1 && part.startsWith(tick)) {
+      const label = part.slice(1, -1)
+      const token = label.split(/[\s(#]/)[0]
+      const target = byName.get(token)?.url
+      return target ? markdownLink(part, target) : part
+    }
+    return part
+  }).join('')
+}
+
+function buildBindingReference({ id, label, codeLanguage, guideUrl, intro, entrySnippet, rawSymbols, primaryKinds }) {
   const entries = sort(rawSymbols)
   const primaryTypes = new Set(entries
     .filter(entry => !entry.owner && (primaryKinds.includes(entry.kind) || entry.name === 'Sxml'))
     .map(entry => entry.name))
+  const enumTypes = new Set(entries
+    .filter(entry => !entry.owner && entry.kind === 'enum' && !primaryTypes.has(entry.name))
+    .map(entry => entry.name))
   for (const entry of entries) {
     const family = entry.owner ?? entry.name
-    entry.module = primaryTypes.has(family) ? slug(family) : 'types'
+    entry.module = primaryTypes.has(family) ? slug(family) : enumTypes.has(family) ? 'enums' : 'types'
     entry.url = '/reference/' + id + '/' + entry.module + '#api-' + slug(entry.name)
     entry.source = source(entry)
   }
   const byName = new Map(entries.map(entry => [entry.name, entry]))
   const localRef = name => markdownLink(code(name), byName.get(name).url)
   const groups = new Map([
-    ['types', 'Supporting types and enums'],
+    ['types', 'Options, results, and errors'],
+    ['enums', 'Enumerations'],
     ...entries.filter(entry => !entry.owner && primaryTypes.has(entry.name)).map(entry => [entry.module, entry.name]),
   ])
   const sidebar = [{ text: label, link: '/reference/' + id + '/' }]
@@ -325,14 +372,17 @@ function buildBindingReference({ id, label, codeLanguage, guideUrl, intro, rawSy
       ...(entry.owner && byName.has(entry.owner) ? [entry.owner] : []),
       ...words(entry.signature).filter(name => name !== entry.name && byName.has(name)).slice(0, 7),
     ]).map(localRef)
+    const compactMembers = !primaryTypes.has(entry.name) && members.length > 0
     return body(
       heading(level, code(entry.name)) + ' {#api-' + slug(entry.name) + '}',
-      entry.prose && clean(entry.prose),
+      entry.prose && crosslinkLocal(clean(entry.prose), byName),
       block(codeLanguage, entry.signature),
       markdownLink('View on GitHub', entry.source),
       related('See also', [markdownLink('Usage guide', guideUrl), ...relatedTypes]),
-      members.length && related('Members', members.map(tocLine)),
-      ...members.map(member => renderEntry(member, level + 1)),
+      !compactMembers && members.length && related('Members', members.map(tocLine)),
+      ...(compactMembers
+        ? [members.map(member => renderCompactMember(member, text => crosslinkLocal(text, byName))).join('\n')]
+        : members.map(member => renderEntry(member, level + 1))),
     ).trim()
   }
   for (const [groupId, title] of groups) {
@@ -350,7 +400,9 @@ function buildBindingReference({ id, label, codeLanguage, guideUrl, intro, rawSy
     heading(1, label),
     intro,
     markdownLink('Start with the ' + label.replace(/ API$/, '') + ' guide', guideUrl) +
+      ' · ' + markdownLink('Concepts & Host API', '/guide/concepts') +
       ' · ' + markdownLink('Machine-readable API inventory', '/api/' + id + '.json'),
+    entrySnippet && body('## Entry point', block(codeLanguage, entrySnippet)).trim(),
     apiLookup(id),
     '## API reference',
     ...sidebar.slice(1).map(item => '- ' + markdownLink(item.text, item.link)),
@@ -363,8 +415,9 @@ const { entries: swift, sidebar: swiftSidebar } = buildBindingReference({
   label: 'Swift API',
   codeLanguage: 'swift',
   guideUrl: '/guide/swift',
-  intro: 'The Sxml Swift 6 module wraps the native C host shim with ARC memory management, typed errors, and prebuilt GitHub Release archives for macOS, iOS, and Linux.',
-  rawSymbols: readSwift(root),
+  intro: 'The Sxml Swift 6 module wraps the native C host shim with ARC memory management, Swift 6 non-Sendable isolation, typed errors, and prebuilt archives for macOS, iOS, and Linux.',
+  entrySnippet: 'import Sxml\n\nlet processor = try Processor()\nlet doc = try processor.parse("<jobs><job name=\'build\'/></jobs>")\nlet result = try processor.evaluate("/jobs/job/@name ! string()", context: doc)',
+  rawSymbols: readSwift(root, process.argv[3]),
   primaryKinds: ['class'],
 })
 
@@ -373,7 +426,8 @@ const { entries: kotlin, sidebar: kotlinSidebar } = buildBindingReference({
   label: 'Kotlin API',
   codeLanguage: 'kotlin',
   guideUrl: '/guide/kotlin',
-  intro: 'The dev.tinyactors.sxml package wraps the native C host shim via JNI with AutoCloseable handles and self-loading JVM JAR and Android AAR GitHub Releases.',
+  intro: 'The dev.tinyactors.sxml package wraps the native C host shim via JNI with AutoCloseable handles, content-hashed native loading, and self-contained JVM JAR and Android AAR archives.',
+  entrySnippet: 'import dev.tinyactors.sxml.Processor\n\nProcessor().use { processor ->\n    val doc = processor.parse("<jobs><job name=\'build\'/></jobs>")\n    val result = processor.evaluate("/jobs/job/@name ! string()", context = doc)\n}',
   rawSymbols: readKotlin(root),
   primaryKinds: ['class', 'object'],
 })
@@ -461,13 +515,21 @@ const exampleLanguages = {
 const guideSidebar = [
   { text: 'Documentation', link: '/guide/' },
   { text: 'Concepts & Host API', link: '/guide/concepts' },
+  { text: 'Host C ABI Reference', link: '/guide/host-abi' },
 ]
-const { markdown: conceptsPage, agentMarkdown: conceptsAgentPage } = renderConceptsPage(hostApi)
+const swiftByName = new Map(swift.map(entry => [entry.name, entry.url]))
+const kotlinByName = new Map(kotlin.map(entry => [entry.name, entry.url]))
+const { markdown: conceptsPage, hostAbiPage, agentMarkdown: conceptsAgentPage } = renderConceptsPage(hostApi, {
+  javascript: jsByName,
+  kotlin: kotlinByName,
+  swift: swiftByName,
+})
 const { headerPage, specPage } = renderHostSourcePages({
   headerSource: read(join(root, 'bindings/host/sxml_host.h')),
   specSource: read(join(root, 'bindings/host/api.xml')),
 })
 write('guide/concepts.md', conceptsPage)
+write('guide/host-abi.md', hostAbiPage)
 write('guide/host-header.md', headerPage)
 write('guide/host-spec.md', specPage)
 write('public/api/guides/concepts.md', conceptsAgentPage)
@@ -501,8 +563,6 @@ write('guide/glossary-data.json', JSON.stringify(glossary))
 write('public/api/guides/glossary.md', glossaryPage)
 write('public/api/glossary.json', JSON.stringify(glossary, null, 2))
 const agentTopics = []
-const swiftByName = new Map(swift.map(entry => [entry.name, entry.url]))
-const kotlinByName = new Map(kotlin.map(entry => [entry.name, entry.url]))
 for (const page of pages) {
   const path = page.id === 'index' ? '/guide/' : '/guide/' + page.id
   if (page.id !== 'index') guideSidebar.push({ text: page.title, link: path })
@@ -553,7 +613,7 @@ for (const title of recipeNames) {
 write('guide/javascript-recipes.md', body(...recipeParts))
 guideSidebar.push({ text: 'JavaScript binding recipes', link: '/guide/javascript-recipes' })
 guideSidebar.push({ text: 'Glossary', link: '/guide/glossary' })
-agentTopics.unshift('- [Concepts & Host API](' + domain + '/api/guides/concepts.md) · Seven processor-owned handles, threading and lifetime contracts, host operations, and shared enumerations.')
+agentTopics.unshift('- [Concepts & Host API](' + domain + '/api/guides/concepts.md) · ' + hostApi.objects.length + ' handles, threading and lifetime contracts, host operations, and ' + hostApi.enums.length + ' shared enumerations.')
 agentTopics.unshift('- [Glossary](' + domain + '/api/guides/glossary.md) · Plain-language definitions of terms used in the guides.')
 
 write('guide/sidebar.json', JSON.stringify({
