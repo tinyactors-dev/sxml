@@ -41,6 +41,8 @@ jobs:
         run: mise exec -- cmake --build --preset release
       - name: Check CLI documentation coverage
         run: tools/document-cli.sh build/release/apps/sxml --check
+      - name: Install website dependencies for host_surface_check
+        run: mise exec -- npm ci --prefix website
       - name: Test (core, host_api_check, Kotlin JVM, Swift Linux)
         run: mise exec -- ctest --preset release --parallel 4 --timeout 300 --output-on-failure
       - name: Smoke-test C amalgamation artifact

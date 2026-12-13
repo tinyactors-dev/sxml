@@ -58,10 +58,10 @@ function runClang(clangArgs, input) {
 
 function portableType(type) {
   if (!type) return type;
-  return type.replace(
-    /\((unnamed|anonymous)((?: \w+)?) at .*?([^\\/]+:\d+:\d+)\)/g,
-    '($1$2 at $3)',
-  );
+  // Clang 18 repeats the tag in "union (unnamed union at ...)"; Clang 22 omits it.
+  return type
+    .replace(/\b(union|struct) \(unnamed \1 at /g, '$1 (unnamed at ')
+    .replace(/\((unnamed|anonymous)((?: \w+)?) at .*?([^\\/]+:\d+:\d+)\)/g, '($1$2 at $3)');
 }
 
 function locationFile(loc) {
