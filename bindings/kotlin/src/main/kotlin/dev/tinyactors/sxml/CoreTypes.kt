@@ -138,6 +138,39 @@ internal object CoreEnum {
         const val ONE_OR_MORE: Int = 6
         const val ZERO_OR_MORE: Int = 7
     }
+    object ProgramLanguage {
+        const val NONE: Int = 0
+        const val XPATH: Int = 1
+        const val XQUERY: Int = 2
+        const val XSLT: Int = 3
+        const val SCHEMATRON: Int = 4
+    }
+    object ResourceForm {
+        const val NONE: Int = 0
+        const val BYTES: Int = 1
+        const val DOCUMENT_NODE: Int = 2
+        const val SEQUENCE: Int = 3
+        const val BYTE_READER: Int = 4
+        const val COLLECTION_MEMBERS: Int = 5
+    }
+    object ResourceKind {
+        const val XML_DOCUMENT: Int = 0
+        const val TEXT: Int = 1
+        const val BINARY: Int = 2
+        const val COLLECTION: Int = 3
+        const val URI_COLLECTION: Int = 4
+        const val XQUERY_MODULE: Int = 5
+        const val XSLT_MODULE: Int = 6
+        const val XSLT_PACKAGE: Int = 7
+        const val SCHEMA_DOCUMENT: Int = 8
+        const val EXTERNAL_ENTITY: Int = 9
+        const val TIMEZONE_DATA: Int = 10
+        const val COLLATION_DATA: Int = 11
+        const val LOCALE_DATA: Int = 12
+        const val FULL_TEXT_STOP_WORDS: Int = 13
+        const val FULL_TEXT_THESAURUS: Int = 14
+        const val EXI_SCHEMA: Int = 15
+    }
     object SerializationFlag {
         const val DEFAULT: Int = 0
         const val NO: Int = 1

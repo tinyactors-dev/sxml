@@ -2,6 +2,7 @@ package dev.tinyactors.sxml
 
 import java.io.ByteArrayOutputStream
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -102,6 +103,134 @@ private fun writes(write: (ByteArray) -> Unit) = CoreCallbacks { callback, addre
     write(frame.bytes.toByteArray())
     frame.returned = OK
 }
+
+/** A core processor with the features of the library and [resolver]. */
+private fun coreProcessor(resolver: Resolver?, failingAllocationNumber: Long = 0) = CoreProcessor(
+    CoreProcessorConfiguration(
+        resolver = resolver,
+        features = Sxml.features,
+        collationData = { null },
+        failingAllocationNumber = failingAllocationNumber,
+        locations = CoreEnum.SourceLocationPolicy.AUTOMATIC,
+        stepLimit = 0,
+    ),
+)
+
+/** Evaluates [expression] on [processor] and serializes it as text, or
+ *  throws the call's failure. */
+private fun evaluateText(processor: CoreProcessor, expression: String): String = CoreArena().use { arena ->
+    val record = arena.allocate(Core.ErrorRecord)
+    val slot = arena.allocate(8)
+    val compile = arena.call(Core.XpathExpressionCreateFrame) {
+        allocator.copyFrom(processor.allocator)
+        configuration = arena.allocate(Core.XpathExpressionConfiguration).apply {
+            this.processor = processor.processor
+            arena.put(expressionText, expression)
+            errorRecord = record.coreAddress
+        }.coreAddress
+        this.expression = slot.address
+    }
+    if (compile.returned != OK) throw processor.failure(compile.returned, record)
+    val compiled = slot.buffer.getLong(0)
+    try {
+        val value = arena.allocate(Core.Sequence)
+        val evaluate = arena.call(Core.XpathExpressionEvaluateFrame) {
+            this.expression = compiled
+            request = arena.allocate(Core.XpathEvaluationRequest).apply { errorRecord = record.coreAddress }.coreAddress
+            result = value.coreAddress
+        }
+        if (evaluate.returned != OK) throw processor.failure(evaluate.returned, record)
+        val written = ByteArrayOutputStream()
+        CoreTarget(arena, writes { written.write(it) }).use { target ->
+            val serialize = arena.call(Core.SerializeSequenceFrame) {
+                itemHeap = processor.itemHeap
+                request = arena.allocate(Core.SerializationRequest).apply {
+                    this.value.copyFrom(value)
+                    serializationParameters.serializationMethod = CoreEnum.SerializationMethod.TEXT
+                }.coreAddress
+                outputStream.copyFrom(kotlinStream(arena, target))
+            }
+            arena.call(Core.SequenceReleaseFrame) { sequence.copyFrom(value) }
+            if (serialize.returned != OK) throw processor.failure(serialize.returned, null)
+        }
+        written.toString(Charsets.UTF_8)
+    } finally {
+        arena.call(Core.XpathExpressionDestroyFrame) { this.expression = compiled }
+    }
+}
+
+/** Order documents by URI, one of them streamed a byte at a time. */
+private val orders = Resolver { request ->
+    when (request.absoluteUri) {
+        "urn:order:1" -> Resource.Text("<order><item qty='2'/><item qty='3'/></order>")
+        "urn:order:2" -> Resource.Chunks("<order><item qty='5'/></order>".encodeToByteArray().map { byteArrayOf(it) }.asSequence())
+        "urn:order:broken" -> throw IllegalStateException("the order service is down")
+        else -> null
+    }
+}
+
+val coreProcessorSuites: List<TestSuite> = listOf(
+    describe("a processor over core") {
+        test("answers fn:doc from the resolver, whole and streamed") {
+            coreProcessor(orders).use { processor ->
+                assertEquals("5", evaluateText(processor, "sum(doc('urn:order:1')//@qty)"))
+                assertEquals("5", evaluateText(processor, "sum(doc('urn:order:2')//@qty)"))
+            }
+        }
+
+        test("reads a static error's code and location from the error record") {
+            coreProcessor(null).use { processor ->
+                val error = assertFailsWith<SxmlException> { evaluateText(processor, "1 +") }
+                assertEquals(Status.STATIC_ERROR, error.status)
+                assertEquals("err:XPST0003", error.code)
+                assertEquals(1, error.lineNumber)
+            }
+        }
+
+        test("binds its features' prefixes") {
+            coreProcessor(null).use { processor ->
+                assertEquals("urn:sxml:lex", evaluateText(processor, "namespace-uri-from-QName(xs:QName('lex:x'))"))
+            }
+        }
+
+        test("rethrows what the resolver threw, and has no document without an answer") {
+            coreProcessor(orders).use { processor ->
+                val thrown = assertFailsWith<IllegalStateException> { evaluateText(processor, "doc('urn:order:broken')") }
+                assertEquals("the order service is down", thrown.message)
+                assertEquals("FODC0002", assertFailsWith<SxmlException> {
+                    evaluateText(processor, "doc('urn:order:3')")
+                }.codeLocalName)
+            }
+        }
+
+        test("leaves nothing allocated, and fails cleanly out of memory") {
+            assertEquals(0L, coreProcessor(orders).destroy())
+            // Fail each allocation in turn until the whole run succeeds.
+            var failing = 1L
+            while (true) {
+                val processor = try {
+                    coreProcessor(orders, failing)
+                } catch (exception: SxmlException) {
+                    assertEquals(Status.OUT_OF_MEMORY, exception.status)
+                    failing += 1
+                    continue
+                }
+                val succeeded = try {
+                    assertEquals("5", evaluateText(processor, "sum(doc('urn:order:2')//@qty)"))
+                    true
+                } catch (exception: SxmlException) {
+                    assertEquals(Status.OUT_OF_MEMORY, exception.status)
+                    false
+                }
+                assertEquals(0L, processor.destroy(), "allocation $failing leaked")
+                if (succeeded) break
+                failing += 1
+                assertTrue(failing < 100_000, "the run never succeeded")
+            }
+            assertTrue(failing > 1)
+        }
+    },
+)
 
 val coreCallSuites: List<TestSuite> = listOf(
     describe("calls into core through sxml_call") {

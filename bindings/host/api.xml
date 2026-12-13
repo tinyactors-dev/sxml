@@ -852,9 +852,9 @@
   <enum-type type="sxml_ordering" header="include/sxml/string.h" seeded="clang"/>
   <enum-type type="sxml_program_code_format" header="include/sxml/program.h" seeded="clang"/>
   <enum-type type="sxml_program_disassembly_format" header="include/sxml/program.h" seeded="clang"/>
-  <enum-type type="sxml_program_language" header="include/sxml/program.h" seeded="clang"/>
-  <enum-type type="sxml_resource_form" header="include/sxml/processor.h" seeded="clang"/>
-  <enum-type type="sxml_resource_kind" header="include/sxml/processor.h" seeded="clang"/>
+  <enum-type type="sxml_program_language" header="include/sxml/program.h"/>
+  <enum-type type="sxml_resource_form" header="include/sxml/processor.h"/>
+  <enum-type type="sxml_resource_kind" header="include/sxml/processor.h"/>
   <enum-type type="sxml_schema_document_source" header="include/sxml/schema.h" seeded="clang"/>
   <enum-type type="sxml_schematron_document_source" header="include/sxml/schematron.h" seeded="clang"/>
   <enum-type type="sxml_schematron_report_kind" header="include/sxml/schematron.h" seeded="clang"/>
