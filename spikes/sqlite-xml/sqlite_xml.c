@@ -17,21 +17,44 @@
 #include <sqlite3ext.h>
 SQLITE_EXTENSION_INIT1
 
+#include <stdlib.h>
 #include <string.h>
 
-#include "sxml_host.h"
-#include "sxml_host_internal.h"
+#include "sxml/exi.h"
+#include "sxml/memory.h"
+#include "sxml/processor.h"
+#include "sxml/schema.h"
+#include "sxml/serialize.h"
+#include "sxml/status.h"
+#include "sxml/xdm.h"
+#include "sxml/xml.h"
+#include "sxml/xpath.h"
+#include "sxml/xquery.h"
 #include "xdmb.h"
 
+/* As sxml xpath: entity expansion is bounded, nesting is not. */
+enum { SQLITE_XML_MAXIMUM_EXPANSION_BYTE_COUNT = 4 * 1024 * 1024 };
+
+/* What the spike owns to call core: a processor, the output buffer
+   serializations go to, and the error record of its last operation
+   (cleared when the next one starts). */
+typedef struct sqlite_xml_core {
+    sxml_allocator allocator;
+    sxml_processor *processor;
+    sxml_item_heap *heap;
+    sxml_output_buffer *output;
+    sxml_error_record error;
+} sqlite_xml_core;
+
 typedef struct sqlite_xml_connection {
-    sxml_host_processor *processor;
+    sqlite_xml_core core;
     /* xml_exi_schema: the schema and alignment of EXI streams whose header
        carries no options (schema-informed streams are stored without). */
-    sxml_host_schema *exi_schema;
+    sxml_schema *exi_schema;
     uint32_t exi_alignment;
     /* xml_schema(xsd): the schema xmlb(doc, 'validate') validates with,
        and typed XDMB blobs are opened with. */
-    sxml_host_schema *schema;
+    sxml_schema *schema;
     /* What the last xmlparse wrote as an approximation. */
     size_t approximate_type_count;
     /* The xmlfiles table a running xmlquery/xmlexists reads (its third
@@ -39,34 +62,232 @@ typedef struct sqlite_xml_connection {
     char *files_table;
     sqlite3 *database;
     /* Turns XDMB and EXI rows into XML text for the resolver, which may
-       not call the processor it resolves for (D71). */
-    sxml_host_processor *helper;
+       not call the processor it resolves for (D71); no processor until
+       the first such row. */
+    sqlite_xml_core helper;
     /* The operators (sqlite3_xml_operators_init): a private in-memory
        connection with SQLite's own -> and ->>, which answers for every
        left operand that is not XML, and its two statements. */
     sqlite3 *json;
     /* xmlagg and xmlconcat: document { . } over the parts, and a
        fragment's nodes out of the element it was parsed in. */
-    sxml_host_query *combine;
-    sxml_host_query *fragment_nodes;
-    sxml_host_value *xml_method;
+    sxml_xquery_query *combine;
+    sxml_xquery_query *fragment_nodes;
     sqlite3_stmt *json_arrow;
     sqlite3_stmt *json_double_arrow;
 } sqlite_xml_connection;
 
+/* Makes core's processor, with every optional feature, resolver and
+   policy, and its output buffer; nothing is left on failure. */
+static sxml_status sqlite_xml_core_create(sqlite_xml_core *core, sxml_resource_resolver resolver,
+                                          sxml_source_location_policy policy) {
+    *core = (sqlite_xml_core){.allocator = sxml_default_allocator()};
+    sxml_status status = sxml_processor_create(
+        core->allocator,
+        &(sxml_processor_configuration){
+            .allocator = core->allocator,
+            .limits = {.xml_limits = {.maximum_entity_expansion_byte_count = SQLITE_XML_MAXIMUM_EXPANSION_BYTE_COUNT}},
+            .resource_resolver = resolver,
+            .clock = sxml_system_clock(),
+            .optional_features = sxml_all_optional_features(),
+            .source_location_policy = policy},
+        &core->processor);
+    if (status == SXML_STATUS_OK) {
+        core->heap = sxml_processor_get_item_heap(core->processor);
+        status = sxml_output_buffer_create(core->allocator,
+                                           &(sxml_output_buffer_configuration){.allocator = core->allocator},
+                                           &core->output);
+    }
+    if (status != SXML_STATUS_OK) {
+        sxml_processor_destroy(core->processor);
+        *core = (sqlite_xml_core){0};
+    }
+    return status;
+}
 
-static void sqlite_xml_fail(sqlite3_context *context, sxml_host_processor *processor) {
-    const sxml_host_error *error = sxml_host_error_of(processor);
-    char *message = sqlite3_mprintf("sxml: %.*s %.*s: %.*s", (int)error->code_namespace_prefix.byte_count,
-                                    error->code_namespace_prefix.bytes, (int)error->code_local_name.byte_count,
-                                    error->code_local_name.bytes, (int)error->description.byte_count,
-                                    error->description.bytes);
-    if (error->description.byte_count == 0) {
-        sqlite3_free(message);
-        message = sqlite3_mprintf("sxml: %.*s", (int)error->status_name.byte_count, error->status_name.bytes);
+/* Destroys what sqlite_xml_core_create made; a core without a processor
+   is left alone. Everything made with the processor is gone by now. */
+static void sqlite_xml_core_destroy(sqlite_xml_core *core) {
+    if (core->processor == NULL) {
+        return;
+    }
+    sxml_item_heap_clear_raised_error(core->heap);
+    sxml_output_buffer_destroy(core->output);
+    sxml_processor_destroy(core->processor);
+    *core = (sqlite_xml_core){0};
+}
+
+/* Starts an operation: forgets the last error and the text it kept. */
+static void sqlite_xml_begin(sqlite_xml_core *core) {
+    sxml_item_heap_clear_raised_error(core->heap);
+    memset(&core->error, 0, sizeof core->error);
+}
+
+/* The error code's part of core's error record, empty for a status that
+   fills no record (out of memory, a limit). */
+static sxml_error_code sqlite_xml_error_code(const sqlite_xml_core *core, sxml_status status) {
+    return sxml_status_has_error_record(status) ? core->error.code : (sxml_error_code){0};
+}
+
+/* Reports the failure status of core's last operation: its code and
+   description, or the status's name when there is no description. */
+static void sqlite_xml_fail(sqlite3_context *context, const sqlite_xml_core *core, sxml_status status) {
+    const sxml_error_code code = sqlite_xml_error_code(core, status);
+    const sxml_byte_view description = core->error.diagnostic.description;
+    char *message = NULL;
+    if (description.byte_count == 0) {
+        const sxml_byte_view name = sxml_status_name(status);
+        message = sqlite3_mprintf("sxml: %.*s", (int)name.byte_count, name.bytes);
+    } else {
+        message = sqlite3_mprintf("sxml: %.*s %.*s: %.*s", (int)code.namespace_prefix.byte_count,
+                                  code.namespace_prefix.bytes, (int)code.local_name.byte_count,
+                                  code.local_name.bytes, (int)description.byte_count, description.bytes);
     }
     sqlite3_result_error(context, message, -1);
     sqlite3_free(message);
+}
+
+/* Parses XML text into a new document, written owned to *document. */
+static sxml_status sqlite_xml_parse(sqlite_xml_core *core, sxml_byte_view input, sxml_sequence *document) {
+    sqlite_xml_begin(core);
+    sxml_item node = {0};
+    sxml_status status = sxml_processor_parse_document(
+        core->processor, &(sxml_xml_parse_request){.input = input, .diagnostic = &core->error.diagnostic}, &node);
+    if (status == SXML_STATUS_OK) {
+        *document = sxml_sequence_from_item(node);
+    }
+    return status;
+}
+
+/* An EXI stream to decode, and what it is read with when its header
+   carries no options: a schema (NULL for none) and an alignment. */
+typedef struct sqlite_xml_exi_input {
+    sxml_byte_view bytes;
+    const sxml_schema *schema;
+    uint32_t alignment;
+} sqlite_xml_exi_input;
+
+/* Decodes an EXI stream into a new document, written owned to *document. */
+static sxml_status sqlite_xml_parse_exi(sqlite_xml_core *core, const sqlite_xml_exi_input *input,
+                                        sxml_sequence *document) {
+    sqlite_xml_begin(core);
+    const sxml_exi_options options = {.alignment = (sxml_exi_alignment)input->alignment};
+    sxml_item node = {0};
+    sxml_status status = sxml_processor_parse_exi_document(
+        core->processor,
+        &(sxml_exi_decode_request){.input = input->bytes,
+                                   .options = &options,
+                                   .schema = input->schema,
+                                   .diagnostic = &core->error.diagnostic},
+        &node);
+    if (status == SXML_STATUS_OK) {
+        *document = sxml_sequence_from_item(node);
+    }
+    return status;
+}
+
+/* Opens an XDMB blob in place as a document, written owned to *document;
+   request gives the bytes (which must outlive it) and the schema, core
+   the rest. */
+static sxml_status sqlite_xml_open_xdmb(const sqlite_xml_core *core, xdmb_open_request request,
+                                        sxml_sequence *document) {
+    request.item_heap = core->heap;
+    request.allocator = core->allocator;
+    request.type_registry = sxml_processor_get_type_registry(core->processor);
+    sxml_tree *tree = NULL;
+    sxml_status status = xdmb_open(&request, &tree);
+    if (status == SXML_STATUS_OK) {
+        sxml_item item = sxml_node_item_make((sxml_node_reference){.tree = tree, .node_index = {0}});
+        sxml_tree_release(tree); /* the item holds it now */
+        *document = sxml_sequence_from_item(item);
+    }
+    return status;
+}
+
+/* Serializes value with parameters into core's output buffer. */
+static sxml_status sqlite_xml_serialize(sqlite_xml_core *core, sxml_sequence value,
+                                        sxml_serialization_parameters parameters) {
+    sqlite_xml_begin(core);
+    sxml_output_buffer_clear(core->output);
+    return sxml_serialize_sequence(
+        core->heap,
+        &(sxml_serialization_request){
+            .value = value, .serialization_parameters = parameters, .error_record = &core->error},
+        sxml_output_buffer_as_output_stream(core->output));
+}
+
+/* XQuery text to compile, and its static base URI (empty for none). */
+typedef struct sqlite_xml_query_source {
+    sxml_byte_view text;
+    sxml_byte_view static_base_uri;
+} sqlite_xml_query_source;
+
+static sxml_status sqlite_xml_compile_query(sqlite_xml_core *core, const sqlite_xml_query_source *source,
+                                            sxml_xquery_query **query) {
+    sqlite_xml_begin(core);
+    return sxml_xquery_query_create(
+        core->allocator,
+        &(sxml_xquery_query_configuration){.processor = core->processor,
+                                           .expression_text = source->text,
+                                           .source_name = SXML_BYTE_VIEW_FROM_LITERAL("query"),
+                                           .static_context = {.static_base_uri = source->static_base_uri},
+                                           .error_record = &core->error},
+        query);
+}
+
+/* A query to evaluate, and its context value (none when context is
+   NULL). */
+typedef struct sqlite_xml_query_call {
+    const sxml_xquery_query *query;
+    const sxml_sequence *context;
+} sqlite_xml_query_call;
+
+/* Evaluates call's query; the result written owned to *result. */
+static sxml_status sqlite_xml_evaluate_query(sqlite_xml_core *core, const sqlite_xml_query_call *call,
+                                             sxml_sequence *result) {
+    sqlite_xml_begin(core);
+    return sxml_xquery_query_evaluate(
+        call->query,
+        &(sxml_xquery_evaluation_request){
+            .dynamic_context = {.has_context_value = call->context != NULL,
+                                .context_value = call->context != NULL ? *call->context : sxml_sequence_empty()},
+            .error_record = &core->error},
+        result);
+}
+
+/* Compiles one XSD schema document, given as text, into *schema. */
+static sxml_status sqlite_xml_compile_schema(sqlite_xml_core *core, sqlite3_value *text, sxml_schema **schema) {
+    sqlite_xml_begin(core);
+    const sxml_schema_document document = {
+        .document_source = SXML_SCHEMA_DOCUMENT_SOURCE_TEXT,
+        .document_text = {sqlite3_value_text(text), (size_t)sqlite3_value_bytes(text)}};
+    return sxml_schema_create(
+        core->allocator,
+        &(sxml_schema_configuration){.processor = core->processor,
+                                     .schema_documents = {.schema_documents = &document, .schema_document_count = 1},
+                                     .error_record = &core->error},
+        schema);
+}
+
+/* Replaces *document by its copy validated (strict) with schema; leaves
+   it when it is not valid. */
+static sxml_status sqlite_xml_validate(sqlite_xml_core *core, const sxml_schema *schema, sxml_sequence *document) {
+    sqlite_xml_begin(core);
+    sxml_item node = {0};
+    sxml_item validated = {0};
+    sxml_status status = sxml_sequence_get_item(*document, (sxml_item_request){0}, &node);
+    if (status == SXML_STATUS_OK) {
+        status = sxml_schema_validate_node(
+            schema,
+            &(sxml_schema_validation_request){
+                .node = node, .validation_mode = SXML_VALIDATION_MODE_STRICT, .error_record = &core->error},
+            &validated);
+    }
+    if (status == SXML_STATUS_OK) {
+        sxml_sequence_release(*document);
+        *document = sxml_sequence_from_item(validated);
+    }
+    return status;
 }
 
 /* Whether bytes are an EXI stream: the cookie "$EXI", or the
@@ -79,71 +300,51 @@ static int sqlite_xml_is_exi(sxml_byte_view bytes) {
     return bytes.byte_count > 0 && (bytes.bytes[0] & 0xC0U) == 0x80U;
 }
 
-/* The document node of argument, as a value: an XDMB blob opened in place
-   (valid for this call: SQLite keeps the bytes until the function
-   returns), else XML text parsed. NULL with the error set. */
-/* An XDMB blob opened in place, as a document node value. The value reads
-   bytes, which must outlive it. NULL with the error set. */
-static sxml_host_value *sqlite_xml_open_blob(sqlite3_context *context, sxml_host_processor *processor,
-                                             sxml_byte_view bytes) {
+/* An XDMB blob opened in place as a document node, written owned to
+   *document, which reads bytes: they must outlive it. 0 with the error
+   set. */
+static int sqlite_xml_open_blob(sqlite3_context *context, sxml_byte_view bytes, sxml_sequence *document) {
     sqlite_xml_connection *connection = sqlite3_user_data(context);
-    sxml_tree *tree = NULL;
-    sxml_status status =
-        xdmb_open(&(xdmb_open_request){.bytes = bytes,
-                                       .item_heap = sxml_processor_get_item_heap(processor->processor),
-                                       .allocator = processor->allocator,
-                                       .type_registry = sxml_processor_get_type_registry(processor->processor),
-                                       .schema = connection->schema ? sxml_host_schema_compiled(connection->schema)
-                                                                    : NULL},
-                  &tree);
-    if (status != SXML_STATUS_OK) {
+    if (sqlite_xml_open_xdmb(&connection->core, (xdmb_open_request){.bytes = bytes, .schema = connection->schema},
+                             document) != SXML_STATUS_OK) {
         sqlite3_result_error(context, "sxml: not a valid XDMB blob", -1);
-        return NULL;
+        return 0;
     }
-    sxml_item item = sxml_node_item_make((sxml_node_reference){.tree = tree, .node_index = {0}});
-    sxml_tree_release(tree); /* the item holds it now */
-    sxml_host_value *value = sxml_host_value_make(processor, sxml_sequence_from_item(item));
-    if (value == NULL) {
-        sqlite3_result_error_nomem(context);
-    }
-    return value;
+    return 1;
 }
 
-/* The document node of argument, as a value: an XDMB blob opened in place
-   (valid for this call: SQLite keeps the bytes until the function
-   returns), else XML text parsed. NULL with the error set. */
-static sxml_host_value *sqlite_xml_document(sqlite3_context *context, sxml_host_processor *processor,
-                                            sqlite3_value *argument) {
+/* The document node of argument, written owned to *document: an XDMB blob
+   opened in place (valid for this call: SQLite keeps the bytes until the
+   function returns), else XML text parsed. 0 with the error set. */
+static int sqlite_xml_document(sqlite3_context *context, sqlite3_value *argument, sxml_sequence *document) {
+    sqlite_xml_connection *connection = sqlite3_user_data(context);
     sxml_byte_view bytes = {sqlite3_value_blob(argument), (size_t)sqlite3_value_bytes(argument)};
     if (sqlite3_value_type(argument) == SQLITE_BLOB && xdmb_is_encoded(bytes)) {
-        return sqlite_xml_open_blob(context, processor, bytes);
+        return sqlite_xml_open_blob(context, bytes, document);
     }
+    sxml_status status = SXML_STATUS_OK;
     if (sqlite3_value_type(argument) == SQLITE_BLOB && sqlite_xml_is_exi(bytes)) {
         /* EXI (EXI 1.0, 5): decoded into a tree for each call, its options
            read from its header. */
-        sqlite_xml_connection *connection = sqlite3_user_data(context);
-        sxml_host_exi_parse_request request = {.input = bytes, .document_uri = {0}, .options = {0}};
+        sqlite_xml_exi_input input = {.bytes = bytes};
         size_t header = bytes.byte_count >= 4 && memcmp(bytes.bytes, "$EXI", 4) == 0 ? 4 : 0;
         int has_options = header < bytes.byte_count && (bytes.bytes[header] & 0x20U) != 0;
         if (!has_options) {
             /* no options in the header: the connection's (xml_exi_schema) */
-            request.options.schema = connection->exi_schema;
-            request.options.alignment = connection->exi_alignment;
+            input.schema = connection->exi_schema;
+            input.alignment = connection->exi_alignment;
         }
-        sxml_host_value *value = sxml_host_exi_parse(processor, &request);
-        if (value == NULL) {
-            sqlite_xml_fail(context, processor);
-        }
-        return value;
+        status = sqlite_xml_parse_exi(&connection->core, &input, document);
+    } else {
+        bytes.bytes = sqlite3_value_text(argument);
+        bytes.byte_count = (size_t)sqlite3_value_bytes(argument);
+        status = sqlite_xml_parse(&connection->core, bytes, document);
     }
-    bytes.bytes = sqlite3_value_text(argument);
-    bytes.byte_count = (size_t)sqlite3_value_bytes(argument);
-    sxml_host_value *value =
-        sxml_host_parse(processor, &(sxml_host_parse_request){.input = bytes, .document_uri = {0}});
-    if (value == NULL) {
-        sqlite_xml_fail(context, processor);
+    if (status != SXML_STATUS_OK) {
+        sqlite_xml_fail(context, &connection->core, status);
+        return 0;
     }
-    return value;
+    return 1;
 }
 
 /* ------------------------------------------------- xmlb(doc), xml(doc) */
@@ -159,37 +360,34 @@ static void sqlite_xml_xmlb(sqlite3_context *context, int argument_count, sqlite
     const char *options = argument_count > 1 ? (const char *)sqlite3_value_text(arguments[1]) : NULL;
     int validates = options != NULL && strstr(options, "validate") != NULL;
     int keeps_locations = options != NULL && strstr(options, "locations") != NULL;
-    sxml_host_value *document = sqlite_xml_document(context, connection->processor, arguments[0]);
-    if (document == NULL) {
+    sxml_sequence document = {0};
+    if (!sqlite_xml_document(context, arguments[0], &document)) {
         return;
     }
     if (validates) {
         if (connection->schema == NULL) {
             sqlite3_result_error(context, "sxml: xmlb(doc, 'validate') needs xml_schema(xsd) first", -1);
-            sxml_host_value_release(document);
+            sxml_sequence_release(document);
             return;
         }
-        sxml_host_validate_request validation = {.node = document};
-        sxml_host_value *validated = sxml_host_schema_validate(connection->schema, &validation);
-        sxml_host_value_release(document);
-        if (validated == NULL) {
+        if (sqlite_xml_validate(&connection->core, connection->schema, &document) != SXML_STATUS_OK) {
+            sxml_sequence_release(document);
             sqlite3_result_error(context, "sxml: the document is not valid", -1);
             return;
         }
-        document = validated;
     }
     sxml_item item = {0};
     sxml_node_reference node = {0};
     xdmb_bytes encoded = {0};
-    sxml_status status = sxml_sequence_get_item(document->sequence, (sxml_item_request){0}, &item);
+    sxml_status status = sxml_sequence_get_item(document, (sxml_item_request){0}, &item);
     if (status == SXML_STATUS_OK) {
         status = sxml_item_get_node(item, &node);
     }
     if (status == SXML_STATUS_OK) {
         xdmb_encode_request request = {
             .tree = node.tree,
-            .type_registry = sxml_processor_get_type_registry(connection->processor->processor),
-            .schema = connection->schema ? sxml_host_schema_compiled(connection->schema) : NULL,
+            .type_registry = sxml_processor_get_type_registry(connection->core.processor),
+            .schema = connection->schema,
             .keeps_locations = keeps_locations};
         status = xdmb_encode(&request, &encoded);
         connection->approximate_type_count = request.approximate_type_count;
@@ -200,7 +398,7 @@ static void sqlite_xml_xmlb(sqlite3_context *context, int argument_count, sqlite
     } else {
         sqlite3_result_error(context, "sxml: cannot encode", -1);
     }
-    sxml_host_value_release(document);
+    sxml_sequence_release(document);
 }
 
 /* xml_exi(doc, alignment): the EXI stream of doc, with its options in the
@@ -212,33 +410,50 @@ static void sqlite_xml_exi(sqlite3_context *context, int argument_count, sqlite3
         return;
     }
     sqlite_xml_connection *connection = sqlite3_user_data(context);
-    sxml_host_value *document = sqlite_xml_document(context, connection->processor, arguments[0]);
-    if (document == NULL) {
+    sqlite_xml_core *core = &connection->core;
+    sxml_sequence document = {0};
+    if (!sqlite_xml_document(context, arguments[0], &document)) {
         return;
     }
-    sxml_host_exi_encode_request request = {0};
-    request.node = document;
-    request.options.alignment = argument_count > 1 ? (uint32_t)sqlite3_value_int(arguments[1]) : 0;
+    sxml_exi_options options = {0};
+    sxml_exi_encode_request request = {.options = &options, .diagnostic = &core->error.diagnostic};
+    options.alignment = (sxml_exi_alignment)(argument_count > 1 ? (uint32_t)sqlite3_value_int(arguments[1]) : 0);
     if (argument_count > 2 && sqlite3_value_int(arguments[2]) != 0) {
         /* full fidelity: what XDMB keeps (comments, PIs, prefixes) */
-        request.options.preserves_comments = 1;
-        request.options.preserves_processing_instructions = 1;
-        request.options.preserves_prefixes = 1;
+        options.fidelity.preserves_comments = true;
+        options.fidelity.preserves_processing_instructions = true;
+        options.fidelity.preserves_prefixes = true;
     }
     if (argument_count > 3 && sqlite3_value_int(arguments[3]) != 0) {
         /* schema-informed with the connection's schema; its options stay
            out of the header (xml_exi_schema names them for decoding) */
-        request.options.schema = connection->exi_schema;
+        request.schema = connection->exi_schema;
     } else {
-        request.includes_options = 1;
+        request.header_options.includes_options = true;
     }
-    if (sxml_host_exi_encode(connection->processor, &request) == SXML_STATUS_OK) {
-        const sxml_byte_view *output = sxml_host_output_of(connection->processor);
-        sqlite3_result_blob64(context, output->bytes, output->byte_count, SQLITE_TRANSIENT);
+    sqlite_xml_begin(core);
+    sxml_output_buffer_clear(core->output);
+    sxml_item item = {0};
+    sxml_exi_encoder *encoder = NULL;
+    sxml_status status = sxml_sequence_get_item(document, (sxml_item_request){.error_record = &core->error}, &item);
+    if (status == SXML_STATUS_OK) {
+        status = sxml_item_get_node(item, &request.root);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_exi_encoder_create(core->allocator, &(sxml_exi_encoder_configuration){.allocator = core->allocator},
+                                         &encoder);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_exi_encoder_encode(encoder, &request, sxml_output_buffer_as_output_stream(core->output));
+    }
+    sxml_exi_encoder_destroy(encoder);
+    if (status == SXML_STATUS_OK) {
+        const sxml_byte_view output = sxml_output_buffer_get_bytes(core->output);
+        sqlite3_result_blob64(context, output.bytes, output.byte_count, SQLITE_TRANSIENT);
     } else {
-        sqlite_xml_fail(context, connection->processor);
+        sqlite_xml_fail(context, core, status);
     }
-    sxml_host_value_release(document);
+    sxml_sequence_release(document);
 }
 
 /* xml_exi_schema(xsd, alignment): the schema (XSD text) and alignment of
@@ -247,23 +462,13 @@ static void sqlite_xml_exi(sqlite3_context *context, int argument_count, sqlite3
 static void sqlite_xml_exi_schema(sqlite3_context *context, int argument_count, sqlite3_value **arguments) {
     (void)argument_count;
     sqlite_xml_connection *connection = sqlite3_user_data(context);
-    sxml_host_schema *schema = sxml_host_schema_create(connection->processor);
-    if (schema == NULL) {
-        sqlite3_result_error_nomem(context);
+    sxml_schema *schema = NULL;
+    sxml_status status = sqlite_xml_compile_schema(&connection->core, arguments[0], &schema);
+    if (status != SXML_STATUS_OK) {
+        sqlite_xml_fail(context, &connection->core, status);
         return;
     }
-    const sxml_host_schema_document document = {
-        .text = {sqlite3_value_text(arguments[0]), (size_t)sqlite3_value_bytes(arguments[0])}, .uri = {0}};
-    sxml_host_schema_compile_request request = {.documents = &document, .document_count = 1, .base_uri = {0}};
-    if (sxml_host_schema_compile(schema, &request) != SXML_STATUS_OK) {
-        sqlite_xml_fail(context, connection->processor);
-        sxml_host_schema_destroy(schema);
-        return;
-    }
-    sxml_host_schema_destroy(connection->exi_schema);
-    sxml_host_schema_destroy(connection->schema);
-    sxml_host_processor_destroy(connection->helper);
-    sqlite3_free(connection->files_table);
+    sxml_schema_destroy(connection->exi_schema);
     connection->exi_schema = schema;
     connection->exi_alignment = (uint32_t)sqlite3_value_int(arguments[1]);
     sqlite3_result_int(context, 1);
@@ -274,20 +479,13 @@ static void sqlite_xml_exi_schema(sqlite3_context *context, int argument_count, 
 static void sqlite_xml_schema(sqlite3_context *context, int argument_count, sqlite3_value **arguments) {
     (void)argument_count;
     sqlite_xml_connection *connection = sqlite3_user_data(context);
-    sxml_host_schema *schema = sxml_host_schema_create(connection->processor);
-    if (schema == NULL) {
-        sqlite3_result_error_nomem(context);
+    sxml_schema *schema = NULL;
+    sxml_status status = sqlite_xml_compile_schema(&connection->core, arguments[0], &schema);
+    if (status != SXML_STATUS_OK) {
+        sqlite_xml_fail(context, &connection->core, status);
         return;
     }
-    const sxml_host_schema_document document = {
-        .text = {sqlite3_value_text(arguments[0]), (size_t)sqlite3_value_bytes(arguments[0])}, .uri = {0}};
-    sxml_host_schema_compile_request request = {.documents = &document, .document_count = 1, .base_uri = {0}};
-    if (sxml_host_schema_compile(schema, &request) != SXML_STATUS_OK) {
-        sqlite_xml_fail(context, connection->processor);
-        sxml_host_schema_destroy(schema);
-        return;
-    }
-    sxml_host_schema_destroy(connection->schema);
+    sxml_schema_destroy(connection->schema);
     connection->schema = schema;
     sqlite3_result_int(context, 1);
 }
@@ -300,33 +498,13 @@ static void sqlite_xml_approximate(sqlite3_context *context, int argument_count,
     sqlite3_result_int64(context, (sqlite3_int64)connection->approximate_type_count);
 }
 
-/* Writes value to the result: one atomic item as an SQL value, else
-   serialized by the adaptive method. */
-/* map { 'method': 'xml' }: a sequence of several nodes, none of them an
-   attribute or a namespace, is serialized with it, so that the nodes are
-   written one after the other with no separator (the adaptive method puts
-   a newline between items), and the text is XML content again (xmlagg). */
-static const sxml_host_value *sqlite_xml_xml_method(sqlite_xml_connection *connection) {
-    if (connection->xml_method == NULL) {
-        static const char text[] = "map { 'method': 'xml' }";
-        sxml_host_expression *expression = sxml_host_compile(
-            connection->processor,
-            &(sxml_host_compile_request){.expression_text = {(const uint8_t *)text, sizeof text - 1}});
-        if (expression != NULL) {
-            connection->xml_method = sxml_host_evaluate(expression, &(sxml_host_evaluate_request){0});
-            sxml_host_expression_destroy(expression);
-        }
-    }
-    return connection->xml_method;
-}
-
 /* Whether value is several nodes that are all content (no attribute or
    namespace nodes). */
-static int sqlite_xml_is_content(const sxml_host_value *value, uint64_t count) {
+static int sqlite_xml_is_content(sxml_sequence value, uint64_t count) {
     if (count < 2) {
         return 0;
     }
-    sxml_sequence_iterator iterator = sxml_sequence_iterator_start(value->sequence);
+    sxml_sequence_iterator iterator = sxml_sequence_iterator_start(value);
     for (;;) {
         sxml_iteration_step step = {0};
         if (sxml_sequence_iterator_next(&iterator, NULL, &step) != SXML_STATUS_OK) {
@@ -345,11 +523,16 @@ static int sqlite_xml_is_content(const sxml_host_value *value, uint64_t count) {
     }
 }
 
-static void sqlite_xml_result(sqlite3_context *context, sqlite_xml_connection *connection,
-                              const sxml_host_value *value) {
-    sxml_host_processor *processor = connection->processor;
+/* Writes value to the result: one atomic item as an SQL value, else
+   serialized by the adaptive method, or, for a sequence of several nodes,
+   none of them an attribute or a namespace, by the xml method, as
+   fn:serialize with map { 'method': 'xml' } does, so that the nodes are
+   written one after the other with no separator (the adaptive method puts
+   a newline between items), and the text is XML content again (xmlagg). */
+static void sqlite_xml_result(sqlite3_context *context, sqlite_xml_connection *connection, sxml_sequence value) {
+    sqlite_xml_core *core = &connection->core;
     uint64_t count = 0;
-    if (sxml_sequence_count(value->sequence, NULL, &count) != SXML_STATUS_OK) {
+    if (sxml_sequence_count(value, NULL, &count) != SXML_STATUS_OK) {
         sqlite3_result_error(context, "sxml: cannot count the result", -1);
         return;
     }
@@ -358,7 +541,7 @@ static void sqlite_xml_result(sqlite3_context *context, sqlite_xml_connection *c
         return;
     }
     sxml_item item = {0};
-    if (count == 1 && sxml_sequence_get_item(value->sequence, (sxml_item_request){0}, &item) == SXML_STATUS_OK &&
+    if (count == 1 && sxml_sequence_get_item(value, (sxml_item_request){0}, &item) == SXML_STATUS_OK &&
         sxml_item_get_kind(item) == SXML_ITEM_KIND_ATOMIC) {
         sxml_atomic_datum datum = {0};
         if (sxml_atomic_item_get_datum(item, &datum) == SXML_STATUS_OK) {
@@ -382,15 +565,16 @@ static void sqlite_xml_result(sqlite3_context *context, sqlite_xml_connection *c
             }
         }
     }
-    const sxml_host_value *options = sqlite_xml_is_content(value, count) ? sqlite_xml_xml_method(connection) : NULL;
-    if (sxml_host_serialize(processor, &(sxml_host_serialize_request){.value = value, .options = options}) !=
-        SXML_STATUS_OK) {
-        sqlite_xml_fail(context, processor);
+    const sxml_serialization_parameters parameters = {
+        .serialization_method = sqlite_xml_is_content(value, count) ? SXML_SERIALIZATION_METHOD_XML
+                                                                    : SXML_SERIALIZATION_METHOD_ADAPTIVE};
+    sxml_status status = sqlite_xml_serialize(core, value, parameters);
+    if (status != SXML_STATUS_OK) {
+        sqlite_xml_fail(context, core, status);
         return;
     }
-    const sxml_byte_view *output = sxml_host_output_of(processor);
-    sqlite3_result_text64(context, (const char *)output->bytes, output->byte_count, SQLITE_TRANSIENT,
-                          SQLITE_UTF8);
+    const sxml_byte_view output = sxml_output_buffer_get_bytes(core->output);
+    sqlite3_result_text64(context, (const char *)output.bytes, output.byte_count, SQLITE_TRANSIENT, SQLITE_UTF8);
 }
 
 static void sqlite_xml_xml(sqlite3_context *context, int argument_count, sqlite3_value **arguments) {
@@ -399,12 +583,12 @@ static void sqlite_xml_xml(sqlite3_context *context, int argument_count, sqlite3
         return;
     }
     sqlite_xml_connection *connection = sqlite3_user_data(context);
-    sxml_host_value *document = sqlite_xml_document(context, connection->processor, arguments[0]);
-    if (document == NULL) {
+    sxml_sequence document = {0};
+    if (!sqlite_xml_document(context, arguments[0], &document)) {
         return;
     }
     sqlite_xml_result(context, connection, document);
-    sxml_host_value_release(document);
+    sxml_sequence_release(document);
 }
 
 /* ---------------------------------------- xml_xpath, xml_exists, query */
@@ -417,16 +601,17 @@ typedef enum sqlite_xml_mode {
 } sqlite_xml_mode;
 
 static void sqlite_xml_destroy_expression(void *expression) {
-    sxml_host_expression_destroy(expression);
+    sxml_xpath_expression_destroy(expression);
 }
 
 static void sqlite_xml_destroy_query(void *query) {
-    sxml_host_query_destroy(query);
+    sxml_xquery_query_destroy(query);
 }
 
-static sxml_host_expression *sqlite_xml_expression(sqlite3_context *context, sxml_host_processor *processor,
-                                                   sqlite_xml_mode mode, sqlite3_value *argument) {
-    sxml_host_expression *expression = sqlite3_get_auxdata(context, 1);
+static sxml_xpath_expression *sqlite_xml_expression(sqlite3_context *context, sqlite_xml_mode mode,
+                                                    sqlite3_value *argument) {
+    sqlite_xml_core *core = &((sqlite_xml_connection *)sqlite3_user_data(context))->core;
+    sxml_xpath_expression *expression = sqlite3_get_auxdata(context, 1);
     if (expression != NULL) {
         return expression;
     }
@@ -437,13 +622,21 @@ static sxml_host_expression *sqlite_xml_expression(sqlite3_context *context, sxm
     char *wrapped = mode == SQLITE_XML_MODE_EXISTS    ? sqlite3_mprintf("boolean((%s\n))", text)
                     : mode == SQLITE_XML_MODE_ATOMIZE ? sqlite3_mprintf("data((%s\n))", text)
                                                       : sqlite3_mprintf("%s", text);
-    expression = sxml_host_compile(
-        processor, &(sxml_host_compile_request){
-                       .expression_text = {(const uint8_t *)wrapped, strlen(wrapped)},
-                   });
+    if (wrapped == NULL) {
+        sqlite3_result_error_nomem(context);
+        return NULL;
+    }
+    sqlite_xml_begin(core);
+    sxml_status status = sxml_xpath_expression_create(
+        core->allocator,
+        &(sxml_xpath_expression_configuration){.processor = core->processor,
+                                               .expression_text = {(const uint8_t *)wrapped, strlen(wrapped)},
+                                               .source_name = SXML_BYTE_VIEW_FROM_LITERAL("expression"),
+                                               .error_record = &core->error},
+        &expression);
     sqlite3_free(wrapped);
-    if (expression == NULL) {
-        sqlite_xml_fail(context, processor);
+    if (status != SXML_STATUS_OK) {
+        sqlite_xml_fail(context, core, status);
         return NULL;
     }
     sqlite3_set_auxdata(context, 1, expression, sqlite_xml_destroy_expression);
@@ -456,24 +649,29 @@ static void sqlite_xml_evaluate(sqlite3_context *context, sqlite3_value **argume
         return;
     }
     sqlite_xml_connection *connection = sqlite3_user_data(context);
-    sxml_host_processor *processor = connection->processor;
-    sxml_host_expression *expression = sqlite_xml_expression(context, processor, mode, arguments[1]);
+    sqlite_xml_core *core = &connection->core;
+    sxml_xpath_expression *expression = sqlite_xml_expression(context, mode, arguments[1]);
     if (expression == NULL) {
         return;
     }
-    sxml_host_value *document = sqlite_xml_document(context, processor, arguments[0]);
-    if (document == NULL) {
+    sxml_sequence document = {0};
+    if (!sqlite_xml_document(context, arguments[0], &document)) {
         return;
     }
-    sxml_host_value *result =
-        sxml_host_evaluate(expression, &(sxml_host_evaluate_request){.context_value = document});
-    if (result == NULL) {
-        sqlite_xml_fail(context, processor);
+    sqlite_xml_begin(core);
+    sxml_sequence result = {0};
+    sxml_status status = sxml_xpath_expression_evaluate(
+        expression,
+        &(sxml_xpath_evaluation_request){.dynamic_context = {.has_context_value = true, .context_value = document},
+                                         .error_record = &core->error},
+        &result);
+    if (status != SXML_STATUS_OK) {
+        sqlite_xml_fail(context, core, status);
     } else {
         sqlite_xml_result(context, connection, result);
-        sxml_host_value_release(result);
+        sxml_sequence_release(result);
     }
-    sxml_host_value_release(document);
+    sxml_sequence_release(document);
 }
 
 
@@ -512,53 +710,46 @@ static int sqlite_xml_use_files(sqlite3_context *context, sqlite_xml_connection 
 }
 
 /* A row's content as XML text when it is XDMB or EXI, through the helper
-   processor; NULL with nothing to free when it is neither. The result is
-   the helper's output, valid until its next operation. */
-static const sxml_byte_view *sqlite_xml_row_as_text(sqlite_xml_connection *connection, sxml_byte_view bytes) {
+   processor, written to *text: the helper's output, valid until its next
+   operation. 0 with nothing written when it is neither, or cannot be
+   read. */
+static int sqlite_xml_row_as_text(sqlite_xml_connection *connection, sxml_byte_view bytes, sxml_byte_view *text) {
     int is_xdmb = xdmb_is_encoded(bytes), is_exi = !is_xdmb && sqlite_xml_is_exi(bytes);
     if (!is_xdmb && !is_exi) {
-        return NULL;
+        return 0;
     }
-    if (connection->helper == NULL) {
-        connection->helper = sxml_host_processor_create(&(sxml_host_processor_configuration){.feature_mask = UINT32_MAX});
-        if (connection->helper == NULL) {
-            return NULL;
-        }
+    sqlite_xml_core *helper = &connection->helper;
+    if (helper->processor == NULL &&
+        sqlite_xml_core_create(helper, (sxml_resource_resolver){0}, SXML_SOURCE_LOCATION_POLICY_AUTOMATIC) !=
+            SXML_STATUS_OK) {
+        return 0;
     }
-    sxml_host_processor *helper = connection->helper;
-    sxml_host_value *value = NULL;
-    if (is_xdmb) {
-        sxml_tree *tree = NULL;
-        if (xdmb_open(&(xdmb_open_request){.bytes = bytes,
-                                           .item_heap = sxml_processor_get_item_heap(helper->processor),
-                                           .allocator = helper->allocator,
-                                           .type_registry = sxml_processor_get_type_registry(helper->processor)},
-                      &tree) != SXML_STATUS_OK) {
-            return NULL;
-        }
-        sxml_item item = sxml_node_item_make((sxml_node_reference){.tree = tree, .node_index = {0}});
-        sxml_tree_release(tree);
-        value = sxml_host_value_make(helper, sxml_sequence_from_item(item));
-    } else {
-        value = sxml_host_exi_parse(helper, &(sxml_host_exi_parse_request){.input = bytes});
+    sxml_sequence value = {0};
+    sxml_status status = is_xdmb ? sqlite_xml_open_xdmb(helper, (xdmb_open_request){.bytes = bytes}, &value)
+                                 : sqlite_xml_parse_exi(helper, &(sqlite_xml_exi_input){.bytes = bytes}, &value);
+    if (status != SXML_STATUS_OK) {
+        return 0;
     }
-    if (value == NULL) {
-        return NULL;
+    status = sqlite_xml_serialize(
+        helper, value, (sxml_serialization_parameters){.serialization_method = SXML_SERIALIZATION_METHOD_ADAPTIVE});
+    sxml_sequence_release(value);
+    if (status != SXML_STATUS_OK) {
+        return 0;
     }
-    sxml_host_serialize_request request = {.value = value, .options = NULL};
-    uint32_t status = sxml_host_serialize(helper, &request);
-    sxml_host_value_release(value);
-    return status == SXML_STATUS_OK ? sxml_host_output_of(helper) : NULL;
+    *text = sxml_output_buffer_get_bytes(helper->output);
+    return 1;
 }
 
-/* The resolver of the connection's processor (sxml_host_resolver): a row
-   of the xmlfiles table the running query names, by its uri (the
-   reference as written, else the absolute URI). Reads the database while
-   the calling statement runs, which SQLite allows; it writes nothing. */
-static uint32_t sqlite_xml_resolve(void *state, const sxml_host_resource_request *request,
-                                   sxml_host_resource *resource) {
+/* The resolver of the connection's processor: a row of the xmlfiles table
+   the running query names, by its uri (the reference as written, else the
+   absolute URI), copied with malloc (released by sqlite_xml_release).
+   Reads the database while the calling statement runs, which SQLite
+   allows; it writes nothing. */
+static sxml_status sqlite_xml_resolve(void *state, const sxml_resource_request *request, sxml_resource *resource) {
     sqlite_xml_connection *connection = state;
+    resource->resource_form = SXML_RESOURCE_FORM_NONE;
     if (connection->files_table == NULL) {
+        resource->description = SXML_BYTE_VIEW_FROM_LITERAL("The resolver has no such resource");
         return SXML_STATUS_OK;
     }
     char *sql = sqlite3_mprintf("select content from \"%w_content\" where uri = ?1", connection->files_table);
@@ -576,8 +767,8 @@ static uint32_t sqlite_xml_resolve(void *state, const sxml_host_resource_request
                                  request->absolute_uri.byte_count - (sizeof base - 1)};
     }
     const sxml_byte_view uris[2] = {below, request->uri_reference};
-    uint32_t status = SXML_STATUS_OK;
-    for (int attempt = 0; attempt < 2 && resource->resource_form == 0; attempt++) {
+    sxml_status status = SXML_STATUS_OK;
+    for (int attempt = 0; attempt < 2 && resource->resource_form == SXML_RESOURCE_FORM_NONE; attempt++) {
         if (uris[attempt].byte_count == 0) {
             continue;
         }
@@ -585,24 +776,34 @@ static uint32_t sqlite_xml_resolve(void *state, const sxml_host_resource_request
                             SQLITE_STATIC, SQLITE_UTF8);
         if (sqlite3_step(statement) == SQLITE_ROW) {
             sxml_byte_view bytes = {sqlite3_column_blob(statement, 0), (size_t)sqlite3_column_bytes(statement, 0)};
-            const sxml_byte_view *text = sqlite_xml_row_as_text(connection, bytes);
-            if (text != NULL) {
-                bytes = *text;
-            }
-            void *copy = sxml_host_allocate(request->processor, bytes.byte_count ? bytes.byte_count : 1);
+            sqlite_xml_row_as_text(connection, bytes, &bytes);
+            void *copy = malloc(bytes.byte_count ? bytes.byte_count : 1);
             if (copy == NULL) {
                 status = SXML_STATUS_OUT_OF_MEMORY;
                 break;
             }
             memcpy(copy, bytes.bytes, bytes.byte_count);
-            resource->resource_form = 1;
+            resource->resource_form = SXML_RESOURCE_FORM_BYTES;
             resource->content = (sxml_byte_view){copy, bytes.byte_count};
         }
         sqlite3_reset(statement);
     }
     sqlite3_finalize(statement);
+    if (status == SXML_STATUS_OK && resource->resource_form == SXML_RESOURCE_FORM_NONE) {
+        resource->description = SXML_BYTE_VIEW_FROM_LITERAL("The resolver has no such resource");
+    }
     return status;
 }
+
+static void sqlite_xml_release(void *state, const sxml_resource *resource) {
+    (void)state;
+    if (resource->resource_form == SXML_RESOURCE_FORM_BYTES) {
+        free((void *)resource->content.bytes);
+    }
+}
+
+static const sxml_resource_resolver_operations sqlite_xml_resolver = {.resolve = sqlite_xml_resolve,
+                                                                      .release = sqlite_xml_release};
 
 /* The virtual table: its schema is the shadow table's, minus nothing. */
 typedef struct sqlite_xml_files {
@@ -866,7 +1067,7 @@ typedef struct sqlite_xml_table {
     sqlite_xml_connection *connection;
     /* value, name, kind and path of an item: compiled at the first use,
        kept for the table's life. */
-    sxml_host_query *item_queries[4];
+    sxml_xquery_query *item_queries[4];
 } sqlite_xml_table;
 
 /* The queries a cursor needs once: value, name, kind and path of an item. */
@@ -884,14 +1085,14 @@ static const char *const sqlite_xml_item_queries[SQLITE_XML_ITEM_QUERIES] = {
 
 typedef struct sqlite_xml_table_cursor {
     sqlite3_vtab_cursor base;
-    sxml_host_value *items;
+    sxml_sequence items;
     uint64_t item_count;
     uint64_t index;
     /* The row query and the paths, compiled, with their texts: a filter
        with the same texts (each row of a join) reuses them. */
-    sxml_host_query *row_query;
+    sxml_xquery_query *row_query;
     char *row_query_text;
-    sxml_host_query *paths[SQLITE_XML_TABLE_PATHS];
+    sxml_xquery_query *paths[SQLITE_XML_TABLE_PATHS];
     char *path_texts[SQLITE_XML_TABLE_PATHS];
 } sqlite_xml_table_cursor;
 
@@ -921,7 +1122,7 @@ static int sqlite_xml_table_connect(sqlite3 *database, void *auxiliary, int argu
 static int sqlite_xml_table_disconnect(sqlite3_vtab *table) {
     sqlite_xml_table *xml_table = (sqlite_xml_table *)table;
     for (int index = 0; index < SQLITE_XML_ITEM_QUERIES; index++) {
-        sxml_host_query_destroy(xml_table->item_queries[index]);
+        sxml_xquery_query_destroy(xml_table->item_queries[index]);
     }
     sqlite3_free(table);
     return SQLITE_OK;
@@ -979,18 +1180,18 @@ static int sqlite_xml_table_open(sqlite3_vtab *table, sqlite3_vtab_cursor **curs
 /* Lets go of the current result; with forgets, of the compiled queries
    too (the cursor closes). */
 static void sqlite_xml_table_reset(sqlite_xml_table_cursor *cursor, int forgets) {
-    sxml_host_value_release(cursor->items);
-    cursor->items = NULL;
+    sxml_sequence_release(cursor->items);
+    cursor->items = sxml_sequence_empty();
     cursor->item_count = cursor->index = 0;
     if (!forgets) {
         return;
     }
-    sxml_host_query_destroy(cursor->row_query);
+    sxml_xquery_query_destroy(cursor->row_query);
     sqlite3_free(cursor->row_query_text);
     cursor->row_query = NULL;
     cursor->row_query_text = NULL;
     for (int index = 0; index < SQLITE_XML_TABLE_PATHS; index++) {
-        sxml_host_query_destroy(cursor->paths[index]);
+        sxml_xquery_query_destroy(cursor->paths[index]);
         sqlite3_free(cursor->path_texts[index]);
         cursor->paths[index] = NULL;
         cursor->path_texts[index] = NULL;
@@ -1004,16 +1205,17 @@ static int sqlite_xml_table_close(sqlite3_vtab_cursor *cursor) {
 }
 
 /* Compiles text as XQuery; the processor's error in zErrMsg when it fails. */
-static sxml_host_query *sqlite_xml_table_compile(sqlite3_vtab *table, sxml_host_processor *processor,
-                                                 const char *text) {
-    sxml_host_query *query = sxml_host_query_compile(
-        processor, &(sxml_host_query_compile_request){.query_text = {(const uint8_t *)text, strlen(text)}});
-    if (query == NULL) {
-        const sxml_host_error *error = sxml_host_error_of(processor);
+static sxml_xquery_query *sqlite_xml_table_compile(sqlite3_vtab *table, sqlite_xml_core *core, const char *text) {
+    sxml_xquery_query *query = NULL;
+    sxml_status status = sqlite_xml_compile_query(
+        core, &(sqlite_xml_query_source){.text = {(const uint8_t *)text, strlen(text)}}, &query);
+    if (status != SXML_STATUS_OK) {
+        const sxml_error_code code = sqlite_xml_error_code(core, status);
+        const sxml_byte_view description = core->error.diagnostic.description;
         sqlite3_free(table->zErrMsg);
-        table->zErrMsg = sqlite3_mprintf("sxml: %.*s: %.*s (in %s)", (int)error->code_local_name.byte_count,
-                                         error->code_local_name.bytes, (int)error->description.byte_count,
-                                         error->description.bytes, text);
+        table->zErrMsg = sqlite3_mprintf("sxml: %.*s: %.*s (in %s)", (int)code.local_name.byte_count,
+                                         code.local_name.bytes, (int)description.byte_count, description.bytes, text);
+        return NULL;
     }
     return query;
 }
@@ -1024,7 +1226,7 @@ static int sqlite_xml_table_filter(sqlite3_vtab_cursor *cursor, int index_number
     sqlite_xml_table_cursor *table_cursor = (sqlite_xml_table_cursor *)cursor;
     sqlite3_vtab *table = cursor->pVtab;
     sqlite_xml_connection *connection = ((sqlite_xml_table *)table)->connection;
-    sxml_host_processor *processor = connection->processor;
+    sqlite_xml_core *core = &connection->core;
     sqlite_xml_table_reset(table_cursor, 0);
     sqlite_xml_table *xml_table = (sqlite_xml_table *)table;
     int argument = 0;
@@ -1036,7 +1238,7 @@ static int sqlite_xml_table_filter(sqlite3_vtab_cursor *cursor, int index_number
         if (text != NULL && table_cursor->path_texts[path] != NULL && strcmp(text, table_cursor->path_texts[path]) == 0) {
             continue; /* the same path as the last row's */
         }
-        sxml_host_query_destroy(table_cursor->paths[path]);
+        sxml_xquery_query_destroy(table_cursor->paths[path]);
         sqlite3_free(table_cursor->path_texts[path]);
         table_cursor->paths[path] = NULL;
         table_cursor->path_texts[path] = NULL;
@@ -1054,7 +1256,7 @@ static int sqlite_xml_table_filter(sqlite3_vtab_cursor *cursor, int index_number
         if (wrapped == NULL) {
             return SQLITE_NOMEM;
         }
-        table_cursor->paths[path] = sqlite_xml_table_compile(table, processor, wrapped);
+        table_cursor->paths[path] = sqlite_xml_table_compile(table, core, wrapped);
         sqlite3_free(wrapped);
         if (table_cursor->paths[path] == NULL) {
             return SQLITE_ERROR;
@@ -1063,7 +1265,7 @@ static int sqlite_xml_table_filter(sqlite3_vtab_cursor *cursor, int index_number
     }
     for (int index = 0; index < SQLITE_XML_ITEM_QUERIES; index++) {
         if (xml_table->item_queries[index] == NULL &&
-            (xml_table->item_queries[index] = sqlite_xml_table_compile(table, processor, sqlite_xml_item_queries[index])) ==
+            (xml_table->item_queries[index] = sqlite_xml_table_compile(table, core, sqlite_xml_item_queries[index])) ==
                 NULL) {
             return SQLITE_ERROR;
         }
@@ -1073,51 +1275,45 @@ static int sqlite_xml_table_filter(sqlite3_vtab_cursor *cursor, int index_number
     }
     const char *row_text = (const char *)sqlite3_value_text(row_query);
     if (table_cursor->row_query_text == NULL || strcmp(row_text, table_cursor->row_query_text) != 0) {
-        sxml_host_query_destroy(table_cursor->row_query);
+        sxml_xquery_query_destroy(table_cursor->row_query);
         sqlite3_free(table_cursor->row_query_text);
         table_cursor->row_query_text = NULL;
-        table_cursor->row_query = sqlite_xml_table_compile(table, processor, row_text);
+        table_cursor->row_query = sqlite_xml_table_compile(table, core, row_text);
         if (table_cursor->row_query == NULL) {
             return SQLITE_ERROR;
         }
         table_cursor->row_query_text = sqlite3_mprintf("%s", row_text);
     }
-    sxml_host_query *query = table_cursor->row_query;
+    sxml_xquery_query *query = table_cursor->row_query;
     /* sqlite_xml_document reports through a context; a table has none, so
        it is opened here the same way, by hand. */
-    sxml_host_value *document = NULL;
+    sxml_sequence document = {0};
+    sxml_status status = SXML_STATUS_OK;
     sxml_byte_view bytes = {sqlite3_value_blob(doc), (size_t)sqlite3_value_bytes(doc)};
     if (sqlite3_value_type(doc) == SQLITE_BLOB && xdmb_is_encoded(bytes)) {
-        sxml_tree *tree = NULL;
-        if (xdmb_open(&(xdmb_open_request){.bytes = bytes,
-                                           .item_heap = sxml_processor_get_item_heap(processor->processor),
-                                           .allocator = processor->allocator,
-                                           .type_registry = sxml_processor_get_type_registry(processor->processor),
-                                           .schema = connection->schema ? sxml_host_schema_compiled(connection->schema)
-                                                                        : NULL},
-                      &tree) == SXML_STATUS_OK) {
-            sxml_item item = sxml_node_item_make((sxml_node_reference){.tree = tree, .node_index = {0}});
-            sxml_tree_release(tree);
-            document = sxml_host_value_make(processor, sxml_sequence_from_item(item));
-        }
+        status = sqlite_xml_open_xdmb(core, (xdmb_open_request){.bytes = bytes, .schema = connection->schema},
+                                      &document);
     } else if (sqlite3_value_type(doc) == SQLITE_BLOB && sqlite_xml_is_exi(bytes)) {
-        document = sxml_host_exi_parse(processor, &(sxml_host_exi_parse_request){.input = bytes});
+        status = sqlite_xml_parse_exi(core, &(sqlite_xml_exi_input){.bytes = bytes}, &document);
     } else {
         bytes = (sxml_byte_view){sqlite3_value_text(doc), (size_t)sqlite3_value_bytes(doc)};
-        document = sxml_host_parse(processor, &(sxml_host_parse_request){.input = bytes, .document_uri = {0}});
+        status = sqlite_xml_parse(core, bytes, &document);
     }
-    if (document == NULL) {
+    if (status != SXML_STATUS_OK) {
         table->zErrMsg = sqlite3_mprintf("sxml: doc is not XML, XDMB or EXI");
         return SQLITE_ERROR;
     }
-    table_cursor->items = sxml_host_query_evaluate(query, &(sxml_host_query_evaluate_request){.context_value = document});
-    sxml_host_value_release(document);
-    if (table_cursor->items == NULL ||
-        sxml_sequence_count(table_cursor->items->sequence, NULL, &table_cursor->item_count) != SXML_STATUS_OK) {
-        const sxml_host_error *error = sxml_host_error_of(processor);
-        table->zErrMsg = sqlite3_mprintf("sxml: %.*s: %.*s", (int)error->code_local_name.byte_count,
-                                         error->code_local_name.bytes, (int)error->description.byte_count,
-                                         error->description.bytes);
+    status = sqlite_xml_evaluate_query(core, &(sqlite_xml_query_call){.query = query, .context = &document},
+                                       &table_cursor->items);
+    sxml_sequence_release(document);
+    if (status == SXML_STATUS_OK) {
+        status = sxml_sequence_count(table_cursor->items, NULL, &table_cursor->item_count);
+    }
+    if (status != SXML_STATUS_OK) {
+        const sxml_error_code code = sqlite_xml_error_code(core, status);
+        const sxml_byte_view description = core->error.diagnostic.description;
+        table->zErrMsg = sqlite3_mprintf("sxml: %.*s: %.*s", (int)code.local_name.byte_count, code.local_name.bytes,
+                                         (int)description.byte_count, description.bytes);
         return SQLITE_ERROR;
     }
     return SQLITE_OK;
@@ -1143,27 +1339,24 @@ static int sqlite_xml_table_rowid(sqlite3_vtab_cursor *cursor, sqlite3_int64 *ro
 static int sqlite_xml_table_column(sqlite3_vtab_cursor *cursor, sqlite3_context *context, int column) {
     sqlite_xml_table_cursor *table_cursor = (sqlite_xml_table_cursor *)cursor;
     sqlite_xml_connection *connection = ((sqlite_xml_table *)cursor->pVtab)->connection;
-    sxml_host_processor *processor = connection->processor;
+    sqlite_xml_core *core = &connection->core;
     if (column == SQLITE_XML_TABLE_POSITION) {
         sqlite3_result_int64(context, (sqlite3_int64)table_cursor->index + 1);
         return SQLITE_OK;
     }
     sxml_item item = {0};
-    if (sxml_sequence_get_item(table_cursor->items->sequence, (sxml_item_request){.item_index = table_cursor->index},
-                               &item) != SXML_STATUS_OK) {
+    if (sxml_sequence_get_item(table_cursor->items, (sxml_item_request){.item_index = table_cursor->index}, &item) !=
+        SXML_STATUS_OK) {
         return SQLITE_ERROR;
     }
     sxml_item_retain(item);
-    sxml_host_value *value = sxml_host_value_make(processor, sxml_sequence_from_item(item));
-    if (value == NULL) {
-        return SQLITE_NOMEM;
-    }
+    sxml_sequence value = sxml_sequence_from_item(item);
     if (column == SQLITE_XML_TABLE_XML) {
         sqlite_xml_result(context, connection, value);
-        sxml_host_value_release(value);
+        sxml_sequence_release(value);
         return SQLITE_OK;
     }
-    sxml_host_query *query = NULL;
+    sxml_xquery_query *query = NULL;
     switch (column) {
     case SQLITE_XML_TABLE_VALUE: query = ((sqlite_xml_table *)cursor->pVtab)->item_queries[SQLITE_XML_ITEM_VALUE]; break;
     case SQLITE_XML_TABLE_NAME: query = ((sqlite_xml_table *)cursor->pVtab)->item_queries[SQLITE_XML_ITEM_NAME]; break;
@@ -1176,17 +1369,19 @@ static int sqlite_xml_table_column(sqlite3_vtab_cursor *cursor, sqlite3_context 
         break;
     }
     if (query == NULL) {
-        sxml_host_value_release(value);
+        sxml_sequence_release(value);
         return SQLITE_OK; /* NULL: a path column not asked for, or a hidden argument */
     }
-    sxml_host_value *result = sxml_host_query_evaluate(query, &(sxml_host_query_evaluate_request){.context_value = value});
-    if (result == NULL) {
-        sqlite_xml_fail(context, processor);
+    sxml_sequence result = {0};
+    sxml_status status =
+        sqlite_xml_evaluate_query(core, &(sqlite_xml_query_call){.query = query, .context = &value}, &result);
+    if (status != SXML_STATUS_OK) {
+        sqlite_xml_fail(context, core, status);
     } else {
         sqlite_xml_result(context, connection, result);
-        sxml_host_value_release(result);
+        sxml_sequence_release(result);
     }
-    sxml_host_value_release(value);
+    sxml_sequence_release(value);
     return SQLITE_OK;
 }
 
@@ -1230,12 +1425,12 @@ static void sqlite_xml_run(sqlite3_context *context, int argument_count, sqlite3
         return;
     }
     sqlite_xml_connection *connection = sqlite3_user_data(context);
-    sxml_host_processor *processor = connection->processor;
+    sqlite_xml_core *core = &connection->core;
     int reads_files = mode != SQLITE_XML_RUN_VALIDATED && argument_count > 2;
     if (reads_files && sqlite_xml_use_files(context, connection, arguments[2]) != SQLITE_OK) {
         return;
     }
-    sxml_host_query *query = sqlite3_get_auxdata(context, 0);
+    sxml_xquery_query *query = sqlite3_get_auxdata(context, 0);
     if (query == NULL) {
         const char *text = (const char *)sqlite3_value_text(arguments[0]);
         /* With files, relative references resolve against xmlfiles:/,
@@ -1243,15 +1438,17 @@ static void sqlite_xml_run(sqlite3_context *context, int argument_count, sqlite3
            rates.xqm as lib/rates.xqm). Module and schema imports are
            resolved here, at compile time. */
         static const char base[] = "xmlfiles:/";
-        query = sxml_host_query_compile(
-            processor, &(sxml_host_query_compile_request){
-                           .query_text = {(const uint8_t *)text, strlen(text)},
-                           .static_base_uri = reads_files ? (sxml_byte_view){(const uint8_t *)base, sizeof base - 1}
-                                                          : (sxml_byte_view){0}});
-        if (query == NULL) {
+        sxml_status status = sqlite_xml_compile_query(
+            core,
+            &(sqlite_xml_query_source){
+                .text = {(const uint8_t *)text, strlen(text)},
+                .static_base_uri = reads_files ? (sxml_byte_view){(const uint8_t *)base, sizeof base - 1}
+                                               : (sxml_byte_view){0}},
+            &query);
+        if (status != SXML_STATUS_OK) {
             sqlite3_free(connection->files_table);
             connection->files_table = NULL;
-            sqlite_xml_fail(context, processor);
+            sqlite_xml_fail(context, core, status);
             return;
         }
         sqlite3_set_auxdata(context, 0, query, sqlite_xml_destroy_query);
@@ -1263,35 +1460,32 @@ static void sqlite_xml_run(sqlite3_context *context, int argument_count, sqlite3
             return;
         }
     }
-    sxml_host_value *document = NULL;
-    if (sqlite3_value_type(arguments[1]) != SQLITE_NULL) {
-        document = sqlite_xml_document(context, processor, arguments[1]);
-        if (document == NULL) {
+    sxml_sequence document = {0};
+    int has_document = sqlite3_value_type(arguments[1]) != SQLITE_NULL;
+    if (has_document) {
+        if (!sqlite_xml_document(context, arguments[1], &document)) {
             sqlite3_free(connection->files_table);
             connection->files_table = NULL;
             return;
         }
-        if (mode == SQLITE_XML_RUN_VALIDATED) {
-            sxml_host_validate_request validation = {.node = document};
-            sxml_host_value *validated =
-                connection->schema ? sxml_host_schema_validate(connection->schema, &validation) : NULL;
-            sxml_host_value_release(document);
-            if (validated == NULL) {
-                sqlite3_result_error(context, "sxml: not valid (or no xmlschema)", -1);
-                return;
-            }
-            document = validated;
+        if (mode == SQLITE_XML_RUN_VALIDATED &&
+            (connection->schema == NULL ||
+             sqlite_xml_validate(core, connection->schema, &document) != SXML_STATUS_OK)) {
+            sxml_sequence_release(document);
+            sqlite3_result_error(context, "sxml: not valid (or no xmlschema)", -1);
+            return;
         }
     }
-    sxml_host_query_evaluate_request request = {.context_value = document};
-    sxml_host_value *result = sxml_host_query_evaluate(query, &request);
+    sxml_sequence result = {0};
+    sxml_status status = sqlite_xml_evaluate_query(
+        core, &(sqlite_xml_query_call){.query = query, .context = has_document ? &document : NULL}, &result);
     sqlite3_free(connection->files_table);
     connection->files_table = NULL;
-    if (result == NULL) {
-        sqlite_xml_fail(context, processor);
+    if (status != SXML_STATUS_OK) {
+        sqlite_xml_fail(context, core, status);
     } else if (mode == SQLITE_XML_RUN_EXISTS) {
         uint64_t count = 0;
-        if (sxml_sequence_count(result->sequence, NULL, &count) != SXML_STATUS_OK) {
+        if (sxml_sequence_count(result, NULL, &count) != SXML_STATUS_OK) {
             sqlite3_result_error(context, "sxml: cannot count the result", -1);
         } else {
             sqlite3_result_int(context, count > 0);
@@ -1299,8 +1493,8 @@ static void sqlite_xml_run(sqlite3_context *context, int argument_count, sqlite3
     } else {
         sqlite_xml_result(context, connection, result);
     }
-    sxml_host_value_release(result);
-    sxml_host_value_release(document);
+    sxml_sequence_release(result);
+    sxml_sequence_release(document);
 }
 
 static void sqlite_xml_query(sqlite3_context *context, int argument_count, sqlite3_value **arguments) {
@@ -1422,7 +1616,7 @@ static void sqlite_xml_double_arrow(sqlite3_context *context, int argument_count
 
 typedef struct sqlite_xml_part {
     /* A document node, or a fragment's nodes. */
-    sxml_host_value *value;
+    sxml_sequence value;
     /* The copy of an XDMB blob value reads (SQLite's bytes last for one
        call only), or NULL. */
     void *bytes;
@@ -1436,20 +1630,20 @@ typedef struct sqlite_xml_aggregate {
 } sqlite_xml_aggregate;
 
 static void sqlite_xml_part_release(sqlite_xml_part *part) {
-    sxml_host_value_release(part->value);
+    sxml_sequence_release(part->value);
     sqlite3_free(part->bytes);
     *part = (sqlite_xml_part){0};
 }
 
 /* One of the connection's own queries, compiled at its first use. */
-static sxml_host_query *sqlite_xml_own_query(sqlite3_context *context, sxml_host_query **slot, const char *text) {
+static sxml_xquery_query *sqlite_xml_own_query(sqlite3_context *context, sxml_xquery_query **slot, const char *text) {
     if (*slot == NULL) {
         sqlite_xml_connection *connection = sqlite3_user_data(context);
-        *slot = sxml_host_query_compile(connection->processor,
-                                        &(sxml_host_query_compile_request){
-                                            .query_text = {(const uint8_t *)text, strlen(text)}});
-        if (*slot == NULL) {
-            sqlite_xml_fail(context, connection->processor);
+        sxml_status status = sqlite_xml_compile_query(
+            &connection->core, &(sqlite_xml_query_source){.text = {(const uint8_t *)text, strlen(text)}}, slot);
+        if (status != SXML_STATUS_OK) {
+            *slot = NULL;
+            sqlite_xml_fail(context, &connection->core, status);
         }
     }
     return *slot;
@@ -1458,8 +1652,9 @@ static sxml_host_query *sqlite_xml_own_query(sqlite3_context *context, sxml_host
 /* argument as a part; 0 with the error set. */
 static int sqlite_xml_part_make(sqlite3_context *context, sqlite3_value *argument, sqlite_xml_part *part) {
     sqlite_xml_connection *connection = sqlite3_user_data(context);
-    sxml_host_processor *processor = connection->processor;
+    sqlite_xml_core *core = &connection->core;
     *part = (sqlite_xml_part){0};
+    int made = 0;
     sxml_byte_view bytes = {sqlite3_value_blob(argument), (size_t)sqlite3_value_bytes(argument)};
     if (sqlite3_value_type(argument) == SQLITE_BLOB && xdmb_is_encoded(bytes)) {
         part->bytes = sqlite3_malloc64(bytes.byte_count);
@@ -1468,9 +1663,9 @@ static int sqlite_xml_part_make(sqlite3_context *context, sqlite3_value *argumen
             return 0;
         }
         memcpy(part->bytes, bytes.bytes, bytes.byte_count);
-        part->value = sqlite_xml_open_blob(context, processor, (sxml_byte_view){part->bytes, bytes.byte_count});
+        made = sqlite_xml_open_blob(context, (sxml_byte_view){part->bytes, bytes.byte_count}, &part->value);
     } else if (sqlite3_value_type(argument) == SQLITE_BLOB && sqlite_xml_is_exi(bytes)) {
-        part->value = sqlite_xml_document(context, processor, argument); /* decoded into a tree of its own */
+        made = sqlite_xml_document(context, argument, &part->value); /* decoded into a tree of its own */
     } else {
         bytes.bytes = sqlite3_value_text(argument);
         bytes.byte_count = (size_t)sqlite3_value_bytes(argument);
@@ -1487,8 +1682,9 @@ static int sqlite_xml_part_make(sqlite3_context *context, sqlite3_value *argumen
         int has_prolog = (bytes.byte_count - skip >= 5 && memcmp(bytes.bytes + skip, "<?xml", 5) == 0) ||
                          (bytes.byte_count - skip >= 9 && memcmp(bytes.bytes + skip, "<!DOCTYPE", 9) == 0) ||
                          (bytes.byte_count >= 3 && memcmp(bytes.bytes, "\xEF\xBB\xBF", 3) == 0);
-        sxml_host_value *element = NULL;
-        sxml_host_query *nodes = NULL;
+        sxml_sequence element = {0};
+        sxml_status status = SXML_STATUS_INVALID_ARGUMENT; /* of the element: none yet */
+        sxml_xquery_query *nodes = NULL;
         if (!has_prolog) {
             static const char open[] = "<sqlite-xml-content>", close[] = "</sqlite-xml-content>";
             nodes = sqlite_xml_own_query(context, &connection->fragment_nodes, "/*/node()");
@@ -1500,21 +1696,22 @@ static int sqlite_xml_part_make(sqlite3_context *context, sqlite3_value *argumen
                 sqlite3_result_error_nomem(context);
                 return 0;
             }
-            element = sxml_host_parse(
-                processor, &(sxml_host_parse_request){.input = {(const uint8_t *)wrapped, strlen(wrapped)}});
+            status = sqlite_xml_parse(core, (sxml_byte_view){(const uint8_t *)wrapped, strlen(wrapped)}, &element);
             sqlite3_free(wrapped);
         }
-        if (element != NULL) {
-            part->value = sxml_host_query_evaluate(nodes, &(sxml_host_query_evaluate_request){.context_value = element});
-            sxml_host_value_release(element); /* the nodes keep their tree */
+        if (status == SXML_STATUS_OK) {
+            status = sqlite_xml_evaluate_query(core, &(sqlite_xml_query_call){.query = nodes, .context = &element},
+                                               &part->value);
+            sxml_sequence_release(element); /* the nodes keep their tree */
         } else {
-            part->value = sxml_host_parse(processor, &(sxml_host_parse_request){.input = bytes});
+            status = sqlite_xml_parse(core, bytes, &part->value);
         }
-        if (part->value == NULL) {
-            sqlite_xml_fail(context, processor);
+        made = status == SXML_STATUS_OK;
+        if (!made) {
+            sqlite_xml_fail(context, core, status);
         }
     }
-    if (part->value == NULL) {
+    if (!made) {
         sqlite_xml_part_release(part);
         return 0;
     }
@@ -1528,8 +1725,8 @@ static void sqlite_xml_combine(sqlite3_context *context, const sqlite_xml_part *
         return;
     }
     sqlite_xml_connection *connection = sqlite3_user_data(context);
-    sxml_host_processor *processor = connection->processor;
-    sxml_host_query *combine = sqlite_xml_own_query(context, &connection->combine, "document { . }");
+    sqlite_xml_core *core = &connection->core;
+    sxml_xquery_query *combine = sqlite_xml_own_query(context, &connection->combine, "document { . }");
     if (combine == NULL) {
         return;
     }
@@ -1539,39 +1736,33 @@ static void sqlite_xml_combine(sqlite3_context *context, const sqlite_xml_part *
         return;
     }
     for (size_t index = 0; index < count; index++) {
-        sequences[index] = parts[index].value->sequence;
+        sequences[index] = parts[index].value;
     }
     sxml_sequence all = {0};
-    sxml_status status = sxml_sequence_concatenate(sxml_processor_get_item_heap(processor->processor),
-                                                   (sxml_sequence_view){sequences, count}, &all);
+    sxml_status status = sxml_sequence_concatenate(core->heap, (sxml_sequence_view){sequences, count}, &all);
     sqlite3_free(sequences);
     if (status != SXML_STATUS_OK) {
         sqlite3_result_error_nomem(context);
         return;
     }
-    sxml_host_value *items = sxml_host_value_make(processor, all);
-    if (items == NULL) {
-        sqlite3_result_error_nomem(context);
-        return;
-    }
-    sxml_host_value *document =
-        sxml_host_query_evaluate(combine, &(sxml_host_query_evaluate_request){.context_value = items});
-    sxml_host_value_release(items);
-    if (document == NULL) {
-        sqlite_xml_fail(context, processor);
+    sxml_sequence document = {0};
+    status = sqlite_xml_evaluate_query(core, &(sqlite_xml_query_call){.query = combine, .context = &all}, &document);
+    sxml_sequence_release(all);
+    if (status != SXML_STATUS_OK) {
+        sqlite_xml_fail(context, core, status);
         return;
     }
     sxml_item item = {0};
     sxml_node_reference node = {0};
     xdmb_bytes encoded = {0};
-    status = sxml_sequence_get_item(document->sequence, (sxml_item_request){0}, &item);
+    status = sxml_sequence_get_item(document, (sxml_item_request){0}, &item);
     if (status == SXML_STATUS_OK) {
         status = sxml_item_get_node(item, &node);
     }
     if (status == SXML_STATUS_OK) {
         status = xdmb_encode(
             &(xdmb_encode_request){.tree = node.tree,
-                                   .type_registry = sxml_processor_get_type_registry(processor->processor)},
+                                   .type_registry = sxml_processor_get_type_registry(core->processor)},
             &encoded);
     }
     if (status == SXML_STATUS_OK) {
@@ -1580,7 +1771,7 @@ static void sqlite_xml_combine(sqlite3_context *context, const sqlite_xml_part *
     } else {
         sqlite3_result_error(context, "sxml: cannot encode", -1);
     }
-    sxml_host_value_release(document);
+    sxml_sequence_release(document);
 }
 
 static void sqlite_xml_agg_step(sqlite3_context *context, int argument_count, sqlite3_value **arguments) {
@@ -1674,11 +1865,13 @@ static void sqlite_xml_connection_destroy(void *state) {
     sqlite3_finalize(connection->json_arrow);
     sqlite3_finalize(connection->json_double_arrow);
     sqlite3_close(connection->json);
-    sxml_host_schema_destroy(connection->exi_schema);
-    sxml_host_query_destroy(connection->combine);
-    sxml_host_query_destroy(connection->fragment_nodes);
-    sxml_host_value_release(connection->xml_method);
-    sxml_host_processor_destroy(connection->processor);
+    sxml_schema_destroy(connection->exi_schema);
+    sxml_schema_destroy(connection->schema);
+    sxml_xquery_query_destroy(connection->combine);
+    sxml_xquery_query_destroy(connection->fragment_nodes);
+    sqlite_xml_core_destroy(&connection->helper);
+    sqlite_xml_core_destroy(&connection->core);
+    sqlite3_free(connection->files_table);
     sqlite3_free(connection);
 }
 
@@ -1689,11 +1882,9 @@ static int sqlite_xml_register(sqlite3 *database, char **error_message, int with
     }
     memset(connection, 0, sizeof *connection);
     connection->database = database;
-    connection->processor = sxml_host_processor_create(
-        &(sxml_host_processor_configuration){.feature_mask = UINT32_MAX,
-                                             .resolver = {.state = connection, .resolve = sqlite_xml_resolve},
-                                             .source_location_policy = SXML_SOURCE_LOCATION_POLICY_ALWAYS});
-    if (connection->processor == NULL) {
+    if (sqlite_xml_core_create(&connection->core,
+                               (sxml_resource_resolver){.state = connection, .operations = &sqlite_xml_resolver},
+                               SXML_SOURCE_LOCATION_POLICY_ALWAYS) != SXML_STATUS_OK) {
         sqlite3_free(connection);
         *error_message = sqlite3_mprintf("sxml: cannot create a processor");
         return SQLITE_ERROR;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Link the resident C bootstrap worker against a built SXML host."""
+"""Link the resident C bootstrap worker against a built SXML library."""
 import argparse
 from pathlib import Path
 import shlex
@@ -18,14 +18,14 @@ def main():
     optimized = args.optimized_archives.resolve() if args.optimized_archives else None
     output = args.output.resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
-    commands = subprocess.check_output(["ninja", "-t", "commands", "tests/host_shim_test"], cwd=build, text=True)
+    commands = subprocess.check_output(["ninja", "-t", "commands", "tests/exi_golden"], cwd=build, text=True)
     link = shlex.split(commands.splitlines()[-1])[2:-2]
     libraries = []
     for option in link[link.index("-o") + 2:]:
         alternative = optimized / option if optimized else None
         libraries.append(alternative if alternative and alternative.is_file() else option)
     subprocess.run([link[0], "-O2", "-std=c17", "-Wall", "-Wextra", "-Werror",
-                    "-I", REPO / "include", "-I", REPO / "bindings/host",
+                    "-I", REPO / "include",
                     HERE / "worker.c", "-o", output, *libraries], cwd=build, check=True)
 
 

@@ -1,7 +1,7 @@
 # Spike: binary XML in SQLite, queried with sxml
 
 A spike, not a design: nothing here has been through `tools/spec/spec`, it
-uses the host shim's internal header, and it calls `malloc`. It answers
+calls sxml's public C API (`include/sxml/`) directly, and it calls `malloc`. It answers
 two questions:
 
 1. Is there a standard, stable binary encoding of XML we should use?
@@ -180,7 +180,7 @@ Each of these is unmeasured:
 
 `bench_exi.py`: the spike's queries over the same 20,000 orders stored as
 text, XDMB and eight EXI forms; every result equal across all ten. EXI
-blobs are decoded into a tree on every call (`sxml_host_exi_parse`), their
+blobs are decoded into a tree on every call (`sxml_processor_parse_exi_document`), their
 options read from the header, or, for schema-informed streams, from the
 connection (`xml_exi_schema(xsd, alignment)`). "full" keeps comments, PIs
 and prefixes, as XDMB does; the others keep EXI's default fidelity.
@@ -316,10 +316,10 @@ named table.
 
 `files_test.py` checks it (20 checks, all pass). Limits of the spike:
 an XDMB or EXI row reaches `fn:doc` as text, serialized by a second
-processor and parsed again, because the host shim's resolver passes
+processor and parsed again, because the spike's resolver answers with
 bytes only (the core can take a document node, `SXML_RESOURCE_FORM_
-DOCUMENT_NODE`); `fn:collection` is not resolved (it needs the shim's
-sequence form too); the query is compiled once per statement, so its
+DOCUMENT_NODE`); `fn:collection` is not resolved (the resolver does not
+answer with the sequence form either); the query is compiled once per statement, so its
 imports come from the files as they were at its first row.
 
 **xmltable.** SQL/XML's XMLTABLE as an eponymous table-valued function:
