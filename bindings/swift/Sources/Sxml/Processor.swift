@@ -31,13 +31,24 @@ public enum Sxml {
 final class ProcessorState {
     let resolver: Resolver?
     let collationData: CollationData
-    /// The error the resolver threw during the current call.
+    /// The size of the chunks an OutputSink receives.
+    let outputChunkByteCount: Int
+    /// The error the resolver, a sink or a chunk source threw during the
+    /// current call.
     var pendingError: (any Error)?
+    /// True while a callback of a call runs: the resolver, a sink, a chunk
+    /// source.
     var isInResolver = false
+    /// The chunk sources the resolver delivered, by reader identifier.
+    var readers: [UInt32: ChunkReader] = [:]
+    var nextReaderIdentifier: UInt32 = 1
+    /// The sinks of the call that serializes now.
+    var router: OutputRouter?
 
-    init(resolver: Resolver?, collationData: CollationData) {
+    init(resolver: Resolver?, collationData: CollationData, outputChunkByteCount: Int) {
         self.resolver = resolver
         self.collationData = collationData
+        self.outputChunkByteCount = outputChunkByteCount
     }
 }
 
@@ -61,14 +72,20 @@ public final class Processor {
     ///     each one of `Sxml.features`; nil: every one.
     ///   - collationData: the DUCET for the uca-collation feature.
     ///   - locations: whether parsed nodes retain line and column numbers.
+    ///   - outputChunkByteCount: the size of the chunks an `OutputSink`
+    ///     receives, at least 1.
     ///   - stepLimit: maximum evaluation steps per call (0 for unlimited).
     ///   - failingAllocationNumber: for tests, fails this allocation
     ///     (counted from 1) with out of memory; 0 fails none.
     public init(resolver: Resolver? = nil, features: Set<String>? = nil,
                 collationData: CollationData = .bundled,
                 locations: SourceLocationPolicy = .automatic,
+                outputChunkByteCount: Int = 65536,
                 stepLimit: UInt64 = 0,
                 failingAllocationNumber: Int = 0) throws {
+        guard outputChunkByteCount >= 1, outputChunkByteCount <= Int(UInt32.max) else {
+            throw SxmlUsageError.unsupportedInput("an outputChunkByteCount of \(outputChunkByteCount)")
+        }
         var featureMask: UInt32 = 0
         let selected = features ?? Set(Sxml.features)
         for name in selected {
@@ -77,7 +94,9 @@ public final class Processor {
             }
             featureMask |= UInt32(1) << UInt32(featureIndex)
         }
-        state = ProcessorState(resolver: resolver, collationData: collationData)
+        state = ProcessorState(
+            resolver: resolver, collationData: collationData,
+            outputChunkByteCount: outputChunkByteCount)
         var configuration = sxml_host_processor_configuration(
             failing_allocation_number: UInt32(clamping: failingAllocationNumber),
             feature_mask: featureMask,
@@ -90,6 +109,7 @@ public final class Processor {
             throw SxmlError.outOfMemory
         }
         self.handle = handle
+        installByteReader()
     }
 
     deinit {
@@ -172,6 +192,17 @@ public final class Processor {
         try check(value)
         let optionsValue = try serializationOptions(options)
         return try serializeWith(value, options: optionsValue)
+    }
+
+    /// Serializes a value as `serialize(_:options:)` does, into sink a
+    /// chunk at a time.
+    public func serialize(_ value: Value, options: [String: (any XdmInput)?]? = nil,
+                          to sink: some OutputSink) throws
+    {
+        try enter()
+        try check(value)
+        let optionsValue = try serializationOptions(options)
+        _ = try serializeWith(value, options: optionsValue, sink: sink)
     }
 
     /// The allocations the processor holds, for leak checks in tests.
@@ -300,17 +331,21 @@ public final class Processor {
     }
 
     /// Serializes value with a map of parameters, or by the adaptive method
-    /// without.
-    func serializeWith(_ value: Value, options: Value?) throws -> String {
+    /// without; into sink when there is one (the text is then "").
+    func serializeWith(_ value: Value, options: Value?, sink: (any OutputSink)? = nil) throws
+        -> String
+    {
         try enter()
         var request = sxml_host_serialize_request(value: value.handle, options: options?.handle)
-        let status = withExtendedLifetime((value, options)) {
-            sxml_host_serialize(handle, &request)
+        let status = try streamingStatus(sink.map { OutputRouter($0) }) {
+            withExtendedLifetime((value, options)) {
+                sxml_host_serialize(handle, &request)
+            }
         }
         if status != SXML_STATUS_OK.rawValue {
             throw failure()
         }
-        return output()
+        return sink == nil ? output() : ""
     }
 
     /// The bytes of the processor's last serialization, as text.
@@ -425,6 +460,24 @@ private func resolveResource(
         bytes = Array(text.utf8)
     case .bytes(let content):
         bytes = content
+    case .chunks(let source):
+        // An XML document is read as it is parsed; the other kinds whole.
+        if resourceRequest.kind == .xmlDocument {
+            let identifier = processorState.nextReaderIdentifier
+            processorState.nextReaderIdentifier &+= 1
+            processorState.readers[identifier] = ChunkReader(source)
+            resource.pointee.resource_form = SXML_RESOURCE_FORM_BYTE_READER.rawValue
+            resource.pointee.reader_identifier = identifier
+            return SXML_STATUS_OK.rawValue
+        }
+        processorState.isInResolver = true
+        defer { processorState.isInResolver = false }
+        do {
+            bytes = try ChunkReader.readWhole(source)
+        } catch {
+            processorState.pendingError = error
+            return SXML_STATUS_INPUT_OUTPUT_FAILED.rawValue
+        }
     case nil:
         guard resourceRequest.kind == .collationData, resourceRequest.absoluteURI == ducetURI,
             let collationData = processorState.collationData.servedBytes

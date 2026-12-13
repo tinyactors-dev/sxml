@@ -56,6 +56,15 @@ public struct SxmlError: Error, CustomStringConvertible, CustomDebugStringConver
     static let outOfMemory = SxmlError(
         status: .outOfMemory, codeNamespaceURI: "", codeLocalName: "", codePrefix: "",
         description: "Out of memory", sourceName: "", lineNumber: 0, columnNumber: 0)
+
+    /// What a result document's sink is aborted with when the
+    /// transformation abandoned it (as the JavaScript package's).
+    static func abandoned(_ uri: String) -> SxmlError {
+        SxmlError(
+            status: .dynamicError, codeNamespaceURI: "", codeLocalName: "", codePrefix: "",
+            description: "the result document \(uri) was abandoned", sourceName: "",
+            lineNumber: 0, columnNumber: 0)
+    }
 }
 
 /// A misuse of the package rather than a failure in sxml.

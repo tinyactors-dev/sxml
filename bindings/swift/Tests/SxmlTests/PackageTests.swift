@@ -22,11 +22,14 @@ final class LeakReport {
 /// destroyed with nothing left.
 func withProcessor(
     resolver: Resolver? = nil, features: Set<String>? = nil, collationData: CollationData = .bundled,
+    outputChunkByteCount: Int = 65536,
     _ body: (Processor) throws -> Void
 ) throws {
     let report = LeakReport()
     do {
-        let processor = try Processor(resolver: resolver, features: features, collationData: collationData)
+        let processor = try Processor(
+            resolver: resolver, features: features, collationData: collationData,
+            outputChunkByteCount: outputChunkByteCount)
         report.observe(processor)
         try body(processor)
     }

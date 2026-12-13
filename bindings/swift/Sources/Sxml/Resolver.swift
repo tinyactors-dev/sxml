@@ -18,10 +18,13 @@ public struct ResourceRequest: Sendable, Equatable {
     }
 }
 
-/// A resolver's answer: the resource's text (UTF-8) or bytes.
-public enum Resource: Sendable, Equatable {
+/// A resolver's answer: the resource's text (UTF-8) or bytes, or its bytes
+/// a part at a time (`ChunkSource`; `Resource.stream(_:)` for an
+/// `InputStream`).
+public enum Resource {
     case text(String)
     case bytes([UInt8])
+    case chunks(ChunkSource)
 }
 
 /// Answers fn:doc, fn:unparsed-text and the other resource functions:

@@ -119,6 +119,20 @@ public final class Stylesheet {
     ///     xsl:output's, as fn:serialize takes them (keys may be camelCase).
     ///   - messages: receives xsl:message and xsl:assert output after the
     ///     transformation, also when it throws.
+    ///   - output: with delivery `.serialized`, receives the principal
+    ///     result a chunk at a time as it is serialized, instead of
+    ///     `TransformResult.output`.
+    ///   - resultDocumentOutput: with resultDocumentDelivery `.serialized`,
+    ///     chooses the sink of each result document by its URI as it
+    ///     begins; nil gathers it as `ResultDocument.output`. A document
+    ///     whose transformation fails while it is open is aborted.
+    ///     Documents with a sink are not in `TransformResult.resultDocuments`.
+    ///   - streamedSource: the absolute URI of a principal source to stream
+    ///     (XSLT 4.0, 2.4.3): the resolver is asked for it (kind
+    ///     `.xmlDocument`) and may answer with `.chunks`. When the initial
+    ///     mode is streamable, its nodes are read as they are parsed and
+    ///     never held whole. Applies templates; not with source or
+    ///     initialMatchSelection.
     public func transform(
         source: (any XdmInput)? = nil,
         initialMatchSelection: (any XdmInput)? = nil,
@@ -133,8 +147,18 @@ public final class Stylesheet {
         delivery: ResultDelivery = .serialized,
         resultDocumentDelivery: ResultDelivery = .serialized,
         serialization: [String: (any XdmInput)?]? = nil,
-        messages: ((Message) throws -> Void)? = nil
+        messages: ((Message) throws -> Void)? = nil,
+        output: (any OutputSink)? = nil,
+        resultDocumentOutput: ((String) throws -> (any OutputSink)?)? = nil,
+        streamedSource: String? = nil
     ) throws -> TransformResult {
+        if output != nil && delivery != .serialized {
+            throw SxmlUsageError.unsupportedInput("an output sink without delivery .serialized")
+        }
+        if streamedSource != nil && (source != nil || initialMatchSelection != nil) {
+            throw SxmlUsageError.unsupportedInput(
+                "a streamed source beside a source or initial match selection")
+        }
         try processor.enter()
         var scratch = Scratch(processor: processor.handle)
         defer { scratch.release() }
@@ -152,7 +176,9 @@ public final class Stylesheet {
         let invocation: InvocationKind
         if initialFunction != nil {
             invocation = .callFunction
-        } else if initialTemplate != nil || (source == nil && initialMatchSelection == nil) {
+        } else if initialTemplate != nil
+            || (source == nil && initialMatchSelection == nil && streamedSource == nil)
+        {
             invocation = .callTemplate
         } else {
             invocation = .applyTemplates
@@ -180,24 +206,32 @@ public final class Stylesheet {
             result_document_delivery: resultDocumentDelivery.rawValue,
             selects_unnamed_mode: initialMode == .unnamed ? 1 : 0,
             side_results: noSideResults,
-            streamed_source_uri: sxml_byte_view())
-        let result = withExtendedLifetime((sourceValue, selection, argumentValues, serializationValue, made)) {
-            sxml_host_stylesheet_transform(handle, &request)
+            streamed_source_uri: try scratch.view(optional: streamedSource))
+        // With a sink, the serialized results are written in chunks (D294).
+        let streams = output != nil || (resultDocumentOutput != nil && resultDocumentDelivery == .serialized)
+        let router = streams ? OutputRouter(output, openDocument: resultDocumentOutput) : nil
+        let (result, sinkError) = processor.streaming(router, failed: { $0 == nil }) {
+            withExtendedLifetime((sourceValue, selection, argumentValues, serializationValue, made)) {
+                sxml_host_stylesheet_transform(handle, &request)
+            }
         }
         // Read before a callback can use the processor.
-        let failure = result == nil ? processor.failure() : nil
-        let output = result != nil && delivery == .serialized ? processor.output() : nil
+        let failure = sinkError ?? (result == nil ? processor.failure() : nil)
+        var principal: String?
+        if result != nil && delivery == .serialized && output == nil {
+            principal = router?.principalOutput ?? processor.output()
+        }
         let sideResults = processor.sideResults(request.side_results)
         let value = result.map { Value(processor: processor, handle: $0) }
         try processor.deliverMessages(sideResults, to: messages)
-        guard let value else {
+        guard let value, sinkError == nil else {
             throw failure ?? SxmlError.outOfMemory
         }
-        let resultDocuments = sideResults.filter { $0.kind == SideResult.resultDocument }.map {
+        let resultDocuments = (router?.gathered ?? []) + sideResults.filter { $0.kind == SideResult.resultDocument }.map {
             ResultDocument(uri: $0.uri, output: $0.first == nil ? $0.text : nil, value: $0.first)
         }
         return TransformResult(
-            output: output, value: delivery == .serialized ? nil : value, resultDocuments: resultDocuments)
+            output: principal, value: delivery == .serialized ? nil : value, resultDocuments: resultDocuments)
     }
 }
 

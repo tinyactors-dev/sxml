@@ -113,7 +113,10 @@ extension Processor {
             parameter_count: hostParams.count,
             side_results: noSideResults)
         let status = sxml_host_schematron_compile(schematronHandle, &request)
-        let reports = schemaReports(sideResults(request.side_results))
+        let allReports = schemaReports(sideResults(request.side_results))
+        // A compatibility report is a warning, kept with the schema.
+        let warnings = allReports.filter { $0.code == "schematron:compatibility" }
+        let reports = allReports.filter { $0.code != "schematron:compatibility" }
         if status != SXML_STATUS_OK.rawValue {
             let error = failure()
             if !reports.isEmpty, let sxmlError = error as? SxmlError {
@@ -122,7 +125,7 @@ extension Processor {
             throw error
         }
         compiled = true
-        return Schematron(processor: self, handle: schematronHandle)
+        return Schematron(processor: self, handle: schematronHandle, warnings: warnings)
     }
 }
 
@@ -137,10 +140,16 @@ public final class Schematron {
     public let schematronEdition: String
     public let queryBinding: String
     public let phase: String
+    /// The schema's warnings (code "schematron:compatibility"): a
+    /// parameter named twice in one pattern instance, a pattern's let read
+    /// by another pattern, a rule's let after its assertions. Read as their
+    /// authors mean them; each names the clause it deviates from.
+    public let warnings: [SchemaReport]
 
-    init(processor: Processor, handle: OpaquePointer) {
+    init(processor: Processor, handle: OpaquePointer, warnings: [SchemaReport] = []) {
         self.processor = processor
         self.handle = handle
+        self.warnings = warnings
         var desc = sxml_host_schematron_description(
             title: sxml_byte_view(bytes: nil, byte_count: 0),
             schema_version: sxml_byte_view(bytes: nil, byte_count: 0),

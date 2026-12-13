@@ -23,6 +23,13 @@ public final class Value: CustomStringConvertible {
         try processor.serialize(self, options: options)
     }
 
+    /// Serializes the value into sink a chunk at a time.
+    public func serialize(_ options: [String: (any XdmInput)?]? = nil, to sink: some OutputSink)
+        throws
+    {
+        try processor.serialize(self, options: options, to: sink)
+    }
+
     /// The value by the adaptive method: items one per line, strings
     /// quoted, nodes as XML. When that fails, the failure's text.
     public var description: String {

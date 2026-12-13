@@ -107,3 +107,18 @@ set_tests_properties(swift/linux PROPERTIES
     LABELS bindings
     TIMEOUT 1800
     ENVIRONMENT "SXML_HOST_LIBRARY_PATH=${sxml_swift_library_directory};SXML_HOST_FEATURES=test,expath-binary,html,xslt-transform,timezone-database,dtd-validation,uca-collation,full-text,invisible-xml,localization,builtin-schemas,source-code,exi,graph,lex")
+
+# The bindings' surface (D341): Swift's symbol graph of this package, then
+# bindings/host/check-surface.mjs compares the three bindings with
+# bindings/host/api.xml's surface.
+if(SXML_NODE_EXECUTABLE AND TARGET sxml_cli)
+    add_test(NAME host_surface_check
+        COMMAND sh -c "\"$0\" package --package-path \"$1\" --scratch-path \"$2\" dump-symbol-graph --minimum-access-level public >/dev/null && exec \"$3\" \"$1/bindings/host/check-surface.mjs\" \"--sxml=$4\" \"--swift-symbols=$2/out/symbolgraph/Sxml.symbols.json\""
+            "${sxml_swift_driver}" "${PROJECT_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/swiftpm-symbols"
+            "${SXML_NODE_EXECUTABLE}" "$<TARGET_FILE:sxml_cli>")
+    set_tests_properties(host_surface_check PROPERTIES
+        LABELS bindings
+        SKIP_RETURN_CODE 77
+        TIMEOUT 900
+        ENVIRONMENT "SXML_HOST_LIBRARY_PATH=${sxml_swift_library_directory}")
+endif()

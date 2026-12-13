@@ -144,15 +144,27 @@ public final class XQuery {
     /// output declarations give (XQuery 4.0, 5.22: method xml unless they
     /// name another). `Value.serialize(_:)` takes its own options instead.
     public func serialize(_ value: Value) throws -> String {
+        try serializeOutput(value, sink: nil)
+        return processor.output()
+    }
+
+    /// Serializes a value as `serialize(_:)` does, into sink a chunk at a
+    /// time.
+    public func serialize(_ value: Value, to sink: some OutputSink) throws {
+        try serializeOutput(value, sink: sink)
+    }
+
+    private func serializeOutput(_ value: Value, sink: (any OutputSink)?) throws {
         try processor.enter()
         try processor.check(value)
-        let status = withExtendedLifetime(value) {
-            sxml_host_query_serialize(handle, value.handle)
+        let status = try processor.streamingStatus(sink.map { OutputRouter($0) }) {
+            withExtendedLifetime(value) {
+                sxml_host_query_serialize(handle, value.handle)
+            }
         }
         if status != SXML_STATUS_OK.rawValue {
             throw processor.failure()
         }
-        return processor.output()
     }
 
     /// Evaluates the query and serializes its result as `serialize(_:)`
@@ -163,6 +175,18 @@ public final class XQuery {
     {
         try serialize(
             try evaluate(context: context, variables: variables, updates: updates, messages: messages))
+    }
+
+    /// Evaluates the query and serializes its result into sink a chunk at
+    /// a time.
+    public func run(context: (any XdmInput)? = nil, variables: [String: (any XdmInput)?] = [:],
+                    updates: UpdateSink? = nil,
+                    messages: ((Message) throws -> Void)? = nil,
+                    to sink: some OutputSink) throws
+    {
+        try serialize(
+            try evaluate(context: context, variables: variables, updates: updates, messages: messages),
+            to: sink)
     }
 
     /// Hands the UPDATED_TREE and PUT_DOCUMENT side results to the sink;
