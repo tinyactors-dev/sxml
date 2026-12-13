@@ -1,0 +1,3 @@
+import{C as o,o as s,c,a2 as t,E as i}from"./chunks/framework.BQHtOixh.js";const p=JSON.parse('{"title":"xs:float","description":"","frontmatter":{"title":"xs:float"},"headers":[],"relativePath":"reference/xsd-reference/float.md","filePath":"reference/xsd-reference/float.md"}'),d={name:"reference/xsd-reference/float.md"},x=Object.assign(d,{setup(l){const a={engine:"xsd",program:`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="value" type="xs:float"/>
+</xs:schema>`,inputXml:"<value>1.25E-3</value>",inlineResources:{}},r="<value>Infinity</value>";return(f,e)=>{const n=o("BookExercise");return s(),c("div",null,[e[0]||(e[0]=t("",7)),i(n,{config:a,"alternate-xml":r,expanded:""}),e[1]||(e[1]=t("",5))])}}});export{p as __pageData,x as default};

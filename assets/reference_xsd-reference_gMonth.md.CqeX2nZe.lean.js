@@ -1,0 +1,3 @@
+import{C as o,o as s,c,a2 as t,E as i}from"./chunks/framework.BQHtOixh.js";const p=JSON.parse('{"title":"xs:gMonth","description":"","frontmatter":{"title":"xs:gMonth"},"headers":[],"relativePath":"reference/xsd-reference/gMonth.md","filePath":"reference/xsd-reference/gMonth.md"}'),d={name:"reference/xsd-reference/gMonth.md"},x=Object.assign(d,{setup(h){const r={engine:"xsd",program:`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="value" type="xs:gMonth"/>
+</xs:schema>`,inputXml:"<value>--12</value>",inlineResources:{}},a="<value>--13</value>";return(f,e)=>{const n=o("BookExercise");return s(),c("div",null,[e[0]||(e[0]=t("",7)),i(n,{config:r,"alternate-xml":a,expanded:""}),e[1]||(e[1]=t("",5))])}}});export{p as __pageData,x as default};

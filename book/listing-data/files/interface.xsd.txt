@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" version="1.1">
+  <xs:simpleType name="positiveDecimal">
+    <xs:restriction base="xs:decimal">
+      <xs:minExclusive value="0"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="columnLetter">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[A-Z]+"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:complexType name="binding">
+    <xs:attribute name="name" type="xs:NCName" use="required"/>
+    <xs:attribute name="key" type="xs:NCName" use="required"/>
+    <xs:attribute name="label" type="xs:string" use="required"/>
+  </xs:complexType>
+  <xs:complexType name="inputField">
+    <xs:complexContent>
+      <xs:extension base="binding">
+        <xs:attribute name="minimum" type="xs:decimal" use="required"/>
+        <xs:attribute name="maximum" type="xs:decimal" use="required"/>
+        <xs:attribute name="step" type="positiveDecimal" use="required"/>
+        <xs:assert test="@minimum le @maximum"/>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="schedule">
+    <xs:sequence>
+      <xs:element name="column" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="letter" type="columnLetter" use="required"/>
+          <xs:attribute name="key" type="xs:NCName" use="required"/>
+          <xs:attribute name="label" type="xs:string" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+    <xs:attribute name="start" type="xs:positiveInteger" use="required"/>
+    <xs:attribute name="end" type="xs:positiveInteger" use="required"/>
+    <xs:assert test="@start le @end"/>
+  </xs:complexType>
+  <xs:element name="interface">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="input" type="inputField" maxOccurs="unbounded"/>
+        <xs:element name="output" type="binding" maxOccurs="unbounded"/>
+        <xs:element name="schedule" type="schedule"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

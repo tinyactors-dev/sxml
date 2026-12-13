@@ -1,0 +1,1619 @@
+{
+  "format": "sxml-host-api\/1",
+  "summary": "The bindings' contract over core's public headers (include\/sxml\/): the objects every binding offers and the core handles and functions behind them, every core function, struct and handle annotated with how it crosses into a binding, the shared public enums, each binding's surface, and language-agnostic conformance scenarios. Checked against Clang AST descriptions by bindings\/host\/api-lint.xq and api-core-lint.xq, and lowered to JavaScript, Kotlin, Swift, sxml_call and documentation artifacts by bindings\/host\/api-generate.xq and call-generate.xq.",
+  "constants": {
+    "SXML_STATUS_OK": 0,
+    "SXML_STATUS_INVALID_ARGUMENT": 1,
+    "SXML_STATUS_INSUFFICIENT_MEMORY": 2,
+    "SXML_STATUS_MISALIGNED_MEMORY": 3,
+    "SXML_STATUS_CAPACITY_EXCEEDED": 4,
+    "SXML_STATUS_LIMIT_EXCEEDED": 5,
+    "SXML_STATUS_OUT_OF_MEMORY": 6,
+    "SXML_STATUS_ARITHMETIC_OVERFLOW": 7,
+    "SXML_STATUS_INDEX_OUT_OF_RANGE": 8,
+    "SXML_STATUS_UNEXPECTED_END_OF_INPUT": 9,
+    "SXML_STATUS_MALFORMED_INPUT": 10,
+    "SXML_STATUS_INVALID_UTF8": 11,
+    "SXML_STATUS_UNSUPPORTED_FEATURE": 12,
+    "SXML_STATUS_INPUT_OUTPUT_FAILED": 13,
+    "SXML_STATUS_STATIC_ERROR": 14,
+    "SXML_STATUS_DYNAMIC_ERROR": 15,
+    "SXML_STATUS_TYPE_ERROR": 16,
+    "SXML_RESOURCE_KIND_XML_DOCUMENT": 0,
+    "SXML_RESOURCE_KIND_TEXT": 1,
+    "SXML_RESOURCE_KIND_BINARY": 2,
+    "SXML_RESOURCE_KIND_COLLECTION": 3,
+    "SXML_RESOURCE_KIND_URI_COLLECTION": 4,
+    "SXML_RESOURCE_KIND_XQUERY_MODULE": 5,
+    "SXML_RESOURCE_KIND_XSLT_MODULE": 6,
+    "SXML_RESOURCE_KIND_XSLT_PACKAGE": 7,
+    "SXML_RESOURCE_KIND_SCHEMA_DOCUMENT": 8,
+    "SXML_RESOURCE_KIND_EXTERNAL_ENTITY": 9,
+    "SXML_RESOURCE_KIND_TIMEZONE_DATA": 10,
+    "SXML_RESOURCE_KIND_COLLATION_DATA": 11,
+    "SXML_RESOURCE_KIND_LOCALE_DATA": 12,
+    "SXML_RESOURCE_KIND_FULL_TEXT_STOP_WORDS": 13,
+    "SXML_RESOURCE_KIND_FULL_TEXT_THESAURUS": 14,
+    "SXML_RESOURCE_KIND_EXI_SCHEMA": 15,
+    "SXML_RESOURCE_FORM_NONE": 0,
+    "SXML_RESOURCE_FORM_BYTES": 1,
+    "SXML_RESOURCE_FORM_DOCUMENT_NODE": 2,
+    "SXML_RESOURCE_FORM_SEQUENCE": 3,
+    "SXML_RESOURCE_FORM_BYTE_READER": 4,
+    "SXML_RESOURCE_FORM_COLLECTION_MEMBERS": 5,
+    "SXML_SOURCE_LOCATION_POLICY_AUTOMATIC": 0,
+    "SXML_SOURCE_LOCATION_POLICY_ALWAYS": 1,
+    "SXML_SOURCE_LOCATION_POLICY_NEVER": 2,
+    "SXML_XSLT_INVOCATION_KIND_APPLY_TEMPLATES": 0,
+    "SXML_XSLT_INVOCATION_KIND_CALL_TEMPLATE": 1,
+    "SXML_XSLT_INVOCATION_KIND_CALL_FUNCTION": 2,
+    "SXML_XSLT_RESULT_DELIVERY_DEFAULT": 0,
+    "SXML_XSLT_RESULT_DELIVERY_RAW": 1,
+    "SXML_XSLT_RESULT_DELIVERY_TREE": 2,
+    "SXML_XSLT_RESULT_DELIVERY_SERIALIZED": 3,
+    "SXML_VALIDATION_MODE_STRICT": 0,
+    "SXML_VALIDATION_MODE_LAX": 1,
+    "SXML_VALIDITY_VALID": 0,
+    "SXML_VALIDITY_INVALID": 1,
+    "SXML_VALIDITY_NOT_KNOWN": 2,
+    "SXML_EXI_ALIGNMENT_BIT_PACKED": 0,
+    "SXML_EXI_ALIGNMENT_BYTE_ALIGNMENT": 1,
+    "SXML_EXI_ALIGNMENT_PRE_COMPRESSION": 2,
+    "SXML_EXI_ALIGNMENT_COMPRESSION": 3,
+    "SXML_PROGRAM_LANGUAGE_NONE": 0,
+    "SXML_PROGRAM_LANGUAGE_XPATH": 1,
+    "SXML_PROGRAM_LANGUAGE_XQUERY": 2,
+    "SXML_PROGRAM_LANGUAGE_XSLT": 3,
+    "SXML_PROGRAM_LANGUAGE_SCHEMATRON": 4,
+    "SXML_PROGRAM_CODE_FORMAT_NONE": 0,
+    "SXML_PROGRAM_CODE_FORMAT_IR": 1,
+    "SXML_PROGRAM_CODE_FORMAT_BYTECODE": 2,
+    "SXML_PROGRAM_DISASSEMBLY_FORMAT_TEXT": 0,
+    "SXML_PROGRAM_DISASSEMBLY_FORMAT_JSON": 1,
+    "SXML_PROGRAM_DISASSEMBLY_FORMAT_XML": 2,
+    "SXML_BUNDLE_ENTRY_KIND_NONE": 0,
+    "SXML_BUNDLE_ENTRY_KIND_XPATH": 1,
+    "SXML_BUNDLE_ENTRY_KIND_XQUERY": 2,
+    "SXML_BUNDLE_ENTRY_KIND_XSLT": 3,
+    "SXML_BUNDLE_ENTRY_KIND_SCHEMATRON": 4,
+    "SXML_BUNDLE_ENTRY_KIND_XML": 5,
+    "SXML_BUNDLE_ENTRY_KIND_JSON": 6,
+    "SXML_BUNDLE_ENTRY_KIND_TEXT": 7,
+    "SXML_BUNDLE_ENTRY_KIND_BINARY": 8,
+    "SXML_BUNDLE_ENTRY_KIND_SCHEMA": 9,
+    "SXML_BUNDLE_ENTRY_KIND_IXML": 10,
+    "SXML_BUNDLE_ENTRY_KIND_TIMEZONE_DATA": 11,
+    "SXML_BUNDLE_ENTRY_KIND_COLLATION_DATA": 12,
+    "SXML_BUNDLE_ENTRY_KIND_LOCALE_DATA": 13,
+    "SXML_BUNDLE_ENTRY_ENCODING_RAW": 0,
+    "SXML_BUNDLE_ENTRY_ENCODING_SXMLC": 1,
+    "SXML_BUNDLE_ENTRY_ENCODING_EXI": 2,
+    "SXML_BUNDLE_COMPRESSION_NONE": 0,
+    "SXML_BUNDLE_COMPRESSION_GZIP": 1
+  },
+  "enums": {
+    "sxml_status": {
+      "stripPrefix": "SXML_STATUS_",
+      "title": "Status codes",
+      "note": "Returned by every fallible host operation. Exposed as Status in Kotlin and Swift and as the string status property on SxmlError in JavaScript.",
+      "jsName": "SxmlError.status",
+      "kotlinName": "Status",
+      "swiftName": "Status",
+      "values": [
+        {
+          "name": "SXML_STATUS_OK",
+          "shortName": "OK",
+          "label": "ok",
+          "value": 0,
+          "summary": "The operation succeeded."
+        },
+        {
+          "name": "SXML_STATUS_INVALID_ARGUMENT",
+          "shortName": "INVALID_ARGUMENT",
+          "label": "invalid-argument",
+          "value": 1,
+          "summary": "An argument violated the function's preconditions."
+        },
+        {
+          "name": "SXML_STATUS_INSUFFICIENT_MEMORY",
+          "shortName": "INSUFFICIENT_MEMORY",
+          "label": "insufficient-memory",
+          "value": 2,
+          "summary": "Caller-provided memory is smaller than required."
+        },
+        {
+          "name": "SXML_STATUS_MISALIGNED_MEMORY",
+          "shortName": "MISALIGNED_MEMORY",
+          "label": "misaligned-memory",
+          "value": 3,
+          "summary": "Caller-provided memory does not meet alignment requirements."
+        },
+        {
+          "name": "SXML_STATUS_CAPACITY_EXCEEDED",
+          "shortName": "CAPACITY_EXCEEDED",
+          "label": "capacity-exceeded",
+          "value": 4,
+          "summary": "A fixed-capacity buffer or table was exhausted."
+        },
+        {
+          "name": "SXML_STATUS_LIMIT_EXCEEDED",
+          "shortName": "LIMIT_EXCEEDED",
+          "label": "limit-exceeded",
+          "value": 5,
+          "summary": "A configured safety limit (such as evaluation step count or nesting depth) was reached."
+        },
+        {
+          "name": "SXML_STATUS_OUT_OF_MEMORY",
+          "shortName": "OUT_OF_MEMORY",
+          "label": "out-of-memory",
+          "value": 6,
+          "summary": "The processor's allocator could not satisfy an allocation."
+        },
+        {
+          "name": "SXML_STATUS_ARITHMETIC_OVERFLOW",
+          "shortName": "ARITHMETIC_OVERFLOW",
+          "label": "arithmetic-overflow",
+          "value": 7,
+          "summary": "A size calculation overflowed."
+        },
+        {
+          "name": "SXML_STATUS_INDEX_OUT_OF_RANGE",
+          "shortName": "INDEX_OUT_OF_RANGE",
+          "label": "index-out-of-range",
+          "value": 8,
+          "summary": "An index exceeded the valid range."
+        },
+        {
+          "name": "SXML_STATUS_UNEXPECTED_END_OF_INPUT",
+          "shortName": "UNEXPECTED_END_OF_INPUT",
+          "label": "unexpected-end-of-input",
+          "value": 9,
+          "summary": "Input ended before a construct was complete."
+        },
+        {
+          "name": "SXML_STATUS_MALFORMED_INPUT",
+          "shortName": "MALFORMED_INPUT",
+          "label": "malformed-input",
+          "value": 10,
+          "summary": "Input was not well-formed XML, EXI, or schema syntax."
+        },
+        {
+          "name": "SXML_STATUS_INVALID_UTF8",
+          "shortName": "INVALID_UTF8",
+          "label": "invalid-utf8",
+          "value": 11,
+          "summary": "Input bytes were not valid UTF-8."
+        },
+        {
+          "name": "SXML_STATUS_UNSUPPORTED_FEATURE",
+          "shortName": "UNSUPPORTED_FEATURE",
+          "label": "unsupported-feature",
+          "value": 12,
+          "summary": "The operation needs an optional feature or schema that is not enabled."
+        },
+        {
+          "name": "SXML_STATUS_INPUT_OUTPUT_FAILED",
+          "shortName": "INPUT_OUTPUT_FAILED",
+          "label": "input-output-failed",
+          "value": 13,
+          "summary": "A host resolver, output writer, or byte reader reported failure or threw an exception."
+        },
+        {
+          "name": "SXML_STATUS_STATIC_ERROR",
+          "shortName": "STATIC_ERROR",
+          "label": "static-error",
+          "value": 14,
+          "summary": "A static compilation error occurred in XPath, XQuery, XSLT, XSD, or Schematron."
+        },
+        {
+          "name": "SXML_STATUS_DYNAMIC_ERROR",
+          "shortName": "DYNAMIC_ERROR",
+          "label": "dynamic-error",
+          "value": 15,
+          "summary": "A dynamic runtime error occurred during evaluation or transformation."
+        },
+        {
+          "name": "SXML_STATUS_TYPE_ERROR",
+          "shortName": "TYPE_ERROR",
+          "label": "type-error",
+          "value": 16,
+          "summary": "A static or dynamic XDM type mismatch occurred."
+        }
+      ]
+    },
+    "sxml_resource_kind": {
+      "stripPrefix": "SXML_RESOURCE_KIND_",
+      "title": "Resource kinds",
+      "note": "Passed to the host resolver to distinguish XML documents, modules, schemas, timezone\/locale\/collation tables, Full Text data, and EXI schemas.",
+      "jsName": "ResourceKind",
+      "kotlinName": "ResourceKind",
+      "swiftName": "ResourceKind",
+      "values": [
+        {
+          "name": "SXML_RESOURCE_KIND_XML_DOCUMENT",
+          "shortName": "XML_DOCUMENT",
+          "label": "xml-document",
+          "value": 0,
+          "summary": "An XML document for fn:doc, fn:doc-available, fn:document, xsl:source-document, or Schematron includes."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_TEXT",
+          "shortName": "TEXT",
+          "label": "text",
+          "value": 1,
+          "summary": "A text resource for fn:unparsed-text, fn:unparsed-text-lines, or fn:json-doc."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_BINARY",
+          "shortName": "BINARY",
+          "label": "binary",
+          "value": 2,
+          "summary": "A binary resource for fn:unparsed-binary."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_COLLECTION",
+          "shortName": "COLLECTION",
+          "label": "collection",
+          "value": 3,
+          "summary": "A document or item collection for fn:collection."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_URI_COLLECTION",
+          "shortName": "URI_COLLECTION",
+          "label": "uri-collection",
+          "value": 4,
+          "summary": "A sequence of URIs for fn:uri-collection."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_XQUERY_MODULE",
+          "shortName": "XQUERY_MODULE",
+          "label": "xquery-module",
+          "value": 5,
+          "summary": "An XQuery library module resolved for import module."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_XSLT_MODULE",
+          "shortName": "XSLT_MODULE",
+          "label": "xslt-module",
+          "value": 6,
+          "summary": "An XSLT stylesheet module resolved for xsl:include or xsl:import."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_XSLT_PACKAGE",
+          "shortName": "XSLT_PACKAGE",
+          "label": "xslt-package",
+          "value": 7,
+          "summary": "An XSLT package resolved for xsl:use-package."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_SCHEMA_DOCUMENT",
+          "shortName": "SCHEMA_DOCUMENT",
+          "label": "schema-document",
+          "value": 8,
+          "summary": "An XSD schema document resolved for xs:include, xs:import, or import schema."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_EXTERNAL_ENTITY",
+          "shortName": "EXTERNAL_ENTITY",
+          "label": "external-entity",
+          "value": 9,
+          "summary": "An external DTD subset or external entity referenced by an XML document."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_TIMEZONE_DATA",
+          "shortName": "TIMEZONE_DATA",
+          "label": "timezone-data",
+          "value": 10,
+          "summary": "An IANA TZif zone file or zone table under urn:sxml:timezone-data:."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_COLLATION_DATA",
+          "shortName": "COLLATION_DATA",
+          "label": "collation-data",
+          "value": 11,
+          "summary": "The Unicode DUCET or CLDR collation table for UCA collations."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_LOCALE_DATA",
+          "shortName": "LOCALE_DATA",
+          "label": "locale-data",
+          "value": 12,
+          "summary": "A Unicode CLDR locale or RBNF file under urn:sxml:locale-data:."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_FULL_TEXT_STOP_WORDS",
+          "shortName": "FULL_TEXT_STOP_WORDS",
+          "label": "full-text-stop-words",
+          "value": 13,
+          "summary": "A stop-word list resolved for XQuery Full Text."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_FULL_TEXT_THESAURUS",
+          "shortName": "FULL_TEXT_THESAURUS",
+          "label": "full-text-thesaurus",
+          "value": 14,
+          "summary": "A thesaurus document resolved for XQuery Full Text."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_EXI_SCHEMA",
+          "shortName": "EXI_SCHEMA",
+          "label": "exi-schema",
+          "value": 15,
+          "summary": "An XML Schema document identified by an EXI stream's schemaId."
+        }
+      ]
+    },
+    "sxml_resource_form": {
+      "stripPrefix": "SXML_RESOURCE_FORM_",
+      "title": "Resource forms",
+      "note": "Describes how a C host resolver delivers a resource (bytes, parsed tree, byte reader, or absent).",
+      "jsName": "internal",
+      "kotlinName": "internal",
+      "swiftName": "internal",
+      "values": [
+        {
+          "name": "SXML_RESOURCE_FORM_NONE",
+          "shortName": "NONE",
+          "label": "none",
+          "value": 0,
+          "summary": "The resource is not available."
+        },
+        {
+          "name": "SXML_RESOURCE_FORM_BYTES",
+          "shortName": "BYTES",
+          "label": "bytes",
+          "value": 1,
+          "summary": "The resource is supplied whole as bytes allocated on the requesting processor."
+        },
+        {
+          "name": "SXML_RESOURCE_FORM_DOCUMENT_NODE",
+          "shortName": "DOCUMENT_NODE",
+          "label": "document-node",
+          "value": 2,
+          "summary": "The resource is a pre-parsed document node (C API only)."
+        },
+        {
+          "name": "SXML_RESOURCE_FORM_SEQUENCE",
+          "shortName": "SEQUENCE",
+          "label": "sequence",
+          "value": 3,
+          "summary": "The resource is an XDM sequence (C API only)."
+        },
+        {
+          "name": "SXML_RESOURCE_FORM_BYTE_READER",
+          "shortName": "BYTE_READER",
+          "label": "byte-reader",
+          "value": 4,
+          "summary": "The XML document is delivered incrementally through the processor's byte reader."
+        },
+        {
+          "name": "SXML_RESOURCE_FORM_COLLECTION_MEMBERS",
+          "shortName": "COLLECTION_MEMBERS",
+          "label": "collection-members",
+          "value": 5,
+          "summary": "The resource is a list of collection members (C API only)."
+        }
+      ]
+    },
+    "sxml_source_location_policy": {
+      "stripPrefix": "SXML_SOURCE_LOCATION_POLICY_",
+      "title": "Source location policies",
+      "note": "Controls whether parsed nodes retain line and column numbers (32 bytes per node).",
+      "jsName": "SourceLocationPolicy",
+      "kotlinName": "SourceLocationPolicy",
+      "swiftName": "SourceLocationPolicy",
+      "values": [
+        {
+          "name": "SXML_SOURCE_LOCATION_POLICY_AUTOMATIC",
+          "shortName": "AUTOMATIC",
+          "label": "automatic",
+          "value": 0,
+          "summary": "Keep source locations when features such as Schematron or validation need them."
+        },
+        {
+          "name": "SXML_SOURCE_LOCATION_POLICY_ALWAYS",
+          "shortName": "ALWAYS",
+          "label": "always",
+          "value": 1,
+          "summary": "Always record line and column numbers on parsed nodes."
+        },
+        {
+          "name": "SXML_SOURCE_LOCATION_POLICY_NEVER",
+          "shortName": "NEVER",
+          "label": "never",
+          "value": 2,
+          "summary": "Never record line and column numbers on parsed nodes."
+        }
+      ]
+    },
+    "sxml_xslt_invocation_kind": {
+      "stripPrefix": "SXML_XSLT_INVOCATION_KIND_",
+      "title": "XSLT invocation kinds",
+      "note": "Selects apply-templates, call-template, or call-function at the C host ABI.",
+      "jsName": "TransformOptions",
+      "kotlinName": "TransformOptions",
+      "swiftName": "TransformOptions",
+      "values": [
+        {
+          "name": "SXML_XSLT_INVOCATION_KIND_APPLY_TEMPLATES",
+          "shortName": "APPLY_TEMPLATES",
+          "label": "apply-templates",
+          "value": 0,
+          "summary": "Invoke the stylesheet by applying templates to the initial match selection or streamed source."
+        },
+        {
+          "name": "SXML_XSLT_INVOCATION_KIND_CALL_TEMPLATE",
+          "shortName": "CALL_TEMPLATE",
+          "label": "call-template",
+          "value": 1,
+          "summary": "Invoke a named initial template (or xsl:initial-template)."
+        },
+        {
+          "name": "SXML_XSLT_INVOCATION_KIND_CALL_FUNCTION",
+          "shortName": "CALL_FUNCTION",
+          "label": "call-function",
+          "value": 2,
+          "summary": "Invoke a public stylesheet function with positional arguments."
+        }
+      ]
+    },
+    "sxml_xslt_result_delivery": {
+      "stripPrefix": "SXML_XSLT_RESULT_DELIVERY_",
+      "title": "XSLT result delivery",
+      "note": "Controls whether principal and secondary XSLT results arrive serialized, as raw XDM values, or wrapped as document trees.",
+      "jsName": "ResultDelivery",
+      "kotlinName": "ResultDelivery",
+      "swiftName": "ResultDelivery",
+      "values": [
+        {
+          "name": "SXML_XSLT_RESULT_DELIVERY_DEFAULT",
+          "shortName": "DEFAULT",
+          "label": "default",
+          "value": 0,
+          "summary": "Deliver serialized output when applying templates or calling a template, raw value for functions."
+        },
+        {
+          "name": "SXML_XSLT_RESULT_DELIVERY_RAW",
+          "shortName": "RAW",
+          "label": "raw",
+          "value": 1,
+          "summary": "Return the raw XDM result sequence without wrapping in a document node."
+        },
+        {
+          "name": "SXML_XSLT_RESULT_DELIVERY_TREE",
+          "shortName": "TREE",
+          "label": "tree",
+          "value": 2,
+          "summary": "Return the result as a constructed XDM document node."
+        },
+        {
+          "name": "SXML_XSLT_RESULT_DELIVERY_SERIALIZED",
+          "shortName": "SERIALIZED",
+          "label": "serialized",
+          "value": 3,
+          "summary": "Serialize the result into the processor output buffer or configured output writer."
+        }
+      ]
+    },
+    "sxml_validation_mode": {
+      "stripPrefix": "SXML_VALIDATION_MODE_",
+      "title": "Validation modes",
+      "note": "Strict vs lax root assessment for XSD 1.1 validation.",
+      "jsName": "ValidationMode",
+      "kotlinName": "ValidationMode",
+      "swiftName": "ValidationMode",
+      "values": [
+        {
+          "name": "SXML_VALIDATION_MODE_STRICT",
+          "shortName": "STRICT",
+          "label": "strict",
+          "value": 0,
+          "summary": "Require a matching global element declaration or governing type."
+        },
+        {
+          "name": "SXML_VALIDATION_MODE_LAX",
+          "shortName": "LAX",
+          "label": "lax",
+          "value": 1,
+          "summary": "Validate when a declaration is found; otherwise mark validity not-known."
+        }
+      ]
+    },
+    "sxml_validity": {
+      "stripPrefix": "SXML_VALIDITY_",
+      "title": "Validation outcomes",
+      "note": "Resulting validity state of the assessed validation root.",
+      "jsName": "Validity",
+      "kotlinName": "Validity",
+      "swiftName": "Validity",
+      "values": [
+        {
+          "name": "SXML_VALIDITY_VALID",
+          "shortName": "VALID",
+          "label": "valid",
+          "value": 0,
+          "summary": "The document or node satisfied the schema."
+        },
+        {
+          "name": "SXML_VALIDITY_INVALID",
+          "shortName": "INVALID",
+          "label": "invalid",
+          "value": 1,
+          "summary": "The document or node violated one or more schema constraints."
+        },
+        {
+          "name": "SXML_VALIDITY_NOT_KNOWN",
+          "shortName": "NOT_KNOWN",
+          "label": "not-known",
+          "value": 2,
+          "summary": "No declaration governed the root in lax mode."
+        }
+      ]
+    },
+    "sxml_exi_alignment": {
+      "stripPrefix": "SXML_EXI_ALIGNMENT_",
+      "title": "EXI alignments",
+      "note": "Event and value layout options for EXI 1.0 binary XML streams.",
+      "jsName": "ExiAlignment",
+      "kotlinName": "ExiAlignment",
+      "swiftName": "ExiAlignment",
+      "values": [
+        {
+          "name": "SXML_EXI_ALIGNMENT_BIT_PACKED",
+          "shortName": "BIT_PACKED",
+          "label": "bit-packed",
+          "value": 0,
+          "summary": "Pack events at bit granularity for compact streams."
+        },
+        {
+          "name": "SXML_EXI_ALIGNMENT_BYTE_ALIGNMENT",
+          "shortName": "BYTE_ALIGNMENT",
+          "label": "byte-alignment",
+          "value": 1,
+          "summary": "Align each event to a byte boundary."
+        },
+        {
+          "name": "SXML_EXI_ALIGNMENT_PRE_COMPRESSION",
+          "shortName": "PRE_COMPRESSION",
+          "label": "pre-compression",
+          "value": 2,
+          "summary": "Reorder channels for external compression without applying DEFLATE."
+        },
+        {
+          "name": "SXML_EXI_ALIGNMENT_COMPRESSION",
+          "shortName": "COMPRESSION",
+          "label": "compression",
+          "value": 3,
+          "summary": "Apply EXI channel reordering and DEFLATE compression."
+        }
+      ]
+    },
+    "sxml_program_language": {
+      "stripPrefix": "SXML_PROGRAM_LANGUAGE_",
+      "title": "Precompiled program languages",
+      "note": "Identifies the language stored in a .sxmlc container or bundle entrypoint.",
+      "jsName": "ProgramLanguage",
+      "kotlinName": "ProgramLanguage",
+      "swiftName": "ProgramLanguage",
+      "values": [
+        {
+          "name": "SXML_PROGRAM_LANGUAGE_NONE",
+          "shortName": "NONE",
+          "label": "none",
+          "value": 0,
+          "summary": "No language."
+        },
+        {
+          "name": "SXML_PROGRAM_LANGUAGE_XPATH",
+          "shortName": "XPATH",
+          "label": "xpath",
+          "value": 1,
+          "summary": "Precompiled XPath 4.0 expression."
+        },
+        {
+          "name": "SXML_PROGRAM_LANGUAGE_XQUERY",
+          "shortName": "XQUERY",
+          "label": "xquery",
+          "value": 2,
+          "summary": "Precompiled XQuery 4.0 main module."
+        },
+        {
+          "name": "SXML_PROGRAM_LANGUAGE_XSLT",
+          "shortName": "XSLT",
+          "label": "xslt",
+          "value": 3,
+          "summary": "Precompiled XSLT 4.0 stylesheet."
+        },
+        {
+          "name": "SXML_PROGRAM_LANGUAGE_SCHEMATRON",
+          "shortName": "SCHEMATRON",
+          "label": "schematron",
+          "value": 4,
+          "summary": "Precompiled ISO Schematron schema."
+        }
+      ]
+    },
+    "sxml_program_code_format": {
+      "stripPrefix": "SXML_PROGRAM_CODE_FORMAT_",
+      "title": "Precompiled code formats",
+      "note": "Executable representation inside a .sxmlc container.",
+      "jsName": "ProgramCodeFormat",
+      "kotlinName": "ProgramCodeFormat",
+      "swiftName": "ProgramCodeFormat",
+      "values": [
+        {
+          "name": "SXML_PROGRAM_CODE_FORMAT_NONE",
+          "shortName": "NONE",
+          "label": "none",
+          "value": 0,
+          "summary": "No code format."
+        },
+        {
+          "name": "SXML_PROGRAM_CODE_FORMAT_IR",
+          "shortName": "IR",
+          "label": "ir",
+          "value": 1,
+          "summary": "Post-pass ANF IR container."
+        },
+        {
+          "name": "SXML_PROGRAM_CODE_FORMAT_BYTECODE",
+          "shortName": "BYTECODE",
+          "label": "bytecode",
+          "value": 2,
+          "summary": "Linear register bytecode container."
+        }
+      ]
+    },
+    "sxml_program_disassembly_format": {
+      "stripPrefix": "SXML_PROGRAM_DISASSEMBLY_FORMAT_",
+      "title": "Disassembly formats",
+      "note": "Output format for bytecode disassembly (text, JSON, or XML).",
+      "jsName": "ProgramDisassemblyFormat",
+      "kotlinName": "ProgramDisassemblyFormat",
+      "swiftName": "ProgramDisassemblyFormat",
+      "values": [
+        {
+          "name": "SXML_PROGRAM_DISASSEMBLY_FORMAT_TEXT",
+          "shortName": "TEXT",
+          "label": "text",
+          "value": 0,
+          "summary": "Human-readable instruction listing."
+        },
+        {
+          "name": "SXML_PROGRAM_DISASSEMBLY_FORMAT_JSON",
+          "shortName": "JSON",
+          "label": "json",
+          "value": 1,
+          "summary": "Structured RFC 8259 JSON disassembly."
+        },
+        {
+          "name": "SXML_PROGRAM_DISASSEMBLY_FORMAT_XML",
+          "shortName": "XML",
+          "label": "xml",
+          "value": 2,
+          "summary": "Structured XML disassembly."
+        }
+      ]
+    },
+    "sxml_bundle_entry_kind": {
+      "stripPrefix": "SXML_BUNDLE_ENTRY_KIND_",
+      "title": "Bundle entry kinds",
+      "note": "Logical role of an entry inside a .fast application bundle.",
+      "jsName": "BundleEntryKind",
+      "kotlinName": "BundleEntryKind",
+      "swiftName": "BundleEntryKind",
+      "values": [
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_NONE",
+          "shortName": "NONE",
+          "label": "none",
+          "value": 0,
+          "summary": "Unrecognized entry kind."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_XPATH",
+          "shortName": "XPATH",
+          "label": "xpath",
+          "value": 1,
+          "summary": "XPath 4.0 expression."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_XQUERY",
+          "shortName": "XQUERY",
+          "label": "xquery",
+          "value": 2,
+          "summary": "XQuery 4.0 main module."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_XSLT",
+          "shortName": "XSLT",
+          "label": "xslt",
+          "value": 3,
+          "summary": "XSLT 4.0 stylesheet."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_SCHEMATRON",
+          "shortName": "SCHEMATRON",
+          "label": "schematron",
+          "value": 4,
+          "summary": "ISO Schematron schema."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_XML",
+          "shortName": "XML",
+          "label": "xml",
+          "value": 5,
+          "summary": "XML or EXI document."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_JSON",
+          "shortName": "JSON",
+          "label": "json",
+          "value": 6,
+          "summary": "JSON document."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_TEXT",
+          "shortName": "TEXT",
+          "label": "text",
+          "value": 7,
+          "summary": "Plain text resource."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_BINARY",
+          "shortName": "BINARY",
+          "label": "binary",
+          "value": 8,
+          "summary": "Binary resource."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_SCHEMA",
+          "shortName": "SCHEMA",
+          "label": "schema",
+          "value": 9,
+          "summary": "XSD 1.1 schema document."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_IXML",
+          "shortName": "IXML",
+          "label": "ixml",
+          "value": 10,
+          "summary": "Invisible XML grammar."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_TIMEZONE_DATA",
+          "shortName": "TIMEZONE_DATA",
+          "label": "timezone-data",
+          "value": 11,
+          "summary": "IANA timezone data."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_COLLATION_DATA",
+          "shortName": "COLLATION_DATA",
+          "label": "collation-data",
+          "value": 12,
+          "summary": "UCA collation data."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_LOCALE_DATA",
+          "shortName": "LOCALE_DATA",
+          "label": "locale-data",
+          "value": 13,
+          "summary": "CLDR locale data."
+        }
+      ]
+    },
+    "sxml_bundle_entry_encoding": {
+      "stripPrefix": "SXML_BUNDLE_ENTRY_ENCODING_",
+      "title": "Bundle entry encodings",
+      "note": "Payload encoding of an entry inside a .fast application bundle (raw source, .sxmlc bytecode, or EXI).",
+      "jsName": "BundleEntryEncoding",
+      "kotlinName": "BundleEntryEncoding",
+      "swiftName": "BundleEntryEncoding",
+      "values": [
+        {
+          "name": "SXML_BUNDLE_ENTRY_ENCODING_RAW",
+          "shortName": "RAW",
+          "label": "raw",
+          "value": 0,
+          "summary": "Raw source or data bytes."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_ENCODING_SXMLC",
+          "shortName": "SXMLC",
+          "label": "sxmlc",
+          "value": 1,
+          "summary": "Precompiled .sxmlc bytecode container."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_ENCODING_EXI",
+          "shortName": "EXI",
+          "label": "exi",
+          "value": 2,
+          "summary": "EXI 1.0 stream with $EXI cookie."
+        }
+      ]
+    },
+    "sxml_bundle_compression": {
+      "stripPrefix": "SXML_BUNDLE_COMPRESSION_",
+      "title": "Bundle compression modes",
+      "note": "Outer archive compression when writing a .fast application bundle.",
+      "jsName": "BundleCompression",
+      "kotlinName": "BundleCompression",
+      "swiftName": "BundleCompression",
+      "values": [
+        {
+          "name": "SXML_BUNDLE_COMPRESSION_NONE",
+          "shortName": "NONE",
+          "label": "none",
+          "value": 0,
+          "summary": "Uncompressed .fast bundle (zero-copy mmap \/ C embedding)."
+        },
+        {
+          "name": "SXML_BUNDLE_COMPRESSION_GZIP",
+          "shortName": "GZIP",
+          "label": "gzip",
+          "value": 1,
+          "summary": "Compressed .fast bundle (RFC 1952 gzip, default)."
+        }
+      ]
+    }
+  },
+  "objects": [
+    {
+      "name": "processor",
+      "type": "sxml_processor",
+      "threading": "serialized",
+      "phase": "runtime",
+      "jsName": "Processor",
+      "kotlinName": "Processor",
+      "swiftName": "Processor",
+      "subtitle": "Runtime root",
+      "opens": [
+        "sxml_processor_create"
+      ],
+      "closes": "sxml_processor_destroy",
+      "outlivedBy": [
+        "value",
+        "expression",
+        "query",
+        "stylesheet",
+        "schema",
+        "schematron"
+      ],
+      "summary": "The root runtime handle owning the allocator, name pool, item heap, type registry, optional features and resource resolver. One call at a time; every other handle belongs to one processor and must be released before it."
+    },
+    {
+      "name": "value",
+      "type": "sxml_sequence",
+      "threading": "serialized",
+      "phase": "runtime",
+      "jsName": "Value",
+      "kotlinName": "Value",
+      "swiftName": "Value",
+      "subtitle": "XDM 4.0 sequence",
+      "opens": [
+        "sxml_processor_parse_document",
+        "sxml_atomic_item_make",
+        "sxml_xpath_expression_evaluate",
+        "sxml_xquery_query_evaluate",
+        "sxml_xslt_stylesheet_transform",
+        "sxml_schema_validate_node",
+        "sxml_processor_parse_exi_document"
+      ],
+      "closes": "sxml_sequence_release",
+      "outlivedBy": [],
+      "summary": "An owned XDM 4.0 sequence or node handle (document, element, atomic value, map, array, or function) bound to its creating processor."
+    },
+    {
+      "name": "expression",
+      "type": "sxml_xpath_expression",
+      "threading": "serialized",
+      "phase": "build-time",
+      "jsName": "XPathExpression",
+      "kotlinName": "XPathExpression",
+      "swiftName": "XPathExpression",
+      "subtitle": "XPath 4.0",
+      "opens": [
+        "sxml_xpath_expression_create"
+      ],
+      "closes": "sxml_xpath_expression_destroy",
+      "outlivedBy": [],
+      "summary": "A compiled XPath 4.0 expression with fixed static namespaces and external variable declarations, reusable across many context values and bindings on its processor."
+    },
+    {
+      "name": "query",
+      "type": "sxml_xquery_query",
+      "threading": "serialized",
+      "phase": "build-time",
+      "jsName": "XQuery",
+      "kotlinName": "XQuery",
+      "swiftName": "XQuery",
+      "subtitle": "XQuery 4.0",
+      "opens": [
+        "sxml_xquery_query_create"
+      ],
+      "closes": "sxml_xquery_query_destroy",
+      "outlivedBy": [],
+      "summary": "A compiled XQuery 4.0 main module (query or updating expression) holding its prolog output declarations and reusable across evaluations on its processor."
+    },
+    {
+      "name": "stylesheet",
+      "type": "sxml_xslt_stylesheet",
+      "threading": "serialized",
+      "phase": "build-time",
+      "jsName": "Stylesheet",
+      "kotlinName": "Stylesheet",
+      "swiftName": "Stylesheet",
+      "subtitle": "XSLT 4.0",
+      "opens": [
+        "sxml_xslt_stylesheet_create"
+      ],
+      "closes": "sxml_xslt_stylesheet_destroy",
+      "outlivedBy": [],
+      "summary": "A compiled XSLT 4.0 stylesheet with resolved includes, imports, packages, and static parameters, reusable across transformations on its processor."
+    },
+    {
+      "name": "schema",
+      "type": "sxml_schema",
+      "threading": "serialized",
+      "phase": "build-time",
+      "jsName": "Schema",
+      "kotlinName": "Schema",
+      "swiftName": "Schema",
+      "subtitle": "XSD 1.1",
+      "opens": [
+        "sxml_schema_create"
+      ],
+      "closes": "sxml_schema_destroy",
+      "outlivedBy": [],
+      "summary": "A compiled XSD 1.1 schema used for document validation and schema-informed EXI encoding or decoding on its processor."
+    },
+    {
+      "name": "schematron",
+      "type": "sxml_schematron",
+      "threading": "serialized",
+      "phase": "build-time",
+      "jsName": "Schematron",
+      "kotlinName": "Schematron",
+      "swiftName": "Schematron",
+      "subtitle": "ISO Schematron",
+      "opens": [
+        "sxml_schematron_create"
+      ],
+      "closes": "sxml_schematron_destroy",
+      "outlivedBy": [],
+      "summary": "A compiled ISO Schematron 2025 rule set bound to a phase and schema parameters, producing structured JSON findings and optional SVRL reports."
+    },
+    {
+      "name": "bundle",
+      "type": "sxml_bundle",
+      "threading": "shared",
+      "phase": "runtime",
+      "jsName": "Bundle",
+      "kotlinName": "Bundle",
+      "swiftName": "SxmlBundle",
+      "subtitle": "Application bundles",
+      "opens": [
+        "sxml_bundle_open"
+      ],
+      "closes": "sxml_bundle_destroy",
+      "outlivedBy": [],
+      "summary": "An immutable multi-language SXML application bundle (.fast) whose first entry is fast.xml. Safe to read and mount concurrently across processors."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "xpath-select-text",
+      "summary": "Evaluate an XPath 4.0 path expression against a parsed document.",
+      "features": [],
+      "documents": [
+        {
+          "uri": "http:\/\/example.org\/order.xml",
+          "text": "<order id=\"42\"><item qty=\"2\">bolt<\/item><item qty=\"3\">nut<\/item><\/order>"
+        }
+      ],
+      "resources": [],
+      "step": {
+        "kind": "xpath",
+        "text": "sum(\/order\/item\/@qty)"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "5"
+      }
+    },
+    {
+      "id": "xpath-static-error",
+      "summary": "Report XPST0003 on malformed XPath syntax.",
+      "features": [],
+      "documents": [],
+      "resources": [],
+      "step": {
+        "kind": "xpath",
+        "text": "1 +"
+      },
+      "expect": {
+        "status": "SXML_STATUS_STATIC_ERROR",
+        "code": "err:XPST0003"
+      }
+    },
+    {
+      "id": "xquery-flwor-map",
+      "summary": "Evaluate an XQuery 4.0 FLWOR expression returning text.",
+      "features": [],
+      "documents": [
+        {
+          "uri": "http:\/\/example.org\/jobs.xml",
+          "text": "<jobs><job status=\"done\">a<\/job><job status=\"queued\">b<\/job><job status=\"queued\">c<\/job><\/jobs>"
+        }
+      ],
+      "resources": [],
+      "step": {
+        "kind": "xquery",
+        "text": "declare option output:method \"text\"; string-join(for $j in \/jobs\/job[@status = \"queued\"] order by $j return string($j), \",\")"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "b,c"
+      }
+    },
+    {
+      "id": "xquery-graph-toposort",
+      "summary": "Pre-bound graph: prefix runs graph:topological-sort without explicit namespace declarations.",
+      "features": [
+        "graph"
+      ],
+      "documents": [],
+      "resources": [],
+      "step": {
+        "kind": "xquery",
+        "text": "declare option output:method \"text\"; string-join(graph:topological-sort({\"a\": (\"b\", \"c\"), \"b\": \"d\", \"c\": \"d\", \"d\": ()}), \"-\")"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "a-b-c-d"
+      }
+    },
+    {
+      "id": "xquery-lex-mode-stack",
+      "summary": "Pre-bound lex: prefix preserves nested mode stacks across lex:next steps.",
+      "features": [
+        "lex"
+      ],
+      "documents": [],
+      "resources": [],
+      "step": {
+        "kind": "xquery",
+        "text": "declare option output:method \"text\";\nlet $lexer := lex:compile({\n  \"modes\": {\n    \"default\": [{ \"kind\": \"open\", \"pattern\": \"\"\"\", \"push\": \"str\" }, { \"kind\": \"id\", \"pattern\": \"[a-z]+\" }],\n    \"str\": [{ \"kind\": \"close\", \"pattern\": \"\"\"\", \"pop\": true() }, { \"kind\": \"ch\", \"pattern\": \"[^\"\"]+\" }]\n  }\n})\nlet $s1 := lex:next($lexer, \"\"\"hi\"\"\", 1)\nlet $s2 := lex:next($lexer, \"\"\"hi\"\"\", $s1?next-offset, { \"mode-stack\": $s1?mode-stack })\nlet $s3 := lex:next($lexer, \"\"\"hi\"\"\", $s2?next-offset, { \"mode-stack\": $s2?mode-stack })\nreturn string-join(($s1?mode-stack?*, \"|\", $s2?value, \"|\", $s3?mode), \"\")"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "defaultstr|hi|default"
+      }
+    },
+    {
+      "id": "xquery-resolver-doc",
+      "summary": "Resolve fn:doc through the host resolver with kind xml-document.",
+      "features": [],
+      "documents": [],
+      "resources": [
+        {
+          "kind": "xml-document",
+          "uri": "http:\/\/example.org\/note.xml",
+          "text": "<note>hello<\/note>"
+        }
+      ],
+      "step": {
+        "kind": "xquery",
+        "text": "declare option output:method \"text\"; string(doc(\"note.xml\")\/note)",
+        "baseUri": "http:\/\/example.org\/"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "hello"
+      }
+    },
+    {
+      "id": "xquery-resolver-text",
+      "summary": "Resolve fn:unparsed-text through the host resolver with kind text.",
+      "features": [],
+      "documents": [],
+      "resources": [
+        {
+          "kind": "text",
+          "uri": "http:\/\/example.org\/greeting.txt",
+          "text": "hello world"
+        }
+      ],
+      "step": {
+        "kind": "xquery",
+        "text": "declare option output:method \"text\"; upper-case(unparsed-text(\"greeting.txt\"))",
+        "baseUri": "http:\/\/example.org\/"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "HELLO WORLD"
+      }
+    },
+    {
+      "id": "xquery-missing-doc-fodc0002",
+      "summary": "Raise FODC0002 when the host resolver returns not-available for fn:doc.",
+      "features": [],
+      "documents": [],
+      "resources": [],
+      "step": {
+        "kind": "xquery",
+        "text": "doc(\"missing.xml\")",
+        "baseUri": "http:\/\/example.org\/"
+      },
+      "expect": {
+        "status": "SXML_STATUS_DYNAMIC_ERROR",
+        "code": "err:FODC0002"
+      }
+    },
+    {
+      "id": "xslt-transform-text",
+      "summary": "Transform a document with an XSLT 4.0 stylesheet serialized as text.",
+      "features": [],
+      "documents": [
+        {
+          "uri": "http:\/\/example.org\/items.xml",
+          "text": "<items><item>x<\/item><item>y<\/item><\/items>"
+        }
+      ],
+      "resources": [],
+      "step": {
+        "kind": "transform",
+        "text": "<xsl:stylesheet version=\"4.0\" xmlns:xsl=\"http:\/\/www.w3.org\/1999\/XSL\/Transform\"><xsl:output method=\"text\"\/><xsl:template match=\"\/items\"><xsl:value-of select=\"item\" separator=\":\"\/><\/xsl:template><\/xsl:stylesheet>"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "x:y"
+      }
+    },
+    {
+      "id": "xsd-validate-valid",
+      "summary": "Validate a conforming document against an XSD 1.1 schema.",
+      "features": [],
+      "documents": [
+        {
+          "uri": "http:\/\/example.org\/count.xml",
+          "text": "<count>7<\/count>"
+        }
+      ],
+      "resources": [],
+      "step": {
+        "kind": "validate",
+        "text": "<xs:schema xmlns:xs=\"http:\/\/www.w3.org\/2001\/XMLSchema\"><xs:element name=\"count\" type=\"xs:integer\"\/><\/xs:schema>",
+        "mode": "strict"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "validity": "valid"
+      }
+    },
+    {
+      "id": "xsd-validate-invalid",
+      "summary": "Report invalid when a document violates an XSD 1.1 datatype.",
+      "features": [],
+      "documents": [
+        {
+          "uri": "http:\/\/example.org\/count.xml",
+          "text": "<count>abc<\/count>"
+        }
+      ],
+      "resources": [],
+      "step": {
+        "kind": "validate",
+        "text": "<xs:schema xmlns:xs=\"http:\/\/www.w3.org\/2001\/XMLSchema\"><xs:element name=\"count\" type=\"xs:integer\"\/><\/xs:schema>",
+        "mode": "strict"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "validity": "invalid"
+      }
+    },
+    {
+      "id": "schematron-validate-failed-assert",
+      "summary": "Report valid=false when an ISO Schematron assertion fails.",
+      "features": [],
+      "documents": [
+        {
+          "uri": "http:\/\/example.org\/invoice.xml",
+          "text": "<invoice total=\"10\"><line amount=\"4\"\/><line amount=\"3\"\/><\/invoice>"
+        }
+      ],
+      "resources": [],
+      "step": {
+        "kind": "schematron",
+        "text": "<sch:schema xmlns:sch=\"http:\/\/purl.oclc.org\/dsdl\/schematron\"><sch:pattern><sch:rule context=\"invoice\"><sch:assert test=\"xs:integer(@total) = sum(line\/@amount)\" id=\"sum\">Total must match lines.<\/sch:assert><\/sch:rule><\/sch:pattern><\/sch:schema>"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "valid": false
+      }
+    },
+    {
+      "id": "exi-roundtrip-bit-packed",
+      "summary": "Round-trip an XML document through bit-packed EXI encoding and parsing.",
+      "features": [
+        "exi"
+      ],
+      "documents": [
+        {
+          "uri": "http:\/\/example.org\/msg.xml",
+          "text": "<msg kind=\"ok\">ping<\/msg>"
+        }
+      ],
+      "resources": [],
+      "step": {
+        "kind": "exi-roundtrip",
+        "text": "",
+        "alignment": "bit-packed"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "<msg kind=\"ok\">ping<\/msg>"
+      }
+    },
+    {
+      "id": "bundle-run-xquery",
+      "summary": "Write, open, and run an XQuery bundle whose entrypoint imports a library module from the bundle",
+      "features": [],
+      "documents": [],
+      "resources": [],
+      "step": {
+        "kind": "bundle-run",
+        "text": "\n        module namespace m = 'urn:demo:math'; declare function m:triple($n) { $n * 3 };\n        import module namespace m = 'urn:demo:math' at 'fast:\/\/demo\/lib\/math.xqm'; m:triple(7)\n      ",
+        "entrypointUri": "fast:\/\/demo\/main.xq",
+        "entrypointLanguage": "xquery",
+        "entries": [
+          {
+            "path": "lib\/math.xqm",
+            "uri": "fast:\/\/demo\/lib\/math.xqm",
+            "kind": "xquery",
+            "encoding": "raw",
+            "text": "module namespace m = 'urn:demo:math'; declare function m:triple($n) { $n * 3 };"
+          },
+          {
+            "path": "main.xq",
+            "uri": "fast:\/\/demo\/main.xq",
+            "kind": "xquery",
+            "encoding": "raw",
+            "text": "import module namespace m = 'urn:demo:math' at 'fast:\/\/demo\/lib\/math.xqm'; m:triple(7)"
+          }
+        ]
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "21"
+      }
+    },
+    {
+      "id": "bundle-run-xslt-empty",
+      "summary": "Run an XSLT bundle entry that returns an empty sequence () rather than an empty array",
+      "features": [],
+      "documents": [
+        {
+          "uri": "urn:sxml:test:empty-doc",
+          "text": "<root\/>"
+        }
+      ],
+      "resources": [],
+      "step": {
+        "kind": "bundle-run",
+        "text": "\n        <xsl:stylesheet version=\"4.0\" xmlns:xsl=\"http:\/\/www.w3.org\/1999\/XSL\/Transform\"><xsl:template match=\"\/\"><xsl:sequence select=\"()\"\/><\/xsl:template><\/xsl:stylesheet>\n      ",
+        "entrypointUri": "fast:\/\/demo\/empty.xsl",
+        "entrypointLanguage": "xslt",
+        "entries": [
+          {
+            "path": "empty.xsl",
+            "uri": "fast:\/\/demo\/empty.xsl",
+            "kind": "xslt",
+            "encoding": "raw",
+            "text": "<xsl:stylesheet version=\"4.0\" xmlns:xsl=\"http:\/\/www.w3.org\/1999\/XSL\/Transform\"><xsl:template match=\"\/\"><xsl:sequence select=\"()\"\/><\/xsl:template><\/xsl:stylesheet>"
+          }
+        ]
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": ""
+      }
+    },
+    {
+      "id": "stream-xpath-sink-chunks",
+      "summary": "Serialize a result into an output sink a chunk at a time; the sink is closed after the last chunk.",
+      "features": [],
+      "documents": [],
+      "resources": [],
+      "step": {
+        "kind": "xpath",
+        "text": "string-join((1 to 12) ! string(), \"-\")"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "1-2-3-4-5-6-7-8-9-10-11-12",
+        "sink": "close",
+        "writtenChunkCount": 7
+      },
+      "outputChunkByteCount": 4,
+      "expectedFailures": {
+        "javascript": "its scenario runner does not drive output sinks and chunk sources yet",
+        "swift": "its scenario runner does not drive output sinks and chunk sources yet",
+        "kotlin": "its scenario runner does not drive output sinks and chunk sources yet"
+      },
+      "sink": {}
+    },
+    {
+      "id": "stream-xquery-sink-output-declarations",
+      "summary": "Serialize a query's result into an output sink with the query's output declarations.",
+      "features": [],
+      "documents": [],
+      "resources": [],
+      "step": {
+        "kind": "xquery",
+        "text": "declare option output:method \"xml\"; declare option output:omit-xml-declaration \"yes\"; <a>{(1 to 3) ! <b>{.}<\/b>}<\/a>"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "<a><b>1<\/b><b>2<\/b><b>3<\/b><\/a>",
+        "sink": "close",
+        "writtenChunkCount": 7
+      },
+      "outputChunkByteCount": 5,
+      "expectedFailures": {
+        "javascript": "its scenario runner does not drive output sinks and chunk sources yet",
+        "swift": "its scenario runner does not drive output sinks and chunk sources yet",
+        "kotlin": "its scenario runner does not drive output sinks and chunk sources yet"
+      },
+      "sink": {}
+    },
+    {
+      "id": "stream-sink-aborted-on-failure",
+      "summary": "Abort the output sink, and fail with the serialization error, when the value cannot be serialized.",
+      "features": [],
+      "documents": [],
+      "resources": [],
+      "step": {
+        "kind": "xquery",
+        "text": "map { \"a\": 1 }"
+      },
+      "expect": {
+        "status": "SXML_STATUS_DYNAMIC_ERROR",
+        "code": "err:SENR0001",
+        "sink": "abort"
+      },
+      "outputChunkByteCount": 64,
+      "expectedFailures": {
+        "javascript": "its scenario runner does not drive output sinks and chunk sources yet",
+        "swift": "its scenario runner does not drive output sinks and chunk sources yet",
+        "kotlin": "its scenario runner does not drive output sinks and chunk sources yet"
+      },
+      "sink": {}
+    },
+    {
+      "id": "stream-sink-failure-stops-the-call",
+      "summary": "Stop the call at the write that fails: the binding rethrows what its sink threw, and C sees the sink's status.",
+      "features": [],
+      "documents": [],
+      "resources": [],
+      "step": {
+        "kind": "xpath",
+        "text": "string-join((1 to 12) ! string(), \"-\")"
+      },
+      "expect": {
+        "status": "SXML_STATUS_INPUT_OUTPUT_FAILED",
+        "sink": "abort",
+        "writtenChunkCount": 2,
+        "thrown": "sink"
+      },
+      "outputChunkByteCount": 4,
+      "expectedFailures": {
+        "javascript": "its scenario runner does not drive output sinks and chunk sources yet",
+        "swift": "its scenario runner does not drive output sinks and chunk sources yet",
+        "kotlin": "its scenario runner does not drive output sinks and chunk sources yet"
+      },
+      "sink": {
+        "failAt": 2
+      }
+    },
+    {
+      "id": "stream-result-documents-to-sinks",
+      "summary": "Write the principal result and each xsl:result-document to its own sink, in the order they complete.",
+      "features": [],
+      "documents": [
+        {
+          "uri": "http:\/\/example.org\/in.xml",
+          "text": "<in\/>"
+        }
+      ],
+      "resources": [],
+      "step": {
+        "kind": "transform",
+        "text": "<xsl:stylesheet version=\"4.0\" xmlns:xsl=\"http:\/\/www.w3.org\/1999\/XSL\/Transform\"><xsl:output omit-xml-declaration=\"yes\"\/><xsl:template match=\"\/\"><main\/><xsl:for-each select=\"1 to 2\"><xsl:result-document href=\"part{.}.xml\" omit-xml-declaration=\"yes\"><part n=\"{.}\"\/><\/xsl:result-document><\/xsl:for-each><\/xsl:template><\/xsl:stylesheet>",
+        "baseOutputUri": "http:\/\/example.org\/out\/main.xml"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "<main\/>",
+        "sink": "close",
+        "resultDocuments": [
+          {
+            "uri": "http:\/\/example.org\/out\/part1.xml",
+            "sink": "close",
+            "output": "<part n=\"1\"\/>"
+          },
+          {
+            "uri": "http:\/\/example.org\/out\/part2.xml",
+            "sink": "close",
+            "output": "<part n=\"2\"\/>"
+          }
+        ]
+      },
+      "outputChunkByteCount": 4,
+      "resultDocumentSinks": true,
+      "expectedFailures": {
+        "javascript": "its scenario runner does not drive output sinks and chunk sources yet",
+        "swift": "its scenario runner does not drive output sinks and chunk sources yet",
+        "kotlin": "its scenario runner does not drive output sinks and chunk sources yet"
+      },
+      "sink": {}
+    },
+    {
+      "id": "stream-result-document-abandoned",
+      "summary": "Abort the sink of the result document that is open when the transformation fails, and the principal sink.",
+      "features": [],
+      "documents": [
+        {
+          "uri": "http:\/\/example.org\/in.xml",
+          "text": "<in\/>"
+        }
+      ],
+      "resources": [],
+      "step": {
+        "kind": "transform",
+        "text": "<xsl:stylesheet version=\"4.0\" xmlns:xsl=\"http:\/\/www.w3.org\/1999\/XSL\/Transform\"><xsl:output omit-xml-declaration=\"yes\"\/><xsl:template match=\"\/\"><main\/><xsl:result-document href=\"good.xml\" omit-xml-declaration=\"yes\"><good\/><\/xsl:result-document><xsl:result-document href=\"bad.xml\" method=\"xml\" build-tree=\"no\"><xsl:sequence select=\"map { 'a': 1 }\"\/><\/xsl:result-document><\/xsl:template><\/xsl:stylesheet>",
+        "baseOutputUri": "http:\/\/example.org\/out\/main.xml"
+      },
+      "expect": {
+        "status": "SXML_STATUS_DYNAMIC_ERROR",
+        "code": "err:SENR0001",
+        "sink": "abort",
+        "resultDocuments": [
+          {
+            "uri": "http:\/\/example.org\/out\/good.xml",
+            "sink": "close",
+            "output": "<good\/>"
+          },
+          {
+            "uri": "http:\/\/example.org\/out\/bad.xml",
+            "sink": "abort"
+          }
+        ]
+      },
+      "outputChunkByteCount": 4,
+      "resultDocumentSinks": true,
+      "expectedFailures": {
+        "javascript": "its scenario runner does not drive output sinks and chunk sources yet",
+        "swift": "its scenario runner does not drive output sinks and chunk sources yet",
+        "kotlin": "its scenario runner does not drive output sinks and chunk sources yet"
+      },
+      "sink": {}
+    },
+    {
+      "id": "stream-chunk-source-document",
+      "summary": "Read an XML document a resolver answers as chunks of three bytes.",
+      "features": [],
+      "documents": [],
+      "resources": [
+        {
+          "kind": "xml-document",
+          "uri": "http:\/\/example.org\/r.xml",
+          "text": "<r><i>1<\/i><i>2<\/i><i>3<\/i><\/r>",
+          "chunkByteCount": 3
+        }
+      ],
+      "step": {
+        "kind": "xquery",
+        "text": "declare option output:method \"text\"; string-join(doc(\"r.xml\")\/\/i)",
+        "baseUri": "http:\/\/example.org\/"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "123"
+      },
+      "expectedFailures": {
+        "javascript": "its scenario runner does not drive output sinks and chunk sources yet",
+        "swift": "its scenario runner does not drive output sinks and chunk sources yet",
+        "kotlin": "its scenario runner does not drive output sinks and chunk sources yet"
+      }
+    },
+    {
+      "id": "stream-chunk-source-text",
+      "summary": "Read a text resource a resolver answers as chunks whole.",
+      "features": [],
+      "documents": [],
+      "resources": [
+        {
+          "kind": "text",
+          "uri": "http:\/\/example.org\/greeting.txt",
+          "text": "hello world",
+          "chunkByteCount": 2
+        }
+      ],
+      "step": {
+        "kind": "xquery",
+        "text": "declare option output:method \"text\"; upper-case(unparsed-text(\"greeting.txt\"))",
+        "baseUri": "http:\/\/example.org\/"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "HELLO WORLD"
+      },
+      "expectedFailures": {
+        "javascript": "its scenario runner does not drive output sinks and chunk sources yet",
+        "swift": "its scenario runner does not drive output sinks and chunk sources yet",
+        "kotlin": "its scenario runner does not drive output sinks and chunk sources yet"
+      }
+    },
+    {
+      "id": "stream-chunk-source-failure-stops-the-call",
+      "summary": "Stop the call when reading a chunk source fails: the binding rethrows what its source threw.",
+      "features": [],
+      "documents": [],
+      "resources": [
+        {
+          "kind": "xml-document",
+          "uri": "http:\/\/example.org\/r.xml",
+          "text": "<r><i>1<\/i><i>2<\/i><i>3<\/i><\/r>",
+          "chunkByteCount": 4,
+          "failAfterChunks": 1
+        }
+      ],
+      "step": {
+        "kind": "xquery",
+        "text": "doc(\"r.xml\")",
+        "baseUri": "http:\/\/example.org\/"
+      },
+      "expect": {
+        "status": "SXML_STATUS_INPUT_OUTPUT_FAILED",
+        "thrown": "source"
+      },
+      "expectedFailures": {
+        "javascript": "its scenario runner does not drive output sinks and chunk sources yet",
+        "swift": "its scenario runner does not drive output sinks and chunk sources yet",
+        "kotlin": "its scenario runner does not drive output sinks and chunk sources yet"
+      }
+    },
+    {
+      "id": "stream-streamed-source",
+      "summary": "Stream a principal source a resolver answers as chunks through a streamable mode.",
+      "features": [],
+      "documents": [],
+      "resources": [
+        {
+          "kind": "xml-document",
+          "uri": "http:\/\/example.org\/r.xml",
+          "text": "<r><i>1<\/i><i>2<\/i><i>3<\/i><\/r>",
+          "chunkByteCount": 5
+        }
+      ],
+      "step": {
+        "kind": "transform",
+        "text": "<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"http:\/\/www.w3.org\/1999\/XSL\/Transform\"><xsl:mode streamable=\"yes\"\/><xsl:output method=\"text\"\/><xsl:template match=\"\/\"><xsl:value-of select=\"count(r\/i)\"\/><\/xsl:template><\/xsl:stylesheet>",
+        "streamedSource": "http:\/\/example.org\/r.xml"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "3"
+      },
+      "expectedFailures": {
+        "javascript": "its scenario runner does not drive output sinks and chunk sources yet",
+        "swift": "its scenario runner does not drive output sinks and chunk sources yet",
+        "kotlin": "its scenario runner does not drive output sinks and chunk sources yet"
+      }
+    }
+  ]
+}
+

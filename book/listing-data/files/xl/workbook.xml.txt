@@ -1,0 +1,15 @@
+<m:workbook xmlns:m="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <m:sheets>
+    <m:sheet xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" name="Loan" sheetId="1" r:id="rId1"/>
+  </m:sheets>
+  <m:definedNames>
+    <m:definedName name="Principal">Loan!$B$2</m:definedName>
+    <m:definedName name="AnnualRate">Loan!$B$3</m:definedName>
+    <m:definedName name="TermMonths">Loan!$B$4</m:definedName>
+    <m:definedName name="MonthlyExtra">Loan!$B$5</m:definedName>
+    <m:definedName name="ScheduledPayment">Loan!$D$2</m:definedName>
+    <m:definedName name="PayoffMonth">Loan!$D$3</m:definedName>
+    <m:definedName name="TotalInterest">Loan!$D$4</m:definedName>
+  </m:definedNames>
+  <m:calcPr fullCalcOnLoad="1"/>
+</m:workbook>

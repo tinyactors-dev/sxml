@@ -1,0 +1,172 @@
+{
+  "structures": {
+    "title": "W3C XML Schema Definition Language (XSD) 1.1 Part 1: Structures",
+    "status": "W3C Recommendation 5 April 2012",
+    "original": "https:\/\/www.w3.org\/TR\/2012\/REC-xmlschema11-1-20120405\/",
+    "sections": [
+      {
+        "id": "abstract",
+        "title": "Abstract"
+      },
+      {
+        "id": "status",
+        "title": "Status of this Document"
+      },
+      {
+        "id": "intro",
+        "title": "1 Introduction"
+      },
+      {
+        "id": "concepts",
+        "title": "2 Conceptual Framework"
+      },
+      {
+        "id": "components",
+        "title": "3 Schema Component Details"
+      },
+      {
+        "id": "composition",
+        "title": "4 Schemas and Namespaces: Access and Composition"
+      },
+      {
+        "id": "conformance",
+        "title": "5 Schemas and Schema-validity Assessment"
+      },
+      {
+        "id": "normative-schemaSchema",
+        "title": "A Schema for Schema Documents (Structures) (normative)"
+      },
+      {
+        "id": "outcomes",
+        "title": "B Outcome Tabulations (normative)"
+      },
+      {
+        "id": "var_terminology",
+        "title": "C Terminology for implementation-defined features (normative)"
+      },
+      {
+        "id": "infoset",
+        "title": "D Required Information Set Items and Properties (normative)"
+      },
+      {
+        "id": "impl-def-dep-list",
+        "title": "E Checklists of implementation-defined and implementation-dependent features (normative)"
+      },
+      {
+        "id": "composition-xslts",
+        "title": "F Stylesheets for Composing Schema Documents (Normative)"
+      },
+      {
+        "id": "changes",
+        "title": "G Changes since version 1.0 (non-normative)"
+      },
+      {
+        "id": "normative-glossary",
+        "title": "H Glossary (non-normative)"
+      },
+      {
+        "id": "nonnormative-schemaDTD",
+        "title": "I DTD for Schemas (non-normative)"
+      },
+      {
+        "id": "non-ambig",
+        "title": "J Analysis of the Unique Particle Attribution Constraint (non-normative)"
+      },
+      {
+        "id": "nonnormative-language-ids",
+        "title": "K XSD Language Identifiers (non-normative)"
+      },
+      {
+        "id": "biblio",
+        "title": "L References"
+      },
+      {
+        "id": "acknowledgments",
+        "title": "M Acknowledgements (non-normative)"
+      }
+    ]
+  },
+  "datatypes": {
+    "title": "W3C XML Schema Definition Language (XSD) 1.1 Part 2: Datatypes",
+    "status": "W3C Recommendation 5 April 2012",
+    "original": "https:\/\/www.w3.org\/TR\/2012\/REC-xmlschema11-2-20120405\/",
+    "sections": [
+      {
+        "id": "abstract",
+        "title": "Abstract"
+      },
+      {
+        "id": "status",
+        "title": "Status of this Document"
+      },
+      {
+        "id": "Intro",
+        "title": "1 Introduction"
+      },
+      {
+        "id": "typesystem",
+        "title": "2 Datatype System"
+      },
+      {
+        "id": "built-in-datatypes",
+        "title": "3 Built-in Datatypes and Their Definitions"
+      },
+      {
+        "id": "datatype-components",
+        "title": "4 Datatype components"
+      },
+      {
+        "id": "conformance",
+        "title": "5 Conformance"
+      },
+      {
+        "id": "schema",
+        "title": "A Schema for Schema Documents (Datatypes) (normative)"
+      },
+      {
+        "id": "dtd-for-datatypeDefs",
+        "title": "B DTD for Datatype Definitions (non-normative)"
+      },
+      {
+        "id": "prim.nxsd",
+        "title": "C Illustrative XML representations for the built-in simple type definitions"
+      },
+      {
+        "id": "constructedValueSpaces",
+        "title": "D Built-up Value Spaces"
+      },
+      {
+        "id": "ap-funcDefs",
+        "title": "E Function Definitions"
+      },
+      {
+        "id": "sec-datatypes-and-facets",
+        "title": "F Datatypes and Facets"
+      },
+      {
+        "id": "regexs",
+        "title": "G Regular Expressions"
+      },
+      {
+        "id": "idef-idep",
+        "title": "H Implementation-defined and implementation-dependent features (normative)"
+      },
+      {
+        "id": "changes",
+        "title": "I Changes since version 1.0"
+      },
+      {
+        "id": "normative-glossary",
+        "title": "J Glossary (non-normative)"
+      },
+      {
+        "id": "biblio",
+        "title": "K References"
+      },
+      {
+        "id": "acknowledgments",
+        "title": "L Acknowledgements (non-normative)"
+      }
+    ]
+  }
+}

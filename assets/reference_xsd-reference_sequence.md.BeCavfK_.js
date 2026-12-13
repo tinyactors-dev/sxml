@@ -1,0 +1,16 @@
+import{C as o,o as s,c,a2 as t,E as d}from"./chunks/framework.BQHtOixh.js";const m=JSON.parse('{"title":"xs:sequence","description":"","frontmatter":{"title":"xs:sequence"},"headers":[],"relativePath":"reference/xsd-reference/sequence.md","filePath":"reference/xsd-reference/sequence.md"}'),i={name:"reference/xsd-reference/sequence.md"},p=Object.assign(i,{setup(l){const a={engine:"xsd",program:`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="order">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="item" type="xs:string"/>
+        <xs:element name="quantity" type="xs:positiveInteger"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>`,inputXml:`<order>
+  <item>Tea</item>
+  <quantity>2</quantity>
+</order>`,inlineResources:{}},n=`<order>
+  <quantity>2</quantity>
+  <item>Tea</item>
+</order>`;return(u,e)=>{const r=o("BookExercise");return s(),c("div",null,[e[0]||(e[0]=t('<h1 id="xs-sequence" tabindex="-1">xs:sequence <a class="header-anchor" href="#xs-sequence" aria-label="Permalink to &quot;xs:sequence&quot;">​</a></h1><p>Require child elements to appear in a given order.</p><p><a href="/reference/xsd-reference/">XSD reference</a></p><h2 id="when-to-use-it" tabindex="-1">When to use it <a class="header-anchor" href="#when-to-use-it" aria-label="Permalink to &quot;When to use it&quot;">​</a></h2><p>Use <code>xs:sequence</code> in a complex type to describe a list of children in order. Each member occurs once by default. Set <code>minOccurs=&quot;0&quot;</code> to make a member optional or <code>maxOccurs</code> to allow repeats.</p><h2 id="try-it" tabindex="-1">Try it <a class="header-anchor" href="#try-it" aria-label="Permalink to &quot;Try it&quot;">​</a></h2><p>The schema expects an item followed by a quantity. The invalid preset swaps them. Delete the quantity to see a different error.</p>',7)),d(r,{config:a,"alternate-xml":n,expanded:""}),e[1]||(e[1]=t('<h2 id="child-elements" tabindex="-1">Child elements <a class="header-anchor" href="#child-elements" aria-label="Permalink to &quot;Child elements&quot;">​</a></h2><p>The schema&#39;s child model uses <code>?</code> for optional, <code>*</code> for zero or more, and <code>+</code> for one or more.</p><div class="language-text vp-adaptive-theme"><button title="Copy Code" class="copy"></button><span class="lang">text</span><pre class="shiki shiki-themes github-light github-dark vp-code" tabindex="0"><code><span class="line"><span>(annotation?, (element | group | choice | sequence | any)*)</span></span></code></pre></div><h2 id="schema-attributes" tabindex="-1">Schema attributes <a class="header-anchor" href="#schema-attributes" aria-label="Permalink to &quot;Schema attributes&quot;">​</a></h2><table tabindex="0"><thead><tr><th>Attribute</th><th>Value</th><th>Default</th></tr></thead><tbody><tr><td><code>id</code></td><td><code>ID</code></td><td>—</td></tr><tr><td><code>maxOccurs</code></td><td><code>(nonNegativeInteger | unbounded)</code></td><td><code>1</code></td></tr><tr><td><code>minOccurs</code></td><td><code>nonNegativeInteger</code></td><td><code>1</code></td></tr></tbody></table><p>W3C XSD 1.1 Structures · <a href="/reference/standards/xsd-1.1/structures#element-sequence">3.8 Model Groups</a></p>',6))])}}});export{m as __pageData,p as default};

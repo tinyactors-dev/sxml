@@ -1,0 +1,1 @@
+{"code":"typedef int score;\n\nscore twice_plus_one(score x) {\n    return x * 2 + 1;\n}\n","palette":["var(--code-token-keyword)","var(--code-token-function)","var(--code-token-constant)"],"highlights":[[0,7,0],[8,11,0],[26,40,1],[56,62,0],[65,66,0],[67,68,2],[69,70,0],[71,72,2]]}
