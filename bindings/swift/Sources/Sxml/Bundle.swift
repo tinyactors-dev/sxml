@@ -245,6 +245,7 @@ extension Processor {
     {
         try enter()
         var scratch = Scratch(processor: handle)
+        defer { scratch.release() }
         var made: [Value] = []
         let contextValue: Value? = try context.map { try input($0, made: &made) }
         var request = sxml_host_bundle_run_request(
