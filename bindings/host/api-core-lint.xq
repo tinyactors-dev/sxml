@@ -2,7 +2,9 @@
    as clang reads it (api-describe.mjs, one c-api/1 JSON file per header):
    every function with its header, return and parameters, every type with its
    kind and fields, and every crossing consistent with its C type. A header
-   change that api.xml does not follow fails here. :)
+   change that api.xml does not follow fails here. An entry reviewed against
+   the header's comments (no seeded attribute) states everything: who owns each
+   handle, counted value and output, and how long each input and view lives. :)
 declare default element namespace "https://www.tinyactors.dev/ns/sxml/api";
 declare option Q{http://www.w3.org/2010/xslt-xquery-serialization}method "text";
 (: Space-separated paths to the c-api/1 JSON descriptions of include/sxml/*.h. :)
@@ -55,6 +57,10 @@ declare function local:crossing($what as xs:string, $c-type as xs:string, $node 
       $what || ': a counted value crosses as counted, not ' || $crossing
     else if ($crossing = 'struct' and not($base = $core/(struct, interface-operations)/@type)) then
       $what || ': crossing struct needs a struct type, not ' || $c-type
+    else if (empty($node/../@seeded) and $crossing = ('counted', 'handle', 'out') and empty($node/@ownership)) then
+      $what || ': reviewed, but its crossing ' || $crossing || ' states no ownership'
+    else if (empty($node/../@seeded) and $crossing = ('in', 'view') and empty($node/(@lifetime, @until, @kept-by))) then
+      $what || ': reviewed, but its crossing ' || $crossing || ' states no lifetime, until or kept-by'
     else ()
   )
 };
@@ -100,6 +106,7 @@ let $differences := (
 )
 return if (empty($differences)) then
   'api: <core> matches include/sxml/ (' || count($core/function) || ' functions, ' ||
-  count($core/(* except function)) || ' types)&#10;'
+  count($core/(* except function)) || ' types, ' || count($core/*[empty(@seeded)]) || ' reviewed)&#10;'
 else error(QName('', 'API'), 'api.xml <core> differs from include/sxml/:&#10;  ' ||
   string-join($differences, '&#10;  '))
+

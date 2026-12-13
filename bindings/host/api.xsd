@@ -63,7 +63,7 @@
       <xs:assert test="count(scenarios/scenario/@id) = count(distinct-values(scenarios/scenario/@id))"/>
       <xs:assert test="every $c in .//h:code[matches(., '^sxml_host_\w+$')] satisfies $c = (types/*/@name, operations/operation/@name)"/>
       <xs:assert test="every $s in operations/operation/details/status/@code satisfies $s = types/enum[@name = 'sxml_status']/constant/@name"/>
-    <xs:assert test="every $o in core/*/@object satisfies $o = objects/object/@name"/><xs:assert test="every $r in core/(handle, counted)/(@release, @retain) satisfies $r = core/function/@name"/><xs:assert test="every $u in core//@until ! tokenize(.) satisfies $u = core/function/@name"/><xs:assert test="every $k in core//@kept-by satisfies $k = (core/function/@name, core/handle/@type)"/><xs:assert test="every $r in core/function/@receiver satisfies $r = core/(handle, counted)/@type"/><xs:assert test="count(core/function/@name) = count(distinct-values(core/function/@name))"/><xs:assert test="count(core/*[not(self::function)]/@type) = count(distinct-values(core/*[not(self::function)]/@type))"/></xs:complexType>
+    <xs:assert test="every $o in core/*/@object satisfies $o = objects/object/@name"/><xs:assert test="every $r in core/(handle, counted)/(@release, @retain) satisfies $r = core/function/@name"/><xs:assert test="every $u in core//@until ! tokenize(string(.)) satisfies $u = core/function/@name"/><xs:assert test="every $k in core//@kept-by satisfies $k = (core/function/@name, core/handle/@type)"/><xs:assert test="every $r in core/function/@receiver satisfies $r = core/(handle, counted)/@type"/><xs:assert test="count(core/function/@name) = count(distinct-values(core/function/@name))"/><xs:assert test="count(core/*[not(self::function)]/@type) = count(distinct-values(core/*[not(self::function)]/@type))"/></xs:complexType>
   </xs:element>
   <xs:element name="headers">
     <xs:complexType>
@@ -551,7 +551,7 @@
       </xs:element>
     </xs:sequence>
     <xs:attributeGroup ref="core-declaration"/>
-  </xs:complexType><xs:attributeGroup name="core-declaration">
+  <xs:assert test="every $p in field/@present-if satisfies field[@name = $p]/@c-type = '_Bool'"/></xs:complexType><xs:attributeGroup name="core-declaration">
     <xs:attribute name="type" type="c-name" use="required"/>
     <xs:attribute name="header" use="required">
       <xs:annotation>
@@ -579,7 +579,15 @@
         <xs:documentation>The handle or function that keeps a borrowed value past the call.</xs:documentation>
       </xs:annotation>
     </xs:attribute>
-  </xs:attributeGroup><xs:simpleType name="crossing">
+  <xs:attribute name="optional" type="xs:boolean">
+      <xs:annotation>
+        <xs:documentation>The value may be NULL, empty or the null interface: a binding passes nothing for it.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute><xs:attribute name="present-if" type="c-name">
+      <xs:annotation>
+        <xs:documentation>The bool field of the same struct that says whether this field holds a value; a binding makes the pair one optional value.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute></xs:attributeGroup><xs:simpleType name="crossing">
     <xs:restriction base="xs:token">
       <xs:enumeration value="copy"/>
       <xs:enumeration value="in"/>
