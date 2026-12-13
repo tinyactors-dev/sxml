@@ -415,6 +415,17 @@ internal object Native {
 
     @JvmStatic external fun library(request: LibraryRequest)
 
+    /** Runs core function number [function] (CoreFunction) on the frame at
+     *  [frame] (sxml_kotlin_core.c). Returns sxml_call's status; the
+     *  function's own is in the frame. */
+    @JvmStatic external fun coreCall(function: Int, frame: Long): Int
+
+    /** The address of a direct buffer's memory. */
+    @JvmStatic external fun coreAddress(buffer: java.nio.ByteBuffer): Long
+
+    /** A direct buffer over [byteCount] bytes core keeps valid at [address]. */
+    @JvmStatic external fun coreView(address: Long, byteCount: Long): java.nio.ByteBuffer
+
     @JvmStatic external fun processorCreate(request: ProcessorRequest)
 
     @JvmStatic external fun processorDestroy(request: ProcessorRequest)
