@@ -129,6 +129,46 @@ print(try processor.evaluate("map { \"a\": [1, 2] }").serialize(["method": "json
 // {"a":[1,2]}
 ```
 
+## Streaming
+
+The methods that return a string hold the whole output twice: in the
+processor's memory and as the string. For large outputs, write to an
+`OutputSink` instead (D294, D341):
+
+| Method | Writes |
+| --- | --- |
+| `value.serialize(_:to:)`, `processor.serialize(_:options:to:)` | What `serialize(_:)` returns |
+| `query.run(context:variables:...:to:)`, `query.serialize(_:to:)` | What `run` and `serialize` return |
+| `transform(output:)` | The principal result, with delivery `.serialized`; `output` is then nil |
+| `transform(resultDocumentOutput:)` | Each serialized `xsl:result-document`, by its URI; nil gathers it in `resultDocuments` as before |
+
+`OutputSink` is a protocol: `write(_:)`, and optionally `close()` (after
+the output is complete) and `abort(_:)` (when the call fails, or a result
+document is abandoned). `.chunks { chunk in ... }` hands each chunk to a
+closure, and `.stream(outputStream)` writes to an open `OutputStream` and
+closes it at the end:
+
+```swift
+let file = OutputStream(toFileAtPath: "out.xml", append: false)!
+file.open()
+try query.run(to: .stream(file))
+try value.serialize(to: .chunks { chunk in hasher.update(data: chunk) })
+```
+
+The chunks are 64 KiB by default; set `Processor(outputChunkByteCount:)`
+to change that. Each chunk is the sink's own copy. Chunks are cut at byte
+counts, not at characters. A sink runs during the call and must not use
+the processor. If it throws, the call stops and rethrows the same error.
+
+**Input.** A resolver may answer `.xmlDocument` with `.chunks(source)`,
+any `Sequence` of `[UInt8]`, or `Resource.stream(inputStream)`, which sxml
+reads a chunk at a time and closes when done. sxml reads it as it parses.
+A document that XSLT streams is never whole in memory:
+`xsl:source-document streamable="yes"`, or the principal source that
+`transform(streamedSource:)` names, when the initial mode is streamable.
+`fn:doc` and other uses read the chunks whole into the processor, and the
+other resource kinds read them whole first.
+
 ## XQuery
 
 `processor.compileQuery(text, namespaces:, baseURI:)` compiles an XQuery
@@ -429,6 +469,7 @@ it compiles. Separate processors can run in parallel.
 | `Processor.value(_:)` | Swift data as a value |
 | `Processor.serialize(_:options:)` | The same as `value.serialize(options)` |
 | `Value.description`, `Value.serialize(_:)` | The value's text |
+| `serialize(_:to:)`, `run(to:)`, `OutputSink`, `Resource.chunks` | Output and input a chunk at a time (see Streaming) |
 | `UpdateSink`, `UpdatedTree`, `PutDocument`, `Message` | What a call delivers after it |
 | `TransformResult`, `ResultDocument`, `ValidationResult`, `SchemaReport` | Results of a transformation and a validation |
 | `SxmlError`, `SchemaError`, `SxmlUsageError` | The errors that the package throws |

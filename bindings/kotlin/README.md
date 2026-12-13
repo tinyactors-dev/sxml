@@ -122,6 +122,44 @@ book.serialize(mapOf("method" to "xml", "indent" to true, "omitXmlDeclaration" t
 processor.evaluate("map { \"a\": [1, 2] }").serialize(mapOf("method" to "json")) // {"a":[1,2]}
 ```
 
+## Streaming
+
+The methods that return a string hold the whole output twice: in the
+processor's memory and as the string. For large outputs, write to an
+`OutputSink` instead (D294, D341):
+
+| Method | Writes |
+| --- | --- |
+| `value.serializeTo(options, sink)`, `processor.serializeTo(value, options, sink)` | What `serialize(options)` returns |
+| `query.runTo(context, variables, ..., sink)`, `query.serializeTo(value, sink)` | What `run` and `serialize` return |
+| `transform(output = sink)` | The principal result, with delivery `SERIALIZED`; `output` is then null |
+| `transform(resultDocumentOutput = { uri -> sink })` | Each serialized `xsl:result-document`; null gathers it in `resultDocuments` as before |
+
+`OutputSink` is a `fun interface`: `write(chunk)`, and optionally
+`close()` (after the output is complete) and `abort(cause)` (when the
+call fails, or a result document is abandoned). A lambda is a sink, and
+`outputStream.asOutputSink()` writes to a stream and closes it at the end:
+
+```kotlin
+File("out.xml").outputStream().use { file -> query.runTo(sink = file.asOutputSink()) }
+value.serializeTo { chunk -> digest.update(chunk) }
+```
+
+The chunks are 64 KiB by default; set `Processor(outputChunkByteCount =)`
+to change that. Each chunk is the sink's own copy. Chunks are cut at byte
+counts, not at characters. A sink runs during the call, on the calling
+thread, and must not use the processor. If it throws, the call stops and
+rethrows the same exception.
+
+**Input.** A resolver may answer `ResourceKind.XML_DOCUMENT` with
+`Resource.Chunks`: a `Sequence<ByteArray>`, or an `InputStream` that sxml
+reads a chunk at a time and closes when done. sxml reads it as it parses.
+A document that XSLT streams is never whole in memory:
+`xsl:source-document streamable="yes"`, or the principal source that
+`transform(streamedSource = uri)` names, when the initial mode is
+streamable. `fn:doc` and other uses read the chunks whole into the
+processor, and the other resource kinds read them whole first.
+
 ## XQuery
 
 `compileQuery(query, namespaces = emptyMap(), baseUri = null)` compiles an
@@ -383,6 +421,7 @@ processor take turns; separate processors run in parallel. Callbacks
 | `Processor.value(data)` | Kotlin data as a value |
 | `Processor.serialize(value, options)` | The same as `value.serialize(options)`; adaptive without options |
 | `Value.toString()`, `Value.serialize(options)` | The value's text |
+| `serializeTo`, `runTo`, `OutputSink`, `Resource.Chunks` | Output and input a chunk at a time (see Streaming) |
 | `close()` | On each object: releases its memory |
 | `SxmlException`, `SchemaException` | The errors the binding throws |
 
