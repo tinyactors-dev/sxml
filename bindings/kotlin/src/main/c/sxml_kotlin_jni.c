@@ -214,8 +214,14 @@ typedef struct sxml_kotlin_transform_fields {
     jfieldID result_delivery;
     jfieldID result_document_delivery;
     jfieldID selects_unnamed_mode;
+    jfieldID streamed_source_uri;
     jfieldID output;
 } sxml_kotlin_transform_fields;
+
+/* OutputRequest. */
+typedef struct sxml_kotlin_output_fields {
+    jfieldID chunk_byte_count;
+} sxml_kotlin_output_fields;
 
 /* SchemaCompileRequest. */
 typedef struct sxml_kotlin_schema_compile_fields {
@@ -313,10 +319,16 @@ typedef struct sxml_kotlin_program_sink_members {
     jmethodID write;
 } sxml_kotlin_program_sink_members;
 
-/* ProcessorState: the resolver bridge. */
+/* ProcessorState: the resolver, output writer and byte reader bridges. */
 typedef struct sxml_kotlin_state_members {
     jmethodID resolve;
     jfieldID resolver_answer;
+    jfieldID resolver_reader;
+    jmethodID route_output;
+    jmethodID read_chunks;
+    jfieldID read_answer;
+    jfieldID read_is_end;
+    jmethodID release_chunks;
 } sxml_kotlin_state_members;
 
 /* Every field and method the glue uses, looked up once per processor. */
@@ -336,6 +348,7 @@ typedef struct sxml_kotlin_field_table {
     sxml_kotlin_query_serialize_fields query_serialize;
     sxml_kotlin_stylesheet_compile_fields stylesheet_compile;
     sxml_kotlin_transform_fields transform;
+    sxml_kotlin_output_fields output;
     sxml_kotlin_schema_compile_fields schema_compile;
     sxml_kotlin_validate_fields validate;
     sxml_kotlin_exi_fields exi;
@@ -491,8 +504,12 @@ static bool sxml_kotlin_look_up(JNIEnv *environment, sxml_kotlin_field_table *ta
          &table->transform.result_document_delivery},
         {SXML_KOTLIN_CLASS("TransformRequest"), "selectsUnnamedMode", "Z",
          &table->transform.selects_unnamed_mode},
+        {SXML_KOTLIN_CLASS("TransformRequest"), "streamedSourceUri", SXML_KOTLIN_BYTES,
+         &table->transform.streamed_source_uri},
         {SXML_KOTLIN_CLASS("TransformRequest"), "output", SXML_KOTLIN_BYTES,
          &table->transform.output},
+        {SXML_KOTLIN_CLASS("OutputRequest"), "chunkByteCount", "I",
+         &table->output.chunk_byte_count},
         {SXML_KOTLIN_CLASS("SchemaCompileRequest"), "documents", SXML_KOTLIN_TEXTS,
          &table->schema_compile.documents},
         {SXML_KOTLIN_CLASS("SchemaCompileRequest"), "baseUri", SXML_KOTLIN_BYTES,
@@ -597,6 +614,11 @@ static bool sxml_kotlin_look_up(JNIEnv *environment, sxml_kotlin_field_table *ta
          &table->program_disassemble.output},
         {SXML_KOTLIN_CLASS("ProcessorState"), "resolverAnswer", SXML_KOTLIN_BYTES,
          &table->state.resolver_answer},
+        {SXML_KOTLIN_CLASS("ProcessorState"), "resolverReader", "I",
+         &table->state.resolver_reader},
+        {SXML_KOTLIN_CLASS("ProcessorState"), "readAnswer", SXML_KOTLIN_BYTES,
+         &table->state.read_answer},
+        {SXML_KOTLIN_CLASS("ProcessorState"), "readIsEnd", "Z", &table->state.read_is_end},
     };
     for (size_t name_index = 0; name_index < sizeof(names) / sizeof(names[0]); name_index += 1) {
         const sxml_kotlin_field_name *name = &names[name_index];
@@ -627,8 +649,20 @@ static bool sxml_kotlin_look_up(JNIEnv *environment, sxml_kotlin_field_table *ta
     }
     table->state.resolve =
         (*environment)->GetMethodID(environment, state_class, "resolve", "(I[B[B)I");
+    table->state.route_output =
+        table->state.resolve == NULL
+            ? NULL
+            : (*environment)->GetMethodID(environment, state_class, "routeOutput", "(I[BZ)I");
+    table->state.read_chunks =
+        table->state.route_output == NULL
+            ? NULL
+            : (*environment)->GetMethodID(environment, state_class, "readChunks", "(II)I");
+    table->state.release_chunks =
+        table->state.read_chunks == NULL
+            ? NULL
+            : (*environment)->GetMethodID(environment, state_class, "releaseChunks", "(I)V");
     (*environment)->DeleteLocalRef(environment, state_class);
-    return table->state.resolve != NULL;
+    return table->state.release_chunks != NULL;
 }
 
 /* The glue state the request names, with environment kept for the
@@ -965,6 +999,14 @@ static uint32_t sxml_kotlin_resolve(void *state, const sxml_host_resource_reques
     if (status != (jint)SXML_STATUS_OK) {
         return (uint32_t)status;
     }
+    /* A chunk source: read through the byte reader as resolverReader. */
+    const jint reader_identifier =
+        (*environment)->GetIntField(environment, glue->state, glue->table.state.resolver_reader);
+    if (reader_identifier != 0) {
+        resource->resource_form = SXML_RESOURCE_FORM_BYTE_READER;
+        resource->reader_identifier = (uint32_t)reader_identifier;
+        return SXML_STATUS_OK;
+    }
     jbyteArray answer =
         (*environment)->GetObjectField(environment, glue->state, glue->table.state.resolver_answer);
     if (answer == NULL) {
@@ -986,6 +1028,90 @@ static uint32_t sxml_kotlin_resolve(void *state, const sxml_host_resource_reques
     return SXML_STATUS_OK;
 }
 
+/* ---------------------------------------------------------------- Streams */
+
+/*
+ * The host shim's output writer (sxml_host_output_writer), installed by
+ * Native.setOutput around a call that writes to sinks: hands each event
+ * to ProcessorState.routeOutput, which keeps what a sink throws and
+ * returns a failure status, as resolve does.
+ */
+static uint32_t sxml_kotlin_route_output(void *state, const sxml_host_output_event *event) {
+    const sxml_kotlin_processor *glue = state;
+    JNIEnv *environment = glue->environment;
+    if ((*environment)->ExceptionCheck(environment)) {
+        return SXML_STATUS_INPUT_OUTPUT_FAILED;
+    }
+    jbyteArray bytes = sxml_kotlin_new_bytes(environment, event->bytes);
+    if (bytes == NULL) {
+        return SXML_STATUS_OUT_OF_MEMORY;
+    }
+    const jint status = (*environment)->CallIntMethod(
+        environment, glue->state, glue->table.state.route_output, (jint)event->output_event_kind,
+        bytes, event->is_abandoned != 0 ? JNI_TRUE : JNI_FALSE);
+    (*environment)->DeleteLocalRef(environment, bytes);
+    if ((*environment)->ExceptionCheck(environment)) {
+        return SXML_STATUS_INPUT_OUTPUT_FAILED;
+    }
+    return (uint32_t)status;
+}
+
+/*
+ * The host shim's byte reader (sxml_host_byte_reader), installed when the
+ * processor is made: asks ProcessorState.readChunks for at most the lent
+ * buffer's bytes of a chunk source, and copies its answer (readAnswer,
+ * readIsEnd) into the buffer.
+ */
+static uint32_t sxml_kotlin_read_chunks(void *state, sxml_host_read_request *request) {
+    const sxml_kotlin_processor *glue = state;
+    JNIEnv *environment = glue->environment;
+    request->byte_count = 0;
+    request->is_end = 1;
+    if ((*environment)->ExceptionCheck(environment)) {
+        return SXML_STATUS_INPUT_OUTPUT_FAILED;
+    }
+    const jint status = (*environment)->CallIntMethod(
+        environment, glue->state, glue->table.state.read_chunks, (jint)request->reader_identifier,
+        (jint)request->buffer.byte_count);
+    if ((*environment)->ExceptionCheck(environment)) {
+        return SXML_STATUS_INPUT_OUTPUT_FAILED;
+    }
+    if (status != (jint)SXML_STATUS_OK) {
+        return (uint32_t)status;
+    }
+    jbyteArray answer =
+        (*environment)->GetObjectField(environment, glue->state, glue->table.state.read_answer);
+    (*environment)->SetObjectField(environment, glue->state, glue->table.state.read_answer, NULL);
+    const jsize byte_count =
+        answer == NULL ? 0 : (*environment)->GetArrayLength(environment, answer);
+    if ((size_t)byte_count > request->buffer.byte_count) {
+        (*environment)->DeleteLocalRef(environment, answer);
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    if (byte_count > 0) {
+        (*environment)->GetByteArrayRegion(environment, answer, 0, byte_count,
+                                           (jbyte *)request->buffer.bytes);
+    }
+    (*environment)->DeleteLocalRef(environment, answer);
+    request->byte_count = (uint32_t)byte_count;
+    request->is_end =
+        (*environment)->GetBooleanField(environment, glue->state, glue->table.state.read_is_end) ? 1
+                                                                                                : 0;
+    return SXML_STATUS_OK;
+}
+
+/* The byte reader's release: ProcessorState.releaseChunks closes the
+   chunk source. */
+static void sxml_kotlin_release_chunks(void *state, uint32_t reader_identifier) {
+    const sxml_kotlin_processor *glue = state;
+    JNIEnv *environment = glue->environment;
+    if ((*environment)->ExceptionCheck(environment)) {
+        return;
+    }
+    (*environment)->CallVoidMethod(environment, glue->state, glue->table.state.release_chunks,
+                                   (jint)reader_identifier);
+}
+
 /* ----------------------------------------------------------- Entry points */
 
 /* The names JNI looks up for the external functions of
@@ -1003,6 +1129,8 @@ JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_processorDestroy(JNIEnv *
 JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_liveAllocationCount(JNIEnv *environment,
                                                                            jclass owner,
                                                                            jobject request);
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_setOutput(JNIEnv *environment, jclass owner,
+                                                                 jobject request);
 JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_parse(JNIEnv *environment, jclass owner,
                                                              jobject request);
 JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_string(JNIEnv *environment, jclass owner,
@@ -1175,8 +1303,34 @@ JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_processorCreate(JNIEnv *e
         sxml_kotlin_write_out_of_memory(environment, request, &table);
         return;
     }
+    (void)sxml_host_set_byte_reader(glue->processor,
+                                    &(sxml_host_byte_reader){.state = glue,
+                                                             .read = sxml_kotlin_read_chunks,
+                                                             .release = sxml_kotlin_release_chunks});
     (*environment)->SetLongField(environment, request, table.request.processor,
                                  sxml_kotlin_handle_of(glue));
+}
+
+/* OutputRequest: with a chunkByteCount, the processor's serializations go
+   to ProcessorState.routeOutput in chunks of that size; with 0, to the
+   processor's output again. */
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_setOutput(JNIEnv *environment, jclass owner,
+                                                                 jobject request) {
+    (void)owner;
+    sxml_kotlin_processor *glue = sxml_kotlin_glue_of(environment, request);
+    if (glue == NULL) {
+        return;
+    }
+    const jint chunk_byte_count =
+        (*environment)->GetIntField(environment, request, glue->table.output.chunk_byte_count);
+    const sxml_host_output_writer writer = {
+        .state = chunk_byte_count > 0 ? glue : NULL,
+        .write = chunk_byte_count > 0 ? sxml_kotlin_route_output : NULL};
+    (void)sxml_host_set_output(glue->processor,
+                               &(sxml_host_output_configuration){
+                                   .writer = writer,
+                                   .chunk_byte_count =
+                                       chunk_byte_count > 0 ? (uint32_t)chunk_byte_count : 0});
 }
 
 /* ProcessorRequest: destroys the processor (every handle released before)
@@ -1719,6 +1873,7 @@ typedef struct sxml_kotlin_transform_arrays {
     sxml_kotlin_bindings tunnel_parameters;
     jlongArray function_arguments;
     jbyteArray base_output_uri;
+    jbyteArray streamed_source_uri;
     /* Initial mode, template and function: namespace URI and local name. */
     sxml_kotlin_text_pairs names;
 } sxml_kotlin_transform_arrays;
@@ -1737,6 +1892,8 @@ static sxml_kotlin_transform_arrays sxml_kotlin_transform_arrays_of(const sxml_k
             (*environment)->GetObjectField(environment, call->request, fields->function_arguments),
         .base_output_uri =
             (*environment)->GetObjectField(environment, call->request, fields->base_output_uri),
+        .streamed_source_uri =
+            (*environment)->GetObjectField(environment, call->request, fields->streamed_source_uri),
         .names = sxml_kotlin_pairs_of(call, fields->names)};
 }
 
@@ -1747,6 +1904,7 @@ static size_t sxml_kotlin_measure_transform(JNIEnv *environment,
            sxml_kotlin_measure_bindings(environment, &arrays->tunnel_parameters) +
            sxml_kotlin_measure_handles(environment, arrays->function_arguments) +
            sxml_kotlin_measure(environment, arrays->base_output_uri) +
+           sxml_kotlin_measure(environment, arrays->streamed_source_uri) +
            sxml_kotlin_rounded(SXML_KOTLIN_TRANSFORM_NAME_VIEW_COUNT * sizeof(sxml_byte_view)) +
            sxml_kotlin_measure_pairs(environment, arrays->names);
 }
@@ -1758,6 +1916,7 @@ static void sxml_kotlin_transform_arrays_delete(JNIEnv *environment,
     sxml_kotlin_bindings_delete(environment, &arrays->tunnel_parameters);
     (*environment)->DeleteLocalRef(environment, arrays->function_arguments);
     (*environment)->DeleteLocalRef(environment, arrays->base_output_uri);
+    (*environment)->DeleteLocalRef(environment, arrays->streamed_source_uri);
     (*environment)->DeleteLocalRef(environment, arrays->names.texts);
 }
 
@@ -1809,7 +1968,9 @@ static sxml_host_transform_request sxml_kotlin_transform_request_of(
         .selects_unnamed_mode =
             (*environment)->GetBooleanField(environment, request, fields->selects_unnamed_mode) ? 1
                                                                                                : 0,
-        .side_results = {.side_results = NULL, .side_result_count = 0}};
+        .side_results = {.side_results = NULL, .side_result_count = 0},
+        .streamed_source_uri =
+            sxml_kotlin_block_copy(environment, block, arrays->streamed_source_uri)};
 }
 
 /* TransformRequest: runs one transformation (sxml_host_stylesheet_transform),

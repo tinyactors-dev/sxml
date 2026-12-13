@@ -13,6 +13,8 @@ package dev.tinyactors.sxml
 internal class ProcessorState(
     private val resolver: Resolver?,
     private val collationData: () -> ByteArray?,
+    /** The size of the chunks an [OutputSink] receives. */
+    val outputChunkByteCount: Int,
 ) {
     /** The glue's processor (sxml_kotlin_processor); 0 once destroyed. */
     var processor: Long = 0
@@ -20,12 +22,32 @@ internal class ProcessorState(
     /** Handles not yet released: handle to HandleKind. */
     private val live = LinkedHashMap<Long, Int>()
 
-    /** What the resolver threw during the current call. */
+    /** What the resolver, a sink or a chunk source threw during the
+     *  current call. */
     private var pendingException: Throwable? = null
+
+    /** True while a callback of a call runs: the resolver, a sink, a
+     *  chunk source. */
     private var isInResolver = false
 
     /** The answer of the last resolve, read and cleared by the glue. */
     @JvmField var resolverAnswer: ByteArray? = null
+
+    /** The last resolve's chunk source, as its reader identifier; 0 for
+     *  none. Read by the glue. */
+    @JvmField var resolverReader: Int = 0
+
+    /** The answer of the last readChunks: its bytes and whether the source
+     *  ended. Read by the glue. */
+    @JvmField var readAnswer: ByteArray? = null
+    @JvmField var readIsEnd: Boolean = true
+
+    /** The chunk sources the resolver delivered, by reader identifier. */
+    private val readers = HashMap<Int, ChunkReader>()
+    private var nextReaderIdentifier = 1
+
+    /** The sinks of the call that serializes now. */
+    var router: OutputRouter? = null
 
     /** parse-json(${'$'}json), compiled when first needed. */
     var jsonExpression: Long = 0
@@ -88,6 +110,55 @@ internal class ProcessorState(
         return request.error.toException()
     }
 
+    /** The failure of a call as [failure] gives it, kept for the caller. */
+    fun peekFailure(request: NativeRequest): Throwable = pendingException ?: request.error.toException()
+
+    /** Runs body as a callback of a call: the processor refuses to be
+     *  used, and what body throws is kept for the call to rethrow. */
+    private inline fun callback(body: () -> Unit): Int {
+        isInResolver = true
+        try {
+            body()
+            return STATUS_OK
+        } catch (exception: Throwable) {
+            pendingException = pendingException ?: exception
+            return STATUS_INPUT_OUTPUT_FAILED
+        } finally {
+            isInResolver = false
+        }
+    }
+
+    /** The output writer bridge, called by the glue for each output event
+     *  of a call that writes to sinks. */
+    @Suppress("unused") // Called from sxml_kotlin_jni.c.
+    fun routeOutput(kind: Int, bytes: ByteArray, isAbandoned: Boolean): Int = callback {
+        router?.event(kind, bytes, isAbandoned)
+    }
+
+    /** The byte reader bridge: at most capacity bytes of a chunk source in
+     *  [readAnswer], and in [readIsEnd] whether it ended. */
+    @Suppress("unused") // Called from sxml_kotlin_jni.c.
+    fun readChunks(identifier: Int, capacity: Int): Int {
+        readAnswer = null
+        readIsEnd = true
+        return callback {
+            val reader = readers[identifier] ?: return@callback
+            val (bytes, isEnd) = reader.read(capacity)
+            readAnswer = bytes
+            readIsEnd = isEnd
+        }
+    }
+
+    /** The byte reader's release: closes the chunk source. */
+    @Suppress("unused") // Called from sxml_kotlin_jni.c.
+    fun releaseChunks(identifier: Int) {
+        try {
+            readers.remove(identifier)?.close()
+        } catch (_: Throwable) {
+            // sxml no longer reads it; a failure to close changes nothing.
+        }
+    }
+
     /**
      * The resolver bridge (D238), called by the glue during a call. Asks
      * the resolver, keeps its answer in [resolverAnswer] and returns
@@ -98,6 +169,7 @@ internal class ProcessorState(
     @Suppress("unused") // Called from sxml_kotlin_jni.c.
     fun resolve(kind: Int, uriReference: ByteArray, absoluteUri: ByteArray): Int {
         resolverAnswer = null
+        resolverReader = 0
         val request = ResourceRequest(ResourceKind.of(kind), uriReference.decodeToString(), absoluteUri.decodeToString())
         var answer: ByteArray? = null
         if (resolver != null) {
@@ -107,6 +179,16 @@ internal class ProcessorState(
                     null -> null
                     is Resource.Text -> resource.text.encodeToByteArray()
                     is Resource.Bytes -> resource.bytes
+                    // An XML document is read as it is parsed; the other kinds whole.
+                    is Resource.Chunks -> if (request.kind == ResourceKind.XML_DOCUMENT) {
+                        val identifier = nextReaderIdentifier
+                        nextReaderIdentifier = if (identifier == Int.MAX_VALUE) 1 else identifier + 1
+                        readers[identifier] = ChunkReader(resource)
+                        resolverReader = identifier
+                        return STATUS_OK
+                    } else {
+                        ChunkReader.readWhole(resource)
+                    }
                 }
             } catch (exception: Throwable) {
                 pendingException = exception

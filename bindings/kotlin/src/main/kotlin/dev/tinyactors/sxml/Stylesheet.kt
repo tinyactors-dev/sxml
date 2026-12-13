@@ -75,6 +75,21 @@ class Stylesheet internal constructor(val processor: Processor, handle: Long) : 
      *   xsl:output's, as fn:serialize takes them (keys may be camelCase).
      * @param messages receives xsl:message and xsl:assert output, after
      *   the transformation (also when it throws).
+     * @param output with delivery [ResultDelivery.SERIALIZED], receives the
+     *   principal result a chunk at a time as it is serialized, instead of
+     *   [TransformResult.output].
+     * @param resultDocumentOutput with resultDocumentDelivery
+     *   [ResultDelivery.SERIALIZED], chooses the sink of each result
+     *   document by its URI as it begins; null gathers it as
+     *   [ResultDocument.output]. A document whose transformation fails
+     *   while it is open is aborted. Documents with a sink are not in
+     *   [TransformResult.resultDocuments].
+     * @param streamedSource the absolute URI of a principal source to
+     *   stream (XSLT 4.0, 2.4.3): the resolver is asked for it
+     *   ([ResourceKind.XML_DOCUMENT]) and may answer with
+     *   [Resource.Chunks]. When the initial mode is streamable, its nodes
+     *   are read as they are parsed and never held whole. Applies
+     *   templates; not with source or initialMatchSelection.
      */
     fun transform(
         source: Any? = null,
@@ -91,9 +106,23 @@ class Stylesheet internal constructor(val processor: Processor, handle: Long) : 
         resultDocumentDelivery: ResultDelivery = ResultDelivery.SERIALIZED,
         serialization: Map<String, Any?>? = null,
         messages: ((Message) -> Unit)? = null,
+        output: OutputSink? = null,
+        resultDocumentOutput: ((String) -> OutputSink?)? = null,
+        streamedSource: String? = null,
     ): TransformResult {
+        require(output == null || delivery == ResultDelivery.SERIALIZED) {
+            "sxml: an output sink without delivery SERIALIZED"
+        }
+        require(streamedSource == null || (source == null && initialMatchSelection == null)) {
+            "sxml: a streamed source beside a source or initial match selection"
+        }
         val state = processor.state
-        var output: String? = null
+        var principal: String? = null
+        // With a sink, the serialized results are written in chunks (D294).
+        val streams = output != null ||
+            (resultDocumentOutput != null && resultDocumentDelivery == ResultDelivery.SERIALIZED)
+        val router = if (streams) OutputRouter(output, resultDocumentOutput) else null
+        var sinkError: Throwable? = null
         val outcome = synchronized(state) {
             state.enter()
             val address = native.address()
@@ -104,7 +133,9 @@ class Stylesheet internal constructor(val processor: Processor, handle: Long) : 
                 val serializationOptions = processor.serializationOptions(serialization)?.also { made.add(it) }
                 val invocationKind = when {
                     initialFunction != null -> INVOCATION_CALL_FUNCTION
-                    initialTemplate != null || (source == null && initialMatchSelection == null) -> INVOCATION_CALL_TEMPLATE
+                    initialTemplate != null ||
+                        (source == null && initialMatchSelection == null && streamedSource == null) ->
+                        INVOCATION_CALL_TEMPLATE
                     else -> INVOCATION_APPLY_TEMPLATES
                 }
                 val names = ArrayList<ByteArray>()
@@ -130,8 +161,17 @@ class Stylesheet internal constructor(val processor: Processor, handle: Long) : 
                     resultDocumentDelivery.number,
                     initialMode == InitialMode.Unnamed,
                 )
-                Native.transform(request)
-                output = request.output?.decodeToString()
+                request.streamedSourceUri = streamedSource?.encodeToByteArray()
+                sinkError = processor.streaming(router, request, { request.handle == 0L }) {
+                    Native.transform(request)
+                }
+                if (output == null) {
+                    principal = if (router != null && request.output != null) {
+                        router.principalOutput
+                    } else {
+                        request.output?.decodeToString()
+                    }
+                }
                 processor.outcome(request)
             } finally {
                 for (value in made) {
@@ -140,19 +180,22 @@ class Stylesheet internal constructor(val processor: Processor, handle: Long) : 
             }
         }
         deliverMessages(outcome.sideResults, messages)
-        val resultDocuments = outcome.sideResults.filter { it.kind == SideResult.RESULT_DOCUMENT }.map { side ->
-            ResultDocument(side.uri, if (side.first == null) side.text else null, side.first)
-        }
+        val resultDocuments = (router?.gathered ?: emptyList()) +
+            outcome.sideResults.filter { it.kind == SideResult.RESULT_DOCUMENT }.map { side ->
+                ResultDocument(side.uri, if (side.first == null) side.text else null, side.first)
+            }
         val value = outcome.value
-        if (value == null) {
+        val failure = sinkError ?: outcome.failure
+        if (value == null || failure != null) {
+            value?.close()
             for (document in resultDocuments) {
                 document.value?.close()
             }
-            throw outcome.failure!!
+            throw failure!!
         }
         if (delivery == ResultDelivery.SERIALIZED) {
             value.close()
-            return TransformResult(output, null, resultDocuments)
+            return TransformResult(principal, null, resultDocuments)
         }
         return TransformResult(null, value, resultDocuments)
     }

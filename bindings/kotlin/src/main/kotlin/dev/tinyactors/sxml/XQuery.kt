@@ -67,14 +67,27 @@ class XQuery internal constructor(
     /** Serializes a value with the serialization parameters the query's
      *  output declarations give (XQuery 4.0, 5.22: method xml unless they
      *  name another). [Value.serialize] uses options instead. */
-    fun serialize(value: Value): String = synchronized(processor.state) {
+    fun serialize(value: Value): String = serializeOutput(value, null)
+
+    /** Serializes a value as [serialize] does, into [sink] a chunk at a
+     *  time. */
+    fun serializeTo(value: Value, sink: OutputSink) {
+        serializeOutput(value, sink)
+    }
+
+    private fun serializeOutput(value: Value, sink: OutputSink?): String = synchronized(processor.state) {
         val state = processor.state
         state.enter()
         processor.checkOwn(value)
         val request = QuerySerializeRequest(state.processor, native.address(), value.address())
-        Native.querySerialize(request)
+        val sinkError = processor.streaming(sink?.let { OutputRouter(it) }, request, { request.output == null }) {
+            Native.querySerialize(request)
+        }
         val output = request.output ?: throw state.failure(request)
-        output.decodeToString()
+        if (sinkError != null) {
+            throw sinkError
+        }
+        if (sink == null) output.decodeToString() else ""
     }
 
     /** Evaluates the query and serializes its result as [serialize] does. */
@@ -84,6 +97,16 @@ class XQuery internal constructor(
         updates: UpdateSink? = null,
         messages: ((Message) -> Unit)? = null,
     ): String = evaluate(context, variables, updates, messages).use { result -> serialize(result) }
+
+    /** Evaluates the query and serializes its result into [sink] a chunk
+     *  at a time. */
+    fun runTo(
+        context: Any? = null,
+        variables: Map<String, Any?> = emptyMap(),
+        updates: UpdateSink? = null,
+        messages: ((Message) -> Unit)? = null,
+        sink: OutputSink,
+    ) = evaluate(context, variables, updates, messages).use { result -> serializeTo(result, sink) }
 
     /** Releases the query. Idempotent. */
     override fun close() = native.close()

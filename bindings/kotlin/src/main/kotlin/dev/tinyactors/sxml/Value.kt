@@ -16,6 +16,11 @@ class Value internal constructor(val processor: Processor, handle: Long) : AutoC
      *  xml unless they name another; keys may be camelCase). */
     fun serialize(options: Map<String, Any?> = emptyMap()): String = processor.serialize(this, options)
 
+    /** Serializes the value as [serialize] does, into [sink] a chunk at a
+     *  time. */
+    fun serializeTo(options: Map<String, Any?> = emptyMap(), sink: OutputSink) =
+        processor.serializeTo(this, options, sink)
+
     /** The value by the adaptive method: items one per line, strings
      *  quoted, nodes as XML. */
     override fun toString(): String = processor.serialize(this)

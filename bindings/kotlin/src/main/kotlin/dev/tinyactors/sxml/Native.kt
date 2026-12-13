@@ -176,9 +176,17 @@ internal class TransformRequest(
     @JvmField val resultDocumentDelivery: Int,
     @JvmField val selectsUnnamedMode: Boolean,
 ) : SideResultRequest(processor) {
+    /** The absolute URI of a principal source to stream; null for none. */
+    @JvmField var streamedSourceUri: ByteArray? = null
+
     /** Written when the principal result is serialized. */
     @JvmField var output: ByteArray? = null
 }
+
+/** setOutput: chunkByteCount > 0 sends serializations to
+ *  ProcessorState.routeOutput in chunks of that size; 0 to the
+ *  processor's output. */
+internal class OutputRequest(processor: Long, @JvmField val chunkByteCount: Int) : NativeRequest(processor)
 
 /** schemaCompile: text and URI in pairs (a null text: the URI is
  *  resolved). The handle is the schema. */
@@ -412,6 +420,8 @@ internal object Native {
     @JvmStatic external fun processorDestroy(request: ProcessorRequest)
 
     @JvmStatic external fun liveAllocationCount(request: ProcessorRequest)
+
+    @JvmStatic external fun setOutput(request: OutputRequest)
 
     @JvmStatic external fun parse(request: TextRequest)
 

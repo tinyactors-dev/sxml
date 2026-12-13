@@ -53,6 +53,11 @@ class Schematron internal constructor(
     val schematronEdition: String,
     val queryBinding: String,
     val phase: String,
+    /** The schema's warnings (code "schematron:compatibility"): a
+     *  parameter named twice in one pattern instance, a pattern's let read
+     *  by another pattern, a rule's let after its assertions. Read as their
+     *  authors mean them; each names the clause it deviates from. */
+    val warnings: List<SchemaReport> = emptyList(),
 ) : AutoCloseable {
     private val native = NativeHandle(this, processor, HandleKind.SCHEMATRON, handle, "schematron")
 
@@ -138,7 +143,9 @@ internal fun compileSchematronWith(
         parameters = parameterTexts(parameters),
     )
     Native.schematronCompile(request)
-    val reports = schemaReports(processor.adoptSideResults(request.sideResults))
+    val allReports = schemaReports(processor.adoptSideResults(request.sideResults))
+    // A compatibility report is a warning, kept with the schema.
+    val (warnings, reports) = allReports.partition { it.code == "schematron:compatibility" }
     if (request.handle == 0L) {
         val failure = state.failure(request)
         if (reports.isNotEmpty() && failure is SxmlException) {
@@ -154,6 +161,7 @@ internal fun compileSchematronWith(
         schematronEdition = request.schematronEdition?.decodeToString() ?: "",
         queryBinding = request.queryBinding?.decodeToString() ?: "",
         phase = request.effectivePhase?.decodeToString() ?: "",
+        warnings = warnings,
     )
 }
 

@@ -20,6 +20,8 @@ package dev.tinyactors.sxml
  * @param failingAllocationNumber for tests: the allocation to fail with
  *   [Status.OUT_OF_MEMORY], counted from the processor's first (D23); 0
  *   fails none.
+ * @param outputChunkByteCount the size of the chunks an [OutputSink]
+ *   receives, at least 1.
  */
 class Processor(
     resolver: Resolver? = null,
@@ -28,11 +30,13 @@ class Processor(
     failingAllocationNumber: Int = 0,
     locations: SourceLocationPolicy = SourceLocationPolicy.AUTOMATIC,
     stepLimit: Long = 0,
+    outputChunkByteCount: Int = 65536,
 ) : AutoCloseable {
     internal val state: ProcessorState
     private val registration: NativeCleaner.Registration
 
     init {
+        require(outputChunkByteCount >= 1) { "sxml: an outputChunkByteCount of $outputChunkByteCount" }
         val selected = features ?: Sxml.features
         val featureMask = Sxml.featureMask(selected)
         val collationBytes: () -> ByteArray? = when (collationData) {
@@ -43,7 +47,7 @@ class Processor(
                 { -> bytes }
             }
         }
-        state = ProcessorState(resolver, collationBytes)
+        state = ProcessorState(resolver, collationBytes, outputChunkByteCount)
         val request = ProcessorRequest()
         request.failingAllocationNumber = failingAllocationNumber
         request.featureMask = featureMask
@@ -295,6 +299,19 @@ class Processor(
         optionsValue.use { serializeWith(value, it) }
     }
 
+    /** Serializes a value as [serialize] does, into [sink] a chunk at a
+     *  time. */
+    fun serializeTo(value: Value, options: Map<String, Any?>? = null, sink: OutputSink): Unit = synchronized(state) {
+        state.enter()
+        checkOwn(value)
+        val optionsValue = serializationOptions(options)
+        try {
+            serializeWith(value, optionsValue, sink)
+        } finally {
+            optionsValue?.close()
+        }
+    }
+
     /** The allocations the processor holds, for leak checks in tests; after
      *  close(), those left when it was destroyed (0 unless something
      *  leaked). */
@@ -454,12 +471,19 @@ class Processor(
         return adopt(request)
     }
 
-    private fun serializeWith(value: Value, options: Value?): String {
+    /** Serializes value with a map of parameters, or by the adaptive
+     *  method without; into sink when there is one (the text is then ""). */
+    private fun serializeWith(value: Value, options: Value?, sink: OutputSink? = null): String {
         state.enter()
         val request = SerializeRequest(state.processor, value.address(), options?.address() ?: 0)
-        Native.serialize(request)
+        val sinkError = streaming(sink?.let { OutputRouter(it) }, request, { request.output == null }) {
+            Native.serialize(request)
+        }
         val output = request.output ?: throw state.failure(request)
-        return output.decodeToString()
+        if (sinkError != null) {
+            throw sinkError
+        }
+        return if (sink == null) output.decodeToString() else ""
     }
 
     private companion object {
