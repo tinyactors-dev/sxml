@@ -21,9 +21,13 @@
 #include "sxml/memory.h"
 #include "sxml/processor.h"
 #include "sxml/program.h"
+#include "sxml/schematron.h"
 #include "sxml/serialize.h"
 #include "sxml/status.h"
 #include "sxml/view.h"
+#include "sxml/xpath.h"
+#include "sxml/xquery.h"
+#include "sxml/xslt.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -174,6 +178,59 @@ SXML_EXPORT void sxml_bundle_resolver_destroy(sxml_bundle_resolver *resolver);
 /* Returns an sxml_resource_resolver view bound to resolver for processor configuration. */
 SXML_EXPORT sxml_resource_resolver sxml_bundle_resolver_as_resource_resolver(
     sxml_bundle_resolver *resolver);
+
+/* --------------------------------------------------------------- Programs */
+
+/*
+ * An entry of a bundle made runnable: the program of language, loaded
+ * from its .sxmlc image or compiled from its source. Exactly one of
+ * expression, query, stylesheet and schematron is set, the one of
+ * language; the caller evaluates it as that language's header says and
+ * gives it back to sxml_bundle_program_destroy.
+ */
+typedef struct sxml_bundle_program {
+    sxml_program_language language;
+    sxml_xpath_expression *expression;
+    sxml_xquery_query *query;
+    sxml_xslt_stylesheet *stylesheet;
+    sxml_schematron *schematron;
+} sxml_bundle_program;
+
+/* Which entry of which bundle to make runnable, and for which processor.
+   Borrowed for the call. */
+typedef struct sxml_bundle_program_request {
+    sxml_processor *processor;
+    const sxml_bundle *bundle;
+    /* The entry's logical URI; empty for the bundle's entrypoint. */
+    sxml_byte_view entry_uri;
+    /* The language to run the entry as; SXML_PROGRAM_LANGUAGE_NONE for the
+       bundle's entrypoint language when entry_uri is empty and the bundle
+       names one, else the language of the entry's kind. */
+    sxml_program_language language;
+    /* Receives a static error of compiling a source entry; may be NULL. */
+    sxml_error_record *error_record;
+} sxml_bundle_program_request;
+
+/*
+ * Makes the program of request's entry and writes it to *program, its
+ * objects from allocator. Imports, includes and documents the program
+ * reads resolve through the processor's resource resolver: a caller that
+ * wants them from the bundle configures the processor with a
+ * sxml_bundle_resolver over it.
+ *
+ * Returns SXML_STATUS_INDEX_OUT_OF_RANGE when no entry has the URI;
+ * SXML_STATUS_INVALID_ARGUMENT when entry_uri is empty and the bundle has
+ * no entrypoint, when the entry is not loaded, or when it is not a
+ * program (data, a schema); and the failures of loading or compiling the
+ * program. *program is zeroed on failure.
+ */
+SXML_NODISCARD SXML_EXPORT sxml_status sxml_bundle_program_create(
+    sxml_allocator allocator, const sxml_bundle_program_request *request,
+    sxml_bundle_program *program);
+
+/* Destroys the program sxml_bundle_program_create made and zeroes it;
+   a zeroed program does nothing. */
+SXML_EXPORT void sxml_bundle_program_destroy(sxml_bundle_program *program);
 
 /* ------------------------------------------------------- Streaming writer */
 

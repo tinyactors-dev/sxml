@@ -108,31 +108,6 @@ static bool run_views_equal(sxml_byte_view left, sxml_byte_view right) {
            (left.byte_count == 0 || memcmp(left.bytes, right.bytes, left.byte_count) == 0);
 }
 
-static sxml_program_language run_language_from_kind(sxml_bundle_entry_kind kind) {
-    switch (kind) {
-    case SXML_BUNDLE_ENTRY_KIND_XPATH:
-        return SXML_PROGRAM_LANGUAGE_XPATH;
-    case SXML_BUNDLE_ENTRY_KIND_XQUERY:
-        return SXML_PROGRAM_LANGUAGE_XQUERY;
-    case SXML_BUNDLE_ENTRY_KIND_XSLT:
-        return SXML_PROGRAM_LANGUAGE_XSLT;
-    case SXML_BUNDLE_ENTRY_KIND_SCHEMATRON:
-        return SXML_PROGRAM_LANGUAGE_SCHEMATRON;
-    case SXML_BUNDLE_ENTRY_KIND_NONE:
-    case SXML_BUNDLE_ENTRY_KIND_XML:
-    case SXML_BUNDLE_ENTRY_KIND_JSON:
-    case SXML_BUNDLE_ENTRY_KIND_TEXT:
-    case SXML_BUNDLE_ENTRY_KIND_BINARY:
-    case SXML_BUNDLE_ENTRY_KIND_SCHEMA:
-    case SXML_BUNDLE_ENTRY_KIND_IXML:
-    case SXML_BUNDLE_ENTRY_KIND_TIMEZONE_DATA:
-    case SXML_BUNDLE_ENTRY_KIND_COLLATION_DATA:
-    case SXML_BUNDLE_ENTRY_KIND_LOCALE_DATA:
-        return SXML_PROGRAM_LANGUAGE_NONE;
-    }
-    return SXML_PROGRAM_LANGUAGE_NONE;
-}
-
 static sxml_program_language run_parse_language(sxml_byte_view text) {
     if (run_views_equal(text, SXML_TEXT("xpath"))) {
         return SXML_PROGRAM_LANGUAGE_XPATH;
@@ -186,21 +161,11 @@ static sxml_cli_exit_code execute_bundle_entry(sxml_query_run *run, const sxml_b
     if (sxml_bundle_find_uri(bundle, entry_uri, &entry_index) != SXML_STATUS_OK) {
         return run_report_error(invocation, entry_uri, SXML_TEXT("entry URI not found in bundle"));
     }
-    sxml_bundle_entry_info entry_info = {0};
-    sxml_byte_view payload = {0};
-    if (sxml_bundle_get_entry(bundle, entry_index, &entry_info) != SXML_STATUS_OK ||
-        sxml_bundle_read_entry(bundle, entry_index, &payload) != SXML_STATUS_OK) {
-        return SXML_CLI_EXIT_INTERNAL_ERROR;
-    }
-
-    sxml_program_language language = run_language_from_kind(entry_info.kind);
+    /* The entry's kind decides, unless --language names another. */
+    sxml_program_language language = SXML_PROGRAM_LANGUAGE_NONE;
     sxml_byte_view lang_option = {0};
     if (run_find_option(invocation, SXML_TEXT("language"), &lang_option)) {
         language = run_parse_language(lang_option);
-    }
-    if (language == SXML_PROGRAM_LANGUAGE_NONE) {
-        return sxml_cli_invocation_report_usage_error(
-            invocation, SXML_TEXT("selected bundle entry is not an executable program"));
     }
 
     /* Optional input document from positional INPUT or --context-item=FILE. */
@@ -229,31 +194,30 @@ static sxml_cli_exit_code execute_bundle_entry(sxml_query_run *run, const sxml_b
         serialization_parameters.serialization_method = explicit_method;
     }
 
-    const bool is_compiled = sxml_program_image_has_magic(payload);
     sxml_error_record error_record = {0};
-    sxml_status status = SXML_STATUS_OK;
-
-    switch (language) {
-    case SXML_PROGRAM_LANGUAGE_XPATH: {
-        sxml_xpath_expression *expr = NULL;
-        if (is_compiled) {
-            status = sxml_xpath_expression_load(
-                allocator,
-                &(sxml_program_load_request){.processor = run->processor, .image_bytes = payload},
-                &expr);
-        } else {
-            status = sxml_xpath_expression_create(
-                allocator,
-                &(sxml_xpath_expression_configuration){.processor = run->processor,
-                                                       .expression_text = payload,
-                                                       .source_name = entry_info.uri,
-                                                       .error_record = &error_record},
-                &expr);
+    sxml_bundle_program program;
+    sxml_status status = sxml_bundle_program_create(
+        allocator,
+        &(sxml_bundle_program_request){.processor = run->processor,
+                                       .bundle = bundle,
+                                       .entry_uri = entry_uri,
+                                       .language = language,
+                                       .error_record = &error_record},
+        &program);
+    if (status == SXML_STATUS_INVALID_ARGUMENT) {
+        if (has_input_doc) {
+            sxml_item_release(input_doc);
         }
+        return sxml_cli_invocation_report_usage_error(
+            invocation, SXML_TEXT("selected bundle entry is not an executable program"));
+    }
+
+    switch (status == SXML_STATUS_OK ? program.language : SXML_PROGRAM_LANGUAGE_NONE) {
+    case SXML_PROGRAM_LANGUAGE_XPATH: {
         sxml_sequence result = {0};
         if (status == SXML_STATUS_OK) {
             status = sxml_xpath_expression_evaluate(
-                expr,
+                program.expression,
                 &(sxml_xpath_evaluation_request){
                     .dynamic_context = {.has_context_value = has_input_doc,
                                         .context_value = has_input_doc
@@ -272,25 +236,10 @@ static sxml_cli_exit_code execute_bundle_entry(sxml_query_run *run, const sxml_b
                                           .error_record = &error_record});
         }
         sxml_sequence_release(result);
-        sxml_xpath_expression_destroy(expr);
         break;
     }
     case SXML_PROGRAM_LANGUAGE_XQUERY: {
-        sxml_xquery_query *query = NULL;
-        if (is_compiled) {
-            status = sxml_xquery_query_load(
-                allocator,
-                &(sxml_program_load_request){.processor = run->processor, .image_bytes = payload},
-                &query);
-        } else {
-            status = sxml_xquery_query_create(
-                allocator,
-                &(sxml_xquery_query_configuration){.processor = run->processor,
-                                                   .expression_text = payload,
-                                                   .source_name = entry_info.uri,
-                                                   .error_record = &error_record},
-                &query);
-        }
+        sxml_xquery_query *query = program.query;
         sxml_sequence result = {0};
         if (status == SXML_STATUS_OK) {
             status = sxml_xquery_query_evaluate(
@@ -317,31 +266,13 @@ static sxml_cli_exit_code execute_bundle_entry(sxml_query_run *run, const sxml_b
                                                                     .error_record = &error_record});
         }
         sxml_sequence_release(result);
-        sxml_xquery_query_destroy(query);
         break;
     }
     case SXML_PROGRAM_LANGUAGE_XSLT: {
-        sxml_xslt_stylesheet *sheet = NULL;
-        if (is_compiled) {
-            status = sxml_xslt_stylesheet_load(
-                allocator,
-                &(sxml_program_load_request){.processor = run->processor, .image_bytes = payload},
-                &sheet);
-        } else {
-            status = sxml_xslt_stylesheet_create(
-                allocator,
-                &(sxml_xslt_stylesheet_configuration){
-                    .processor = run->processor,
-                    .principal_module_source = SXML_XSLT_PRINCIPAL_MODULE_SOURCE_TEXT,
-                    .principal_module_text = payload,
-                    .source_name = entry_info.uri,
-                    .error_record = &error_record},
-                &sheet);
-        }
         sxml_sequence result = {0};
         if (status == SXML_STATUS_OK) {
             status = sxml_xslt_stylesheet_transform(
-                sheet,
+                program.stylesheet,
                 &(sxml_xslt_transformation_request){
                     .dynamic_context = {.variable_bindings = {.variable_bindings = run->bindings,
                                                               .variable_binding_count =
@@ -359,47 +290,30 @@ static sxml_cli_exit_code execute_bundle_entry(sxml_query_run *run, const sxml_b
                                           .error_record = &error_record});
         }
         sxml_sequence_release(result);
-        sxml_xslt_stylesheet_destroy(sheet);
         break;
     }
     case SXML_PROGRAM_LANGUAGE_SCHEMATRON: {
         if (!has_input_doc) {
+            sxml_bundle_program_destroy(&program);
             return sxml_cli_invocation_report_usage_error(
                 invocation, SXML_TEXT("Schematron entrypoint requires an INPUT document"));
-        }
-        sxml_schematron *schematron = NULL;
-        if (is_compiled) {
-            status = sxml_schematron_load(
-                allocator,
-                &(sxml_program_load_request){.processor = run->processor, .image_bytes = payload},
-                &schematron);
-        } else {
-            status = sxml_schematron_create(
-                allocator,
-                &(sxml_schematron_configuration){
-                    .processor = run->processor,
-                    .document_source = SXML_SCHEMATRON_DOCUMENT_SOURCE_TEXT,
-                    .document_text = payload,
-                    .document_uri = entry_info.uri,
-                    .error_record = &error_record},
-                &schematron);
         }
         sxml_schematron_outcome outcome = {0};
         if (status == SXML_STATUS_OK) {
             status = sxml_schematron_validate_node(
-                schematron,
+                program.schematron,
                 &(sxml_schematron_validation_request){
                     .node = input_doc,
                     .svrl_output_stream = sxml_query_run_output_stream(run),
                     .error_record = &error_record},
                 &outcome);
         }
-        sxml_schematron_destroy(schematron);
+        sxml_bundle_program_destroy(&program);
         if (has_input_doc) {
             sxml_item_release(input_doc);
         }
         if (status != SXML_STATUS_OK) {
-            return sxml_query_run_fail(run, &(sxml_query_failure){.source_name = entry_info.uri,
+            return sxml_query_run_fail(run, &(sxml_query_failure){.source_name = entry_uri,
                                                                   .error_record = &error_record,
                                                                   .status = status});
         }
@@ -410,13 +324,14 @@ static sxml_cli_exit_code execute_bundle_entry(sxml_query_run *run, const sxml_b
         break;
     }
 
+    sxml_bundle_program_destroy(&program);
     if (has_input_doc) {
         sxml_item_release(input_doc);
     }
     if (status == SXML_STATUS_OK) {
         return SXML_CLI_EXIT_SUCCESS;
     }
-    return sxml_query_run_fail(run, &(sxml_query_failure){.source_name = entry_info.uri,
+    return sxml_query_run_fail(run, &(sxml_query_failure){.source_name = entry_uri,
                                                           .error_record = &error_record,
                                                           .status = status});
 }

@@ -847,8 +847,191 @@ static void test_shebang_preamble_view_and_stream(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, bad == NULL);
 }
 
+/* ------------------------------------------------- 5. Programs of entries */
+
+/* An order bundle of source entries: an XPath entrypoint run as XQuery by
+   the bundle's entrypoint language, a stylesheet, a Schematron schema, a
+   data document and an XPath expression that does not compile. */
+static const sxml_bundle_write_entry program_entries[] = {
+    {.path = SXML_BYTE_VIEW_INITIALIZER("total.xpath"),
+     .uri = SXML_BYTE_VIEW_INITIALIZER("urn:order:total"),
+     .kind = SXML_BUNDLE_ENTRY_KIND_XPATH,
+     .content = SXML_BYTE_VIEW_INITIALIZER("declare variable $rate := 2; 21 * $rate")},
+    {.path = SXML_BYTE_VIEW_INITIALIZER("invoice.xsl"),
+     .uri = SXML_BYTE_VIEW_INITIALIZER("urn:order:invoice"),
+     .kind = SXML_BUNDLE_ENTRY_KIND_XSLT,
+     .content = SXML_BYTE_VIEW_INITIALIZER(
+         "<xsl:stylesheet xmlns:xsl='http://www.w3.org/1999/XSL/Transform' version='3.0'>"
+         "<xsl:template name='xsl:initial-template'>invoice</xsl:template></xsl:stylesheet>")},
+    {.path = SXML_BYTE_VIEW_INITIALIZER("order.sch"),
+     .uri = SXML_BYTE_VIEW_INITIALIZER("urn:order:rules"),
+     .kind = SXML_BUNDLE_ENTRY_KIND_SCHEMATRON,
+     .content = SXML_BYTE_VIEW_INITIALIZER(
+         "<schema xmlns='http://purl.oclc.org/dsdl/schematron'><pattern><rule context='order'>"
+         "<assert test='item'>an order has items</assert></rule></pattern></schema>")},
+    {.path = SXML_BYTE_VIEW_INITIALIZER("order.xml"),
+     .uri = SXML_BYTE_VIEW_INITIALIZER("urn:order:data"),
+     .kind = SXML_BUNDLE_ENTRY_KIND_XML,
+     .content = SXML_BYTE_VIEW_INITIALIZER("<order/>")},
+    {.path = SXML_BYTE_VIEW_INITIALIZER("broken.xpath"),
+     .uri = SXML_BYTE_VIEW_INITIALIZER("urn:order:broken"),
+     .kind = SXML_BUNDLE_ENTRY_KIND_XPATH,
+     .content = SXML_BYTE_VIEW_INITIALIZER("1 +")},
+};
+
+/* Opens the order bundle over the bytes in archive, written there. */
+static sxml_status open_program_bundle(sxml_allocator allocator, sxml_output_buffer *archive,
+                                       sxml_bundle **bundle) {
+    sxml_status status = sxml_bundle_write(&(sxml_bundle_write_request){
+        .allocator = allocator,
+        .output_stream = sxml_output_buffer_as_output_stream(archive),
+        .name = SXML_BYTE_VIEW_FROM_LITERAL("orders"),
+        .entrypoint_uri = SXML_BYTE_VIEW_FROM_LITERAL("urn:order:total"),
+        .entrypoint_language = SXML_PROGRAM_LANGUAGE_XQUERY,
+        .entries = program_entries,
+        .entry_count = SXML_TEST_COUNT(program_entries)});
+    if (status == SXML_STATUS_OK) {
+        status = sxml_bundle_open(
+            &(sxml_bundle_open_request){.allocator = allocator,
+                                        .bytes = sxml_output_buffer_get_bytes(archive)},
+            bundle);
+    }
+    return status;
+}
+
+/* The program of entry_uri (the entrypoint when empty) as language. */
+static sxml_status make_program(const sxml_bundle_program_request *request,
+                                sxml_bundle_program *program) {
+    return sxml_bundle_program_create(sxml_default_allocator(), request, program);
+}
+
+static void test_bundle_entries_become_programs(sxml_test_state *state) {
+    const sxml_allocator allocator = sxml_default_allocator();
+    sxml_output_buffer *archive = make_buffer(state, allocator);
+    sxml_bundle *bundle = NULL;
+    SXML_TEST_REQUIRE(state, open_program_bundle(allocator, archive, &bundle) == SXML_STATUS_OK);
+    sxml_processor *processor =
+        make_full_processor(state, allocator, (sxml_resource_resolver){0});
+    SXML_TEST_REQUIRE(state, processor != NULL);
+    const sxml_bundle_program_request base = {.processor = processor, .bundle = bundle};
+    sxml_bundle_program program;
+
+    /* The entrypoint runs as the bundle's entrypoint language, XQuery,
+       whose prolog an XPath expression would refuse. */
+    SXML_TEST_REQUIRE(state, make_program(&base, &program) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, program.language == SXML_PROGRAM_LANGUAGE_XQUERY);
+    SXML_TEST_REQUIRE(state, program.query != NULL && program.expression == NULL);
+    sxml_sequence result = {0};
+    SXML_TEST_EXPECT(state, sxml_xquery_query_evaluate(
+                                program.query, &(sxml_xquery_evaluation_request){0}, &result) ==
+                                SXML_STATUS_OK);
+    sxml_output_buffer *text = make_buffer(state, allocator);
+    SXML_TEST_EXPECT(state, sxml_serialize_sequence(
+                                sxml_processor_get_item_heap(processor),
+                                &(sxml_serialization_request){
+                                    .value = result,
+                                    .serialization_parameters = {
+                                        .serialization_method = SXML_SERIALIZATION_METHOD_TEXT}},
+                                sxml_output_buffer_as_output_stream(text)) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, views_equal(sxml_output_buffer_get_bytes(text),
+                                        SXML_BYTE_VIEW_FROM_LITERAL("42")));
+    sxml_sequence_release(result);
+    sxml_output_buffer_destroy(text);
+    sxml_bundle_program_destroy(&program);
+    SXML_TEST_EXPECT(state, program.query == NULL);
+
+    /* Named, the same entry runs as its kind, XPath, which refuses the
+       prolog: a static error in the error record. */
+    sxml_error_record error_record = {0};
+    sxml_bundle_program_request named = base;
+    named.entry_uri = SXML_BYTE_VIEW_FROM_LITERAL("urn:order:total");
+    named.error_record = &error_record;
+    SXML_TEST_EXPECT(state, make_program(&named, &program) == SXML_STATUS_STATIC_ERROR);
+    SXML_TEST_EXPECT(state, error_record.code.local_name.byte_count > 0);
+    SXML_TEST_EXPECT(state, program.language == SXML_PROGRAM_LANGUAGE_NONE);
+    sxml_item_heap_clear_raised_error(sxml_processor_get_item_heap(processor));
+
+    /* A language overrides the kind. */
+    named.language = SXML_PROGRAM_LANGUAGE_XQUERY;
+    SXML_TEST_EXPECT(state, make_program(&named, &program) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, program.query != NULL);
+    sxml_bundle_program_destroy(&program);
+
+    /* Each kind gives its language's object. */
+    named = base;
+    named.entry_uri = SXML_BYTE_VIEW_FROM_LITERAL("urn:order:invoice");
+    SXML_TEST_EXPECT(state, make_program(&named, &program) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, program.language == SXML_PROGRAM_LANGUAGE_XSLT &&
+                                program.stylesheet != NULL);
+    sxml_bundle_program_destroy(&program);
+    named.entry_uri = SXML_BYTE_VIEW_FROM_LITERAL("urn:order:rules");
+    SXML_TEST_EXPECT(state, make_program(&named, &program) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, program.language == SXML_PROGRAM_LANGUAGE_SCHEMATRON &&
+                                program.schematron != NULL);
+    sxml_bundle_program_destroy(&program);
+
+    /* Data is no program; an unknown URI is out of range. */
+    named.entry_uri = SXML_BYTE_VIEW_FROM_LITERAL("urn:order:data");
+    SXML_TEST_EXPECT(state, make_program(&named, &program) == SXML_STATUS_INVALID_ARGUMENT);
+    named.entry_uri = SXML_BYTE_VIEW_FROM_LITERAL("urn:order:refund");
+    SXML_TEST_EXPECT(state, make_program(&named, &program) == SXML_STATUS_INDEX_OUT_OF_RANGE);
+    named.entry_uri = SXML_BYTE_VIEW_FROM_LITERAL("urn:order:broken");
+    SXML_TEST_EXPECT(state, make_program(&named, &program) == SXML_STATUS_STATIC_ERROR);
+    SXML_TEST_EXPECT(state, program.expression == NULL);
+    sxml_item_heap_clear_raised_error(sxml_processor_get_item_heap(processor));
+
+    sxml_processor_destroy(processor);
+    sxml_bundle_destroy(bundle);
+    sxml_output_buffer_destroy(archive);
+}
+
+/* Each allocation of making the entrypoint's program fails in turn:
+   OUT_OF_MEMORY and no leak, until it succeeds. */
+static void test_bundle_program_survives_every_allocation_failure(sxml_test_state *state) {
+    const sxml_allocator allocator = sxml_default_allocator();
+    sxml_output_buffer *archive = make_buffer(state, allocator);
+    sxml_bundle *bundle = NULL;
+    SXML_TEST_REQUIRE(state, open_program_bundle(allocator, archive, &bundle) == SXML_STATUS_OK);
+    sxml_status status = SXML_STATUS_OUT_OF_MEMORY;
+    for (uint64_t failing_number = 1;
+         status == SXML_STATUS_OUT_OF_MEMORY && failing_number < 100000; failing_number += 1) {
+        sxml_counting_allocator *counting = NULL;
+        SXML_TEST_REQUIRE(state, sxml_counting_allocator_create(
+                                     allocator,
+                                     &(sxml_counting_allocator_configuration){
+                                         .backing_allocator = allocator,
+                                         .failing_allocation_number = failing_number},
+                                     &counting) == SXML_STATUS_OK);
+        const sxml_allocator failing = sxml_counting_allocator_as_allocator(counting);
+        sxml_processor *processor = NULL;
+        status = sxml_processor_create(
+            failing, &(sxml_processor_configuration){.allocator = failing}, &processor);
+        sxml_bundle_program program = {0};
+        if (status == SXML_STATUS_OK) {
+            status = sxml_bundle_program_create(
+                failing, &(sxml_bundle_program_request){.processor = processor, .bundle = bundle},
+                &program);
+        }
+        SXML_TEST_EXPECT(state, status == SXML_STATUS_OK || program.query == NULL);
+        sxml_bundle_program_destroy(&program);
+        if (processor != NULL) {
+            sxml_item_heap_clear_raised_error(sxml_processor_get_item_heap(processor));
+        }
+        sxml_processor_destroy(processor);
+        SXML_TEST_EXPECT(state,
+                         sxml_counting_allocator_read_counts(counting).live_allocation_count == 0);
+        sxml_counting_allocator_destroy(counting);
+    }
+    SXML_TEST_EXPECT(state, status == SXML_STATUS_OK);
+    sxml_bundle_destroy(bundle);
+    sxml_output_buffer_destroy(archive);
+}
+
 int main(int argument_count, char **arguments) {
     static const sxml_test_case cases[] = {
+        {.name = "bundle_entries_become_programs", .function = test_bundle_entries_become_programs},
+        {.name = "bundle_program_survives_every_allocation_failure",
+         .function = test_bundle_program_survives_every_allocation_failure},
         {.name = "tar_streaming_and_safety", .function = test_tar_streaming_and_safety},
         {.name = "multilanguage_bundle_tar_and_gzip",
          .function = test_multilanguage_bundle_tar_and_gzip},
