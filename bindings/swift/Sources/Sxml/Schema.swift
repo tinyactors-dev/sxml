@@ -214,129 +214,64 @@ public final class Schema {
             document: document.map { processor.adopt($0) })
     }
 
-    /// Validates node, or text when node is nil, building the validated
-    /// document unless it is invalid (include/sxml/schema.h, "Validator").
+    /// Validates node, or text when node is nil, in one call
+    /// (sxml_schema_validate_node), which builds the validated document
+    /// unless it is invalid.
     private func validate(_ call: CoreCall, node: sxml_sequence?, text: [UInt8], uri: String,
                           mode: ValidationMode, type: String?, sink: SchemaReports) throws
         -> (sxml_validity, sxml_sequence?)
     {
         let core = processor.core
-        var arenaTree: OpaquePointer?
-        var validator: OpaquePointer?
-        var parser: OpaquePointer?
-        var baseURI: sxml_sequence?
-        var tree: OpaquePointer?
-        defer {
-            if let validator {
-                sxml_schema_validator_destroy(validator)
+        var request = sxml_schema_validation_request()
+        request.validation_mode = sxml_validation_mode(rawValue: mode.rawValue)
+        request.governing_type = sxml_builtin_type_identifier(SXML_TYPE_NONE)
+        if let type {
+            let name = try core.internName(call, type)
+            if name.index != 0 && !sxml_schema_find_type(handle, name, &request.governing_type) {
+                throw SxmlError(
+                    status: .invalidArgument, codeNamespaceURI: "", codeLocalName: "", codePrefix: "",
+                    description: "The schema has no type of that name", sourceName: "", lineNumber: 0,
+                    columnNumber: 0)
             }
-            if let tree {
-                sxml_tree_release(tree)
-            } else if let arenaTree {
-                sxml_arena_tree_destroy(arenaTree)
-            }
-            if let parser {
-                sxml_xml_parser_destroy(parser)
-            }
-            if let baseURI {
-                sxml_sequence_release(baseURI)
-            }
-        }
-        func start(keepsLocations: Bool, baseURIText: [UInt8]) throws {
-            var governingType = sxml_builtin_type_identifier(SXML_TYPE_NONE)
-            if let type {
-                let name = try core.internName(call, type)
-                if name.index != 0 && !sxml_schema_find_type(handle, name, &governingType) {
-                    throw SxmlError(
-                        status: .invalidArgument, codeNamespaceURI: "", codeLocalName: "", codePrefix: "",
-                        description: "The schema has no type of that name", sourceName: "", lineNumber: 0,
-                        columnNumber: 0)
-                }
-            }
-            var treeConfiguration = sxml_arena_tree_configuration()
-            treeConfiguration.allocator = core.allocator
-            treeConfiguration.item_heap = core.itemHeap
-            treeConfiguration.keeps_locations = keepsLocations
-            treeConfiguration.duplicate_attribute_policy = SXML_DUPLICATE_ATTRIBUTE_POLICY_REJECT
-            treeConfiguration.is_destroyed_when_unreferenced = true
-            treeConfiguration.base_uri = call.arena.view(baseURIText)
-            try call.check(sxml_arena_tree_create(core.allocator, &treeConfiguration, &arenaTree))
-            var validatorConfiguration = sxml_schema_validator_configuration()
-            validatorConfiguration.schema = handle
-            validatorConfiguration.validation_mode = sxml_validation_mode(rawValue: mode.rawValue)
-            validatorConfiguration.governing_type = governingType
-            validatorConfiguration.result_builder = sxml_arena_tree_as_tree_builder(arenaTree)
-            validatorConfiguration.report_sink = sink.reportSink(call)
-            validatorConfiguration.error_record = call.record
-            try call.check(sxml_schema_validator_create(core.allocator, &validatorConfiguration, &validator))
         }
         if let node {
-            var item = sxml_item()
             var reference = sxml_node_reference()
             var description = sxml_node_description()
-            guard sxml_sequence_get_item(node, sxml_item_request(), &item) == SXML_STATUS_OK,
-                sxml_item_get_node(item, &reference) == SXML_STATUS_OK,
+            guard sxml_sequence_get_item(node, sxml_item_request(), &request.node) == SXML_STATUS_OK,
+                sxml_item_get_node(request.node, &reference) == SXML_STATUS_OK,
                 sxml_node_describe(reference, &description) == SXML_STATUS_OK,
                 description.node_kind == SXML_NODE_KIND_DOCUMENT || description.node_kind == SXML_NODE_KIND_ELEMENT
             else {
                 throw core.failure(SXML_STATUS_INVALID_ARGUMENT, record: nil)
             }
-            var baseURIText: [UInt8] = []
-            if description.node_kind == SXML_NODE_KIND_ELEMENT {
-                var request = sxml_node_value_request(node: reference, error_record: call.record)
-                var made = sxml_sequence()
-                try call.check(sxml_node_make_base_uri(core.itemHeap, &request, &made))
-                baseURI = made
-                baseURIText = stringBytes(made)
-            }
-            var location = sxml_source_location()
-            let keepsLocations = sxml_node_get_location(reference, &location) == SXML_STATUS_OK
-                && location.line_number != 0
-            try start(keepsLocations: keepsLocations, baseURIText: baseURIText)
-            var copy = sxml_copy_request()
-            copy.node = reference
-            copy.preserves_namespaces = true
-            copy.inherits_namespaces = true
-            try call.check(sxml_tree_builder_copy_node(sxml_schema_validator_as_tree_builder(validator), &copy))
-        } else {
-            var parserConfiguration = sxml_xml_parser_configuration()
-            parserConfiguration.allocator = core.allocator
-            parserConfiguration.name_pool = core.namePool
-            parserConfiguration.limits.maximum_entity_expansion_byte_count = 4 * 1024 * 1024
-            try call.check(sxml_xml_parser_create(core.allocator, &parserConfiguration, &parser))
-            try start(keepsLocations: true, baseURIText: [])
-            var request = sxml_xml_parse_request()
-            request.input = call.arena.view(text)
-            let uriView = call.arena.view(uri)
-            request.source_name = uriView
-            request.document_uri = uriView
-            request.base_uri = uriView
-            request.diagnostic = withUnsafeMutablePointer(to: &call.record.pointee.diagnostic) { $0 }
-            try call.check(sxml_xml_parser_parse(parser, &request, sxml_schema_validator_as_tree_builder(validator)))
         }
+        request.report_sink = sink.reportSink(call)
+        request.error_record = call.record
         var outcome = sxml_validation_outcome()
-        try call.check(sxml_schema_validator_get_outcome(validator, &outcome))
-        if outcome.validity == SXML_VALIDITY_INVALID {
+        var root = sxml_item()
+        var parse = sxml_xml_parse_request()
+        let status = withUnsafeMutablePointer(to: &outcome) { outcomePointer -> sxml_status in
+            request.outcome = outcomePointer
+            if node != nil {
+                return sxml_schema_validate_node(handle, &request, &root)
+            }
+            parse.input = call.arena.view(text)
+            let uriView = call.arena.view(uri)
+            parse.source_name = uriView
+            parse.document_uri = uriView
+            parse.base_uri = uriView
+            parse.diagnostic = withUnsafeMutablePointer(to: &call.record.pointee.diagnostic) { $0 }
+            return withUnsafePointer(to: &parse) { parsePointer in
+                request.parse_request = parsePointer
+                return sxml_schema_validate_node(handle, &request, &root)
+            }
+        }
+        if status == SXML_STATUS_DYNAMIC_ERROR && outcome.validity == SXML_VALIDITY_INVALID {
             return (outcome.validity, nil)
         }
-        try call.check(sxml_arena_tree_finish(arenaTree, &tree))
-        var root = sxml_node_reference()
-        root.tree = tree
-        return (outcome.validity, sxml_sequence_from_item(sxml_node_item_make(root)))
+        try call.check(status)
+        return (outcome.validity, sxml_sequence_from_item(root))
     }
-}
-
-/// The UTF-8 bytes of a sequence's first item when it is a string, or none.
-func stringBytes(_ sequence: sxml_sequence) -> [UInt8] {
-    var item = sxml_item()
-    var datum = sxml_atomic_datum()
-    guard sxml_sequence_get_item(sequence, sxml_item_request(), &item) == SXML_STATUS_OK,
-        sxml_atomic_item_get_datum(item, &datum) == SXML_STATUS_OK,
-        datum.datum_kind == SXML_DATUM_KIND_STRING
-    else {
-        return []
-    }
-    return bytes(of: datum.datum_details.string.utf8)
 }
 
 @available(*, unavailable, message: "a processor is used by one thread at a time (D35)")
