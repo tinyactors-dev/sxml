@@ -92,7 +92,7 @@ together with `SHA256SUMS`:
 | `sxml-<version>.aar` | Kotlin Android library (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`, API 24+, 16 KB page-aligned) |
 | `sxml-swift-<version>-apple.zip` | Ready-to-use SwiftPM/Xcode package with `CSxmlHost.xcframework` (macOS, iOS, iOS Simulator) |
 | `CSxmlHost-<version>.xcframework.zip` | Standalone Apple XCFramework (with `.sha256` checksum) |
-| `sxml-swift-<version>-<target>.tar.gz` | Linux Swift host library (`libsxml_host.a`, headers, relocatable `sxml_host.pc`) for `x86_64-linux` and `aarch64-linux` |
+| `sxml-swift-<version>-<target>.tar.gz` | Linux Swift library (`libsxml_host.a`, the C headers, relocatable `sxml_host.pc`) for `x86_64-linux` and `aarch64-linux` |
 
 Each archive holds one directory with the program, `LICENSE`, this
 `README.md` and `USAGE.md`, the command's manual. Check the archive

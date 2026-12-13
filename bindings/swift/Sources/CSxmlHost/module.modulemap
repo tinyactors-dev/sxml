@@ -1,33 +1,14 @@
 // Core's public headers (include/sxml/; D342) as a Clang module, for the
 // Swift package's module Sxml, which imports it with internal import and
-// calls core directly. No Swift-specific C: the module is core's own
-// headers. The manifest adds include/ to the include path, as the headers
-// include each other as "sxml/....h". The archive libsxml_host.a holds the
-// library (bindings/swift/CMakeLists.txt on Linux; the XCFramework of
+// calls core directly. CSxmlHost.h includes core's umbrella header
+// include/sxml.h through the include path, so that the headers come from
+// one directory: the repository's include/ when SXML_HOST_LIBRARY_PATH is
+// set (the manifest adds it to the include path), the release archive's
+// include/ through sxml_host.pc otherwise. The archive libsxml_host.a holds
+// the library (bindings/swift/CMakeLists.txt on Linux; the XCFramework of
 // packet 6.9 on Apple platforms).
 module CSxmlHost [system] {
-    header "../../../../include/sxml/bundle.h"
-    header "../../../../include/sxml/exi.h"
-    header "../../../../include/sxml/export.h"
-    header "../../../../include/sxml/memory.h"
-    header "../../../../include/sxml/name.h"
-    header "../../../../include/sxml/processor.h"
-    header "../../../../include/sxml/program.h"
-    header "../../../../include/sxml/schema.h"
-    header "../../../../include/sxml/schematron.h"
-    header "../../../../include/sxml/serialize.h"
-    header "../../../../include/sxml/status.h"
-    header "../../../../include/sxml/storage.h"
-    header "../../../../include/sxml/string.h"
-    header "../../../../include/sxml/tree.h"
-    header "../../../../include/sxml/types.h"
-    header "../../../../include/sxml/version.h"
-    header "../../../../include/sxml/view.h"
-    header "../../../../include/sxml/xdm.h"
-    header "../../../../include/sxml/xml.h"
-    header "../../../../include/sxml/xpath.h"
-    header "../../../../include/sxml/xquery.h"
-    header "../../../../include/sxml/xslt.h"
+    header "CSxmlHost.h"
     link "sxml_host"
     link "m"
     export *

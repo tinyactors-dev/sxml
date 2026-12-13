@@ -133,7 +133,7 @@ build_library_target() {
 
     cp "$repository_root/include/sxml.h" "$stage/include/sxml.h"
     cp "$repository_root/include/sxml/"*.h "$stage/include/sxml/"
-    merge_static_archives_mri "$stage/lib/libsxml.a" "$static_build" core
+    merge_static_archives_mri "$stage/lib/libsxml.a" "$static_build"
 
     case $target in
         *-linux)

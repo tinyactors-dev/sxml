@@ -51,7 +51,7 @@ host_target() {
 }
 
 # Shared native static build tree for a target triple: compiles all core objects
-# once and builds whichever target(s) are requested (sxml, sxml_host, sxml_kotlin).
+# once and builds whichever target(s) are requested (sxml, sxml_kotlin).
 dist_native_build_dir() {
     echo "$dist_directory/build/native-$1"
 }
@@ -93,31 +93,23 @@ find_ar_tool() {
     fi
 }
 
-# Merge static archives in build_dir into out_archive via MRI script.
-# $3 = "core" (sxml + third_party + grammars) or "host" (all libsxml*.a including sxml_host).
+# Merge the static archives of the library in build_dir (sxml, third_party
+# and grammars) into out_archive via MRI script.
 merge_static_archives_mri() {
     out_archive=$1
     build_dir=$2
-    scope=${3:-host}
     ar_tool=$(find_ar_tool "$build_dir")
-    mri="$build_dir/merge-$scope.mri"
+    mri="$build_dir/merge-core.mri"
     rm -f "$out_archive" "$mri"
     {
         printf 'create %s\n' "$out_archive"
-        if [ "$scope" = "core" ]; then
-            for archive in \
-                "$build_dir/libsxml.a" \
-                "$build_dir/third_party/libsxml_tree_sitter.a" \
-                "$build_dir/third_party/mpdecimal/libsxml_mpdecimal.a" \
-                "$build_dir"/grammars/*.a; do
-                [ -f "$archive" ] && printf 'addlib %s\n' "$archive"
-            done
-        else
-            find "$build_dir" -name 'libsxml*.a' ! -path "$out_archive" | LC_ALL=C sort \
-                | while IFS= read -r archive; do
-                    printf 'addlib %s\n' "$archive"
-                done
-        fi
+        for archive in \
+            "$build_dir/libsxml.a" \
+            "$build_dir/third_party/libsxml_tree_sitter.a" \
+            "$build_dir/third_party/mpdecimal/libsxml_mpdecimal.a" \
+            "$build_dir"/grammars/*.a; do
+            [ -f "$archive" ] && printf 'addlib %s\n' "$archive"
+        done
         printf 'save\nend\n'
     } >"$mri"
     "$ar_tool" -M <"$mri"

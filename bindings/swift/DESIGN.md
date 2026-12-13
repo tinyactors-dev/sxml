@@ -40,9 +40,11 @@ Swift caller
   code there and in the files beside it, as it is Kotlin code in the
   Kotlin binding.
 - **No Swift-specific C.** `CSxmlHost` is a Clang module whose headers are
-  core's own (`include/sxml/*.h`, listed in the module map); the manifest
-  adds `include/` to the include path (`-Xcc -I`), as the headers include
-  each other as `"sxml/....h"`.
+  core's own: its one header, `CSxmlHost.h`, includes core's umbrella
+  header `<sxml.h>` through the include path, so that every header comes
+  from one directory. In the repository the manifest adds `include/` to
+  the include path (`-Xcc -I`); with the Linux release archive, its
+  `sxml_host.pc` adds the archive's `include/`.
 - **No C type in the interface.** Every Swift file imports the module with
   `internal import CSxmlHost`. Core's objects are `OpaquePointer`s held
   privately by the classes.
@@ -222,6 +224,9 @@ targets: the system library `CSxmlHost`, the target `Sxml`
   script. With the variable set, the manifest adds the unsafe flags
   `-Xcc -I include` and `-L <dir>`. Unsafe flags are allowed only in a
   root package, so this route serves development in the repository.
+  Without it, the system library finds `libsxml_host.a` and core's headers
+  through `sxml_host.pc`, which the release archive
+  `sxml-swift-<version>-<target>.tar.gz` (`tools/dist-swift.sh`) carries.
 - **Apple (6.9, to do).** Without `SXML_HOST_LIBRARY_PATH`, `CSxmlHost`
   becomes a `binaryTarget` named `CSxmlHost` over `Sxml.xcframework`,
   whose static library is also `libsxml_host.a` and whose `Headers` hold

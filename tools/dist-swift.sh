@@ -28,7 +28,7 @@ build_linux_target() {
     esac
     version=$(read_version)
     echo "== swift-linux $target"
-    dist_build_native_targets "$target" "" sxml_host
+    dist_build_native_targets "$target" "" sxml
     build_dir=$(dist_native_build_dir "$target")
 
     name="sxml-swift-$version-$target"
@@ -37,10 +37,9 @@ build_linux_target() {
     rm -rf "$stage"
     mkdir -p "$stage/lib/pkgconfig" "$stage/include/sxml"
 
-    merge_static_archives_mri "$stage/lib/libsxml_host.a" "$build_dir" host
+    merge_static_archives_mri "$stage/lib/libsxml_host.a" "$build_dir"
     cp "$repository_root/include/sxml.h" "$stage/include/"
     cp "$repository_root/include/sxml/"*.h "$stage/include/sxml/"
-    cp "$repository_root/bindings/host/sxml_host.h" "$stage/include/"
     cp "$repository_root/LICENSE" "$stage/"
     cp "$repository_root/bindings/swift/README.md" "$stage/README.md"
 
@@ -50,7 +49,7 @@ libdir=\${prefix}/lib
 includedir=\${prefix}/include
 
 Name: sxml_host
-Description: sxml host shim static library for Swift
+Description: sxml static library for Swift
 Version: $version
 Libs: -L\${libdir} -lsxml_host -lm
 Cflags: -I\${includedir}
@@ -78,7 +77,7 @@ build_apple_slice() {
         -DSXML_BUILD_TESTS=OFF \
         -DSXML_BUILD_APPS=OFF \
         >/dev/null
-    cmake --build "$build_dir" --target sxml_host
+    cmake --build "$build_dir" --target sxml
     libs=$(find "$build_dir" -name 'libsxml*.a' | LC_ALL=C sort)
     # shellcheck disable=SC2086
     libtool -static -o "$build_dir/libsxml_host_merged.a" $libs
@@ -97,10 +96,10 @@ build_apple() {
     mkdir -p "$headers_stage/sxml"
     cp "$repository_root/include/sxml.h" "$headers_stage/"
     cp "$repository_root/include/sxml/"*.h "$headers_stage/sxml/"
-    cp "$repository_root/bindings/host/sxml_host.h" "$headers_stage/"
+    # Core's umbrella header as the module (bindings/swift/Sources/CSxmlHost).
     cat >"$headers_stage/module.modulemap" <<'EOF'
 module CSxmlHost {
-    header "sxml_host.h"
+    header "sxml.h"
     export *
 }
 EOF
