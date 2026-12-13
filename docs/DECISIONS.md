@@ -19524,6 +19524,37 @@ parked async layer stand.
   scenarios passing, before anything else moves. It measures the generator's
   size against what it emits, and the cost of more crossings per operation.
 
+### D343. What leaves the host shim goes to core or to each binding
+
+**Summary**: The optional features' prefixes and bundle runs move into core;
+the checks and conversions every binding needs (non-XML characters, error
+flattening, output chunking) live in each binding's idiomatic layer. Each
+binding leaves the shim whole, Kotlin first.
+
+Recorded 2026-12-13, after D342.
+
+Recorded 2026-12-13 on the owner's word, after D342's spike: the checks and
+conversions the host shim does for every caller "are okay to live in the
+per-language layers", and the optional features' prefixes and bundle runs move
+into core as D342 says (option 1 of the question).
+
+- **Into core:** the conventional prefixes of a processor's optional features.
+  An XPath expression and an XQuery main module start from the host's namespace
+  bindings, then the prefixes of the features the processor was configured with
+  that no host binding binds (`include/sxml/xpath.h`, `include/sxml/xquery.h`).
+  The CLI binds `file:` itself when it withholds EXPath File, so `file:*` stays
+  XPST0017. Bundle runs follow the same way.
+- **Per binding:** refusing U+0000, U+FFFE and U+FFFF in a string, flattening
+  an error record into the binding's error, and chunking serialized output for
+  a sink. Each binding writes them in its idiomatic layer over `sxml_call`; the
+  shared scenarios of D341 keep them alike.
+- **One binding at a time:** every operation of the host shim shares its
+  processor and value handles and its resolver, so a binding leaves the shim
+  whole, not by operation group: its core-backed classes are built and tested
+  beside the old path, then take over, and that binding's shim code goes.
+  Kotlin first, then JavaScript, then Swift; the shim is deleted after the
+  last.
+
 ## Proposed
 
 - **Cheaper atomic string cells** (D322, perf-11; for a later perf packet
