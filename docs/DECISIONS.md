@@ -19391,6 +19391,24 @@ inert-span skipping.
       `collect` (default `true()`), and returning `passthrough`, `token`,
       `next-offset`, `mode`, and `mode-stack`.
 
+### D340. The Swift and Kotlin bindings resume (owner)
+
+**Summary**: The pause of D255 is lifted: Phase 6, the Swift and Kotlin
+bindings, is active again and resumes from `bindings/swift/DESIGN.md` and
+`bindings/kotlin/DESIGN.md`.
+
+Recorded 2026-12-13, after D255.
+
+Recorded 2026-12-13 on the owner's word: "The bindings are not paused anymore."
+
+- D255's pause of Phase 6 ends. The Swift line (6.7 to 6.9) and the Kotlin and
+  Android line (6.3, 6.6) resume from `bindings/swift/DESIGN.md` and
+  `bindings/kotlin/DESIGN.md`, followed by 6.10 to 6.12.
+- Work deferred until the bindings resumed is now due in both: the EXI methods
+  (D333) and the run-time languages (D288).
+- This decision lifts only the pause. It does not reorder D255's other
+  priorities.
+
 ## Proposed
 
 - **Cheaper atomic string cells** (D322, perf-11; for a later perf packet

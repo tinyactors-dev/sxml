@@ -1,0 +1,19 @@
+<decision id="D340" status="accepted">
+  <title>The Swift and Kotlin bindings resume (owner)</title>
+  <summary>The pause of <ref kind="decision" to="D255"/> is lifted: Phase 6, the Swift and Kotlin bindings, is active again and resumes from <code>bindings/swift/DESIGN.md</code> and <code>bindings/kotlin/DESIGN.md</code>.</summary>
+  <body>
+    <p><recorded date="2026-12-13"/>, after <ref kind="decision" to="D255"/>.</p>
+    <p>Recorded 2026-12-13 on the owner's word: "The bindings are not paused anymore."</p>
+    <list>
+      <item>
+        <p><ref kind="decision" to="D255"/>'s pause of Phase 6 ends. The Swift line (6.7 to 6.9) and the Kotlin and Android line (6.3, 6.6) resume from <code>bindings/swift/DESIGN.md</code> and <code>bindings/kotlin/DESIGN.md</code>, followed by 6.10 to 6.12.</p>
+      </item>
+      <item>
+        <p>Work deferred until the bindings resumed is now due in both: the EXI methods (<ref kind="decision" to="D333"/>) and the run-time languages (<ref kind="decision" to="D288"/>).</p>
+      </item>
+      <item>
+        <p>This decision lifts only the pause. It does not reorder <ref kind="decision" to="D255"/>'s other priorities.</p>
+      </item>
+    </list>
+  </body>
+</decision>

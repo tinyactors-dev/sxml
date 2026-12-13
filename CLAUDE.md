@@ -32,7 +32,8 @@ machine (D181). CI is a short Clang build and test run (D334). Verification is i
 proportion (D181). The substrate headers are frozen (D99); all public APIs
 are stable. Every shipped build has every language and feature (D272).
 Priorities (D255): conformance, CLI builds for every platform, the book
-(`docs/book`); the Swift and Kotlin bindings are paused. Agent prompts and the work queue live in `docs/agents/`.
+(`docs/book`). The Swift and Kotlin bindings are active again (D340) and resume
+from `bindings/swift/DESIGN.md` and `bindings/kotlin/DESIGN.md`. Agent prompts and the work queue live in `docs/agents/`.
 
 ## Design principle
 
