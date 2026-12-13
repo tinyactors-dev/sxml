@@ -19434,21 +19434,21 @@ is about getting the bindings' structure right."
   there: Swift's `serialize(_:to:)` for `serializeTo`, Kotlin's `close` and
   Swift's ARC for `dispose`. A member that one binding lacks is a deviation
   with its reason. Nothing else may differ.
-- **Checked against the bindings' own compilers.** `check-api.mjs` (the ctest
-  `host_api_check`) reads each binding's public API with the extractors the
-  reference pages use (TypeScript's checker, Swift's symbol graph, the Kotlin
-  sources) and fails on a public member the surface does not list, and on a
-  listed member a binding lacks.
+- **Checked against the bindings' own compilers.** `check-surface.mjs` (the
+  ctest `host_surface_check`) reads each binding's public API with the
+  extractors the reference pages use (TypeScript's checker, Swift's symbol
+  graph, the Kotlin sources) and fails on a public member the surface does not
+  list, and on a listed member a binding lacks.
 - **Behaviour by shared scenarios.** The scenarios of `api.xml` run in every
   binding, and in C against the host shim, so a failure C shares is the shim's
   and one it does not is the binding's (tinyscript's ADR 0024 in the tinyactors
   repository does the same).
 - **Generated: tables and checks, never glue.** `api-generate.xq` writes the
-  enums of each binding, `api.json` and the C scenario tables. The calls into
-  the shim (Swift's direct calls, the Kotlin JNI glue, the JavaScript exports)
-  and each binding's idiomatic layer stay hand-written: generating them would
-  rebuild a generator tinyactors deleted (its ADR 0009), and could not stop
-  drift in the hand-written layers, which the check and the scenarios do.
+  enums and constants of each binding and `api.json`. The calls into the shim
+  (Swift's direct calls, the Kotlin JNI glue, the JavaScript exports) and each
+  binding's idiomatic layer stay hand-written: generating them would rebuild a
+  generator tinyactors deleted (its ADR 0009), and could not stop drift in the
+  hand-written layers, which the check and the scenarios do.
 - **Streaming, synchronous, in every binding** (D294's JavaScript API is the
   golden one): a resolver may answer an XML document with a `ChunkSource`, read
   as it is parsed (Swift: a `Sequence` of `[UInt8]` or an `InputStream`;
