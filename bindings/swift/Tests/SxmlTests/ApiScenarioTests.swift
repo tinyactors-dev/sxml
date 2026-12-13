@@ -282,8 +282,10 @@ struct ApiScenarioTests {
         let bad = try sch.validate("<invoice total='10'><line amount='3'/></invoice>",
                                    uri: "urn:inv.xml", firedRules: true, svrl: true)
         #expect(!bad.valid)
-        #expect(bad.findings.contains { $0.kind == "failed-assert" && $0.id == "sum-check" })
-        #expect(bad.findings.contains { $0.kind == "fired-rule" })
+        let failed = try #require(bad.findings.first { $0.kind == "failed-assert" })
+        #expect(failed.id == "sum-check" && failed.isError && failed.message == "Total mismatch")
+        #expect(failed.patternId == "totals" && failed.path == "/Q{}invoice[1]")
+        #expect(bad.findings.contains { $0.kind == "fired-rule" && !$0.isError })
         #expect(bad.svrl?.contains("failed-assert") == true)
     }
 

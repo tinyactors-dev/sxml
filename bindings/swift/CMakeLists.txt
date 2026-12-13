@@ -1,12 +1,12 @@
-# The Swift package (D238, packet 6.7): module Sxml over the host shim,
-# with Package.swift at the repository root. On Linux the package links
-# the host shim from this build tree; on Apple platforms it links the
-# XCFramework of packet 6.9 instead.
+# The Swift package (D238, packet 6.7): module Sxml over core's public
+# headers (D342), with Package.swift at the repository root. On Linux the
+# package links the library from this build tree; on Apple platforms it
+# links the XCFramework of packet 6.9 instead.
 #
 #   sxml_host_swift_library   lib/libsxml_host.a: the static libraries of
-#                             sxml_host (the shim, sxml, the grammars,
-#                             tree-sitter, libmpdec) merged into one archive,
-#                             the library the module map CSxmlHost links.
+#                             sxml (the library, the grammars, tree-sitter,
+#                             libmpdec) merged into one archive, the library
+#                             the module map CSxmlHost links.
 #   ctest swift/linux         swift test against that archive; skipped
 #                             (code 77) when no Swift toolchain is found.
 #
@@ -24,12 +24,12 @@ else()
     set(sxml_swift_driver "${SXML_SWIFT}")
 endif()
 
-# Every static library sxml_host links, walked breadth-first over
+# Every static library sxml links, walked breadth-first over
 # LINK_LIBRARIES and INTERFACE_LINK_LIBRARIES (a static library keeps its
 # private dependencies there as $<LINK_ONLY:...>), and the grammars, whose
 # link to sxml grammars/CMakeLists.txt defers to the end of the root.
 get_property(sxml_swift_grammars GLOBAL PROPERTY SXML_GRAMMAR_LIBRARIES)
-set(sxml_swift_pending sxml_host ${sxml_swift_grammars})
+set(sxml_swift_pending sxml ${sxml_swift_grammars})
 set(sxml_swift_archives "")
 while(sxml_swift_pending)
     list(POP_FRONT sxml_swift_pending sxml_swift_target)
@@ -76,7 +76,7 @@ add_custom_command(
     COMMAND sh -c "\"${CMAKE_AR}\" -M < \"${CMAKE_CURRENT_BINARY_DIR}/merge-archives.mri\""
     DEPENDS ${sxml_swift_archives} ${sxml_swift_archive_files}
         "${CMAKE_CURRENT_BINARY_DIR}/merge-archives.mri"
-    COMMENT "Merging the host shim's static libraries for the Swift package"
+    COMMENT "Merging the library's static libraries for the Swift package"
     VERBATIM)
 add_custom_target(sxml_host_swift_library ALL DEPENDS "${sxml_swift_library}")
 

@@ -6,15 +6,15 @@ internal import CSxmlHost
 /// an evaluation's result). It keeps its processor alive.
 public final class Value: CustomStringConvertible {
     public let processor: Processor
-    let handle: OpaquePointer
+    let sequence: sxml_sequence
 
-    init(processor: Processor, handle: OpaquePointer) {
+    init(processor: Processor, sequence: sxml_sequence) {
         self.processor = processor
-        self.handle = handle
+        self.sequence = sequence
     }
 
     deinit {
-        sxml_host_value_release(handle)
+        sxml_sequence_release(sequence)
     }
 
     /// Serializes the value (`Processor.serialize`): by the adaptive method
@@ -53,15 +53,17 @@ public final class XPathExpression {
     /// The external variables, in the order compile was given them.
     public let variables: [String]
     let handle: OpaquePointer
+    let names: [sxml_name_identifier]
 
-    init(processor: Processor, handle: OpaquePointer, variables: [String]) {
+    init(processor: Processor, handle: OpaquePointer, names: [sxml_name_identifier], variables: [String]) {
         self.processor = processor
         self.handle = handle
+        self.names = names
         self.variables = variables
     }
 
     deinit {
-        sxml_host_expression_destroy(handle)
+        sxml_xpath_expression_destroy(handle)
     }
 
     /// Evaluates the expression; the result is a new value.
@@ -84,8 +86,10 @@ public final class XPathExpression {
                 values.append(nil)
             }
         }
-        return try withExtendedLifetime(made) {
-            try processor.evaluateHandle(handle, context: contextValue, variableValues: values)
+        return try withExtendedLifetime((made, contextValue, values)) {
+            processor.adopt(
+                try processor.core.evaluate(
+                    handle, names: names, context: contextValue?.sequence, values: values.map { $0?.sequence }))
         }
     }
 }

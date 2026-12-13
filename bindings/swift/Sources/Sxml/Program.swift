@@ -117,225 +117,169 @@ extension ProgramLanguage: Decodable {
     }
 }
 
-private final class StreamSinkState {
-    let sink: ([UInt8]) throws -> Void
-    var error: (any Error)?
-
-    init(sink: @escaping ([UInt8]) throws -> Void) {
-        self.sink = sink
-    }
-}
-
-private func streamOutputCallback(_ rawState: UnsafeMutableRawPointer?,
-                                  _ eventPointer: UnsafePointer<sxml_host_output_event>?) -> UInt32
-{
-    guard let rawState, let eventPointer else {
-        return SXML_STATUS_INVALID_ARGUMENT.rawValue
-    }
-    let event = eventPointer.pointee
-    if event.output_event_kind != SXML_HOST_OUTPUT_EVENT_KIND_BYTES.rawValue {
-        return SXML_STATUS_OK.rawValue
-    }
-    let state = Unmanaged<StreamSinkState>.fromOpaque(rawState).takeUnretainedValue()
-    let bytes: [UInt8]
-    if let pointer = event.bytes.bytes, event.bytes.byte_count > 0 {
-        bytes = Array(UnsafeBufferPointer(start: pointer, count: event.bytes.byte_count))
-    } else {
-        bytes = []
-    }
-    do {
-        try state.sink(bytes)
-        return SXML_STATUS_OK.rawValue
-    } catch {
-        state.error = error
-        return SXML_STATUS_INPUT_OUTPUT_FAILED.rawValue
-    }
-}
-
 extension Sxml {
-    /// Validates a `.sxmlc` container header and CRC-32 checksum without needing a Processor.
+    /// Reads a .sxmlc image's container header (include/sxml/program.h,
+    /// "sxml_program_image_inspect") without loading it.
     public static func inspectProgram(_ image: [UInt8]) throws -> ProgramInfo {
-        var info = sxml_host_program_info(
-            language: 0, code_format: 0, format_version: 0,
-            required_optional_features_mask: 0, payload_byte_count: 0,
-            native_table_fingerprint_low: 0, native_table_fingerprint_high: 0,
-            features_fingerprint_low: 0, features_fingerprint_high: 0)
-        let status: UInt32 = image.withUnsafeBufferPointer { buffer in
-            var view = sxml_byte_view(bytes: buffer.baseAddress, byte_count: buffer.count)
-            return sxml_host_program_inspect(&view, &info)
+        var info = sxml_program_header_info()
+        let coreStatus = image.withUnsafeBufferPointer { buffer in
+            sxml_program_image_inspect(sxml_byte_view(bytes: buffer.baseAddress, byte_count: buffer.count), &info)
         }
-        if status != SXML_STATUS_OK.rawValue {
-            let cases = Status.allCases
-            let mapped = Int(status) < cases.count ? cases[Int(status)] : .malformedInput
+        if coreStatus != SXML_STATUS_OK {
             throw SxmlError(
-                status: mapped, codeNamespaceURI: "", codeLocalName: "", codePrefix: "",
+                status: Status(core: coreStatus), codeNamespaceURI: "", codeLocalName: "", codePrefix: "",
                 description: "invalid or unsupported .sxmlc program container",
                 sourceName: "", lineNumber: 0, columnNumber: 0)
         }
         let languages = ProgramLanguage.allCases
         let formats = ProgramCodeFormat.allCases
-        let language = Int(info.language) < languages.count ? languages[Int(info.language)] : .none
-        let codeFormat = Int(info.code_format) < formats.count ? formats[Int(info.code_format)] : .none
-        let nativeFingerprint =
-            (UInt64(info.native_table_fingerprint_high) << 32) | UInt64(info.native_table_fingerprint_low)
-        let featuresFingerprint =
-            (UInt64(info.features_fingerprint_high) << 32) | UInt64(info.features_fingerprint_low)
+        let languageIndex = Int(info.language.rawValue)
+        let formatIndex = Int(info.code_format.rawValue)
         return ProgramInfo(
-            language: language,
-            codeFormat: codeFormat,
-            formatVersion: info.format_version,
+            language: languageIndex < languages.count ? languages[languageIndex] : .none,
+            codeFormat: formatIndex < formats.count ? formats[formatIndex] : .none,
+            formatVersion: UInt32(info.format_version),
             requiredOptionalFeaturesMask: info.required_optional_features_mask,
             payloadByteCount: info.payload_byte_count,
-            nativeTableFingerprint: nativeFingerprint,
-            featuresFingerprint: featuresFingerprint)
+            nativeTableFingerprint: info.native_table_fingerprint,
+            featuresFingerprint: info.features_fingerprint)
     }
 }
 
 extension Processor {
-    /// Validates a `.sxmlc` container header and CRC-32 checksum and returns its metadata.
+    /// Reads a .sxmlc image's container header, as `Sxml.inspectProgram`.
     public func inspectProgram(_ image: [UInt8]) throws -> ProgramInfo {
         try Sxml.inspectProgram(image)
     }
 
-    /// Loads a precompiled XPath 4.0 expression from a `.sxmlc` container image.
+    /// Loads a compiled XPath expression from its .sxmlc image.
     public func loadExpression(_ image: [UInt8]) throws -> XPathExpression {
         try enter()
-        let loaded: OpaquePointer? = image.withUnsafeBufferPointer { buffer in
-            var view = sxml_byte_view(bytes: buffer.baseAddress, byte_count: buffer.count)
-            return sxml_host_expression_load(handle, &view)
+        return try core.calling { call in
+            var loaded: OpaquePointer?
+            var request = loadRequest(call, image)
+            try call.check(sxml_xpath_expression_load(core.allocator, &request, &loaded))
+            return try expressionOf(call, loaded!)
         }
-        guard let expressionHandle = loaded else {
-            throw failure()
-        }
-        var description = sxml_host_expression_description(variables: nil, variable_count: 0)
-        sxml_host_expression_describe(expressionHandle, &description)
-        var variables: [String] = []
-        if let pointer = description.variables, description.variable_count > 0 {
-            variables.reserveCapacity(description.variable_count)
-            for index in 0..<description.variable_count {
-                let entry = pointer[index]
-                let uri = text(of: entry.namespace_uri)
-                let local = text(of: entry.local_name)
-                variables.append(uri.isEmpty ? local : "Q{\(uri)}\(local)")
-            }
-        }
-        return XPathExpression(processor: self, handle: expressionHandle, variables: variables)
     }
 
-    /// Loads a precompiled XQuery 4.0 main module from a `.sxmlc` container image.
+    /// An expression over loaded, with the names of its variables;
+    /// destroys loaded when it cannot read them.
+    func expressionOf(_ call: CoreCall, _ expression: OpaquePointer) throws -> XPathExpression {
+        do {
+            var names: [sxml_name_identifier] = []
+            var variables: [String] = []
+            for index in 0..<sxml_xpath_expression_variable_count(expression) {
+                var declaration = sxml_variable_declaration()
+                try call.check(sxml_xpath_expression_get_variable(expression, index, &declaration))
+                names.append(declaration.variable_name)
+                variables.append(try core.nameText(call, declaration.variable_name))
+            }
+            return XPathExpression(processor: self, handle: expression, names: names, variables: variables)
+        } catch {
+            sxml_xpath_expression_destroy(expression)
+            throw error
+        }
+    }
+
+    /// Loads a compiled XQuery main module from its .sxmlc image.
     public func loadQuery(_ image: [UInt8]) throws -> XQuery {
         try enter()
-        let loaded: OpaquePointer? = image.withUnsafeBufferPointer { buffer in
-            var view = sxml_byte_view(bytes: buffer.baseAddress, byte_count: buffer.count)
-            return sxml_host_query_load(handle, &view)
-        }
-        guard let queryHandle = loaded else {
-            throw failure()
-        }
-        return XQuery(processor: self, handle: queryHandle)
+        return XQuery(processor: self, handle: try core.calling { call in
+            var loaded: OpaquePointer?
+            var request = loadRequest(call, image)
+            try call.check(sxml_xquery_query_load(core.allocator, &request, &loaded))
+            return loaded!
+        })
     }
 
-    /// Loads a precompiled XSLT 4.0 stylesheet from a `.sxmlc` container image.
+    /// Loads a compiled XSLT stylesheet from its .sxmlc image.
     public func loadStylesheet(_ image: [UInt8]) throws -> Stylesheet {
         try enter()
-        let loaded: OpaquePointer? = image.withUnsafeBufferPointer { buffer in
-            var view = sxml_byte_view(bytes: buffer.baseAddress, byte_count: buffer.count)
-            return sxml_host_stylesheet_load(handle, &view)
-        }
-        guard let stylesheetHandle = loaded else {
-            throw failure()
-        }
-        return Stylesheet(processor: self, handle: stylesheetHandle)
+        return Stylesheet(processor: self, handle: try core.calling { call in
+            var loaded: OpaquePointer?
+            var request = loadRequest(call, image)
+            try call.check(sxml_xslt_stylesheet_load(core.allocator, &request, &loaded))
+            return loaded!
+        })
     }
 
-    /// Loads a precompiled ISO Schematron schema from a `.sxmlc` container image.
+    /// Loads a compiled Schematron schema from its .sxmlc image.
     public func loadSchematron(_ image: [UInt8]) throws -> Schematron {
         try enter()
-        let loaded: OpaquePointer? = image.withUnsafeBufferPointer { buffer in
-            var view = sxml_byte_view(bytes: buffer.baseAddress, byte_count: buffer.count)
-            return sxml_host_schematron_load(handle, &view)
-        }
-        guard let schematronHandle = loaded else {
-            throw failure()
-        }
-        return Schematron(processor: self, handle: schematronHandle)
+        return Schematron(processor: self, handle: try core.calling { call in
+            var loaded: OpaquePointer?
+            var request = loadRequest(call, image)
+            try call.check(sxml_schematron_load(core.allocator, &request, &loaded))
+            return loaded!
+        })
     }
 
-    func saveProgram(_ call: () -> UInt32) throws -> [UInt8] {
+    private func loadRequest(_ call: CoreCall, _ image: [UInt8]) -> sxml_program_load_request {
+        sxml_program_load_request(
+            processor: core.processor, image_bytes: call.arena.view(image),
+            diagnostic: withUnsafeMutablePointer(to: &call.record.pointee.diagnostic) { $0 })
+    }
+
+    /// Runs write with an output stream: the processor's buffer, whose
+    /// bytes it returns, or sink's chunks of chunkSize (0: 65,536) bytes.
+    private func programOutput(chunkSize: Int, sink: (([UInt8]) throws -> Void)?,
+                               _ write: (sxml_output_stream) -> sxml_status) throws -> [UInt8]
+    {
         try enter()
-        if call() != SXML_STATUS_OK.rawValue {
-            throw failure()
+        let output = sink.map {
+            ChunkedOutput(OutputRouter(ChunkSink($0)), capacity: chunkSize > 0 ? chunkSize : 65536)
         }
-        return outputBytes()
+        return try core.calling { call in
+            try core.writing(call, output, write)
+        }
+    }
+
+    func saveProgram(_ save: (sxml_output_stream) -> sxml_status) throws -> [UInt8] {
+        try programOutput(chunkSize: 0, sink: nil, save)
     }
 
     func streamProgram(chunkSize: Int, to sink: @escaping ([UInt8]) throws -> Void,
-                       _ call: () -> UInt32) throws
+                       _ save: (sxml_output_stream) -> sxml_status) throws
     {
-        try enter()
-        let sinkState = StreamSinkState(sink: sink)
-        let unmanaged = Unmanaged.passUnretained(sinkState)
-        var configuration = sxml_host_output_configuration(
-            writer: sxml_host_output_writer(
-                state: unmanaged.toOpaque(), write: streamOutputCallback),
-            chunk_byte_count: chunkSize > 0 ? UInt32(chunkSize) : 0)
-        _ = sxml_host_set_output(handle, &configuration)
-        defer {
-            var reset = sxml_host_output_configuration(
-                writer: sxml_host_output_writer(state: nil, write: nil),
-                chunk_byte_count: 0)
-            _ = sxml_host_set_output(handle, &reset)
-        }
-        let status = call()
-        if let thrown = sinkState.error {
-            throw thrown
-        }
-        if status != SXML_STATUS_OK.rawValue {
-            throw failure()
+        _ = try programOutput(chunkSize: chunkSize, sink: sink, save)
+    }
+
+    private func disassembling(_ options: DisassembleOptions, _ view: sxml_program_view)
+        -> (sxml_output_stream) -> sxml_status
+    {
+        { stream in
+            var coreOptions = sxml_program_disassembly_options(
+                format: sxml_program_disassembly_format(rawValue: options.format.rawValue),
+                omit_source_locations: options.omitSourceLocations,
+                omit_constants: options.omitConstants,
+                function_index: options.functionIndex)
+            return sxml_program_disassemble(view, &coreOptions, stream)
         }
     }
 
-    func disassembleProgram(options: DisassembleOptions,
-                            _ call: (UnsafePointer<sxml_host_disassemble_request>) -> UInt32) throws
+    func disassembleProgram(options: DisassembleOptions, _ view: () -> sxml_program_view) throws
         -> String
     {
-        try enter()
-        var request = sxml_host_disassemble_request(
-            format: options.format.rawValue,
-            omit_source_locations: options.omitSourceLocations ? 1 : 0,
-            omit_constants: options.omitConstants ? 1 : 0,
-            function_index: options.functionIndex)
-        if call(&request) != SXML_STATUS_OK.rawValue {
-            throw failure()
-        }
-        return String(decoding: outputBytes(), as: UTF8.self)
+        String(decoding: try programOutput(chunkSize: 0, sink: nil, disassembling(options, view())), as: UTF8.self)
     }
 
     func streamDisassembleProgram(options: DisassembleOptions, chunkSize: Int,
                                   to sink: @escaping ([UInt8]) throws -> Void,
-                                  _ call: (UnsafePointer<sxml_host_disassemble_request>) -> UInt32)
-        throws
+                                  _ view: () -> sxml_program_view) throws
     {
-        var request = sxml_host_disassemble_request(
-            format: options.format.rawValue,
-            omit_source_locations: options.omitSourceLocations ? 1 : 0,
-            omit_constants: options.omitConstants ? 1 : 0,
-            function_index: options.functionIndex)
-        try streamProgram(chunkSize: chunkSize, to: sink) {
-            call(&request)
-        }
+        _ = try programOutput(chunkSize: chunkSize, sink: sink, disassembling(options, view()))
     }
 
     func inspectBytecodeProgram(omitSourceLocations: Bool, omitConstants: Bool,
-                                functionIndex: UInt32,
-                                _ call: (UnsafePointer<sxml_host_disassemble_request>) -> UInt32)
+                                functionIndex: UInt32, _ view: () -> sxml_program_view)
         throws -> ProgramDisassembly
     {
         let json = try disassembleProgram(
             options: DisassembleOptions(
                 format: .json, omitSourceLocations: omitSourceLocations,
                 omitConstants: omitConstants, functionIndex: functionIndex),
-            call)
+            view)
         return try JSONDecoder().decode(ProgramDisassembly.self, from: Data(json.utf8))
     }
 }
@@ -343,20 +287,20 @@ extension Processor {
 extension XPathExpression {
     /// Serializes this compiled XPath expression into a portable `.sxmlc` container.
     public func save() throws -> [UInt8] {
-        try processor.saveProgram { sxml_host_expression_save(handle) }
+        try processor.saveProgram { sxml_xpath_expression_save(handle, $0) }
     }
 
     /// Streams this compiled XPath expression's `.sxmlc` container bytes in chunks.
     public func save(chunkSize: Int = 0, to sink: @escaping ([UInt8]) throws -> Void) throws {
         try processor.streamProgram(chunkSize: chunkSize, to: sink) {
-            sxml_host_expression_save(handle)
+            sxml_xpath_expression_save(handle, $0)
         }
     }
 
     /// Disassembles this expression's bytecode in text, JSON, or XML format.
     public func disassemble(_ options: DisassembleOptions = DisassembleOptions()) throws -> String {
         try processor.disassembleProgram(options: options) {
-            sxml_host_expression_disassemble(handle, $0)
+            sxml_xpath_expression_program(handle)
         }
     }
 
@@ -366,7 +310,7 @@ extension XPathExpression {
                             to sink: @escaping ([UInt8]) throws -> Void) throws
     {
         try processor.streamDisassembleProgram(options: options, chunkSize: chunkSize, to: sink) {
-            sxml_host_expression_disassemble(handle, $0)
+            sxml_xpath_expression_program(handle)
         }
     }
 
@@ -376,27 +320,27 @@ extension XPathExpression {
     {
         try processor.inspectBytecodeProgram(
             omitSourceLocations: omitSourceLocations, omitConstants: omitConstants,
-            functionIndex: functionIndex) { sxml_host_expression_disassemble(handle, $0) }
+            functionIndex: functionIndex) { sxml_xpath_expression_program(handle) }
     }
 }
 
 extension XQuery {
     /// Serializes this compiled XQuery module into a portable `.sxmlc` container.
     public func save() throws -> [UInt8] {
-        try processor.saveProgram { sxml_host_query_save(handle) }
+        try processor.saveProgram { sxml_xquery_query_save(handle, $0) }
     }
 
     /// Streams this compiled XQuery module's `.sxmlc` container bytes in chunks.
     public func save(chunkSize: Int = 0, to sink: @escaping ([UInt8]) throws -> Void) throws {
         try processor.streamProgram(chunkSize: chunkSize, to: sink) {
-            sxml_host_query_save(handle)
+            sxml_xquery_query_save(handle, $0)
         }
     }
 
     /// Disassembles this query's bytecode in text, JSON, or XML format.
     public func disassemble(_ options: DisassembleOptions = DisassembleOptions()) throws -> String {
         try processor.disassembleProgram(options: options) {
-            sxml_host_query_disassemble(handle, $0)
+            sxml_xquery_query_program(handle)
         }
     }
 
@@ -406,7 +350,7 @@ extension XQuery {
                             to sink: @escaping ([UInt8]) throws -> Void) throws
     {
         try processor.streamDisassembleProgram(options: options, chunkSize: chunkSize, to: sink) {
-            sxml_host_query_disassemble(handle, $0)
+            sxml_xquery_query_program(handle)
         }
     }
 
@@ -416,27 +360,27 @@ extension XQuery {
     {
         try processor.inspectBytecodeProgram(
             omitSourceLocations: omitSourceLocations, omitConstants: omitConstants,
-            functionIndex: functionIndex) { sxml_host_query_disassemble(handle, $0) }
+            functionIndex: functionIndex) { sxml_xquery_query_program(handle) }
     }
 }
 
 extension Stylesheet {
     /// Serializes this compiled XSLT stylesheet into a portable `.sxmlc` container.
     public func save() throws -> [UInt8] {
-        try processor.saveProgram { sxml_host_stylesheet_save(handle) }
+        try processor.saveProgram { sxml_xslt_stylesheet_save(handle, $0) }
     }
 
     /// Streams this compiled XSLT stylesheet's `.sxmlc` container bytes in chunks.
     public func save(chunkSize: Int = 0, to sink: @escaping ([UInt8]) throws -> Void) throws {
         try processor.streamProgram(chunkSize: chunkSize, to: sink) {
-            sxml_host_stylesheet_save(handle)
+            sxml_xslt_stylesheet_save(handle, $0)
         }
     }
 
     /// Disassembles this stylesheet's bytecode in text, JSON, or XML format.
     public func disassemble(_ options: DisassembleOptions = DisassembleOptions()) throws -> String {
         try processor.disassembleProgram(options: options) {
-            sxml_host_stylesheet_disassemble(handle, $0)
+            sxml_xslt_stylesheet_program(handle)
         }
     }
 
@@ -446,7 +390,7 @@ extension Stylesheet {
                             to sink: @escaping ([UInt8]) throws -> Void) throws
     {
         try processor.streamDisassembleProgram(options: options, chunkSize: chunkSize, to: sink) {
-            sxml_host_stylesheet_disassemble(handle, $0)
+            sxml_xslt_stylesheet_program(handle)
         }
     }
 
@@ -456,27 +400,27 @@ extension Stylesheet {
     {
         try processor.inspectBytecodeProgram(
             omitSourceLocations: omitSourceLocations, omitConstants: omitConstants,
-            functionIndex: functionIndex) { sxml_host_stylesheet_disassemble(handle, $0) }
+            functionIndex: functionIndex) { sxml_xslt_stylesheet_program(handle) }
     }
 }
 
 extension Schematron {
     /// Serializes this compiled Schematron schema into a portable `.sxmlc` container.
     public func save() throws -> [UInt8] {
-        try processor.saveProgram { sxml_host_schematron_save(handle) }
+        try processor.saveProgram { sxml_schematron_save(handle, $0) }
     }
 
     /// Streams this compiled Schematron schema's `.sxmlc` container bytes in chunks.
     public func save(chunkSize: Int = 0, to sink: @escaping ([UInt8]) throws -> Void) throws {
         try processor.streamProgram(chunkSize: chunkSize, to: sink) {
-            sxml_host_schematron_save(handle)
+            sxml_schematron_save(handle, $0)
         }
     }
 
     /// Disassembles this Schematron schema's bytecode in text, JSON, or XML format.
     public func disassemble(_ options: DisassembleOptions = DisassembleOptions()) throws -> String {
         try processor.disassembleProgram(options: options) {
-            sxml_host_schematron_disassemble(handle, $0)
+            sxml_schematron_program(handle)
         }
     }
 
@@ -486,7 +430,7 @@ extension Schematron {
                             to sink: @escaping ([UInt8]) throws -> Void) throws
     {
         try processor.streamDisassembleProgram(options: options, chunkSize: chunkSize, to: sink) {
-            sxml_host_schematron_disassemble(handle, $0)
+            sxml_schematron_program(handle)
         }
     }
 
@@ -496,6 +440,6 @@ extension Schematron {
     {
         try processor.inspectBytecodeProgram(
             omitSourceLocations: omitSourceLocations, omitConstants: omitConstants,
-            functionIndex: functionIndex) { sxml_host_schematron_disassemble(handle, $0) }
+            functionIndex: functionIndex) { sxml_schematron_program(handle) }
     }
 }

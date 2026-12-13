@@ -62,18 +62,21 @@ extension Processor {
         _ bytes: Bytes, baseURI: String?, staticParameters: [String: (any XdmInput)?]
     ) throws -> Stylesheet where Bytes.Element == UInt8 {
         try enter()
-        var scratch = Scratch(processor: handle)
-        defer { scratch.release() }
         var made: [Value] = []
-        var request = sxml_host_stylesheet_compile_request(
-            stylesheet_text: try scratch.view(bytes),
-            static_base_uri: try scratch.view(optional: baseURI),
-            static_parameters: try bindingList(staticParameters, scratch: &scratch, made: &made))
-        let compiled = withExtendedLifetime(made) {
-            sxml_host_stylesheet_compile(handle, &request)
-        }
-        guard let compiled else {
-            throw failure()
+        let bindings = try self.bindings(staticParameters, made: &made)
+        let compiled = try withExtendedLifetime(made) {
+            try core.calling { call in
+                var configuration = sxml_xslt_stylesheet_configuration()
+                configuration.processor = core.processor
+                configuration.principal_module_text = call.arena.view(bytes)
+                configuration.static_parameters = try core.variableBindings(call, bindings)
+                configuration.static_context.static_base_uri = call.arena.view(baseURI ?? "")
+                configuration.principal_module_source = SXML_XSLT_PRINCIPAL_MODULE_SOURCE_TEXT
+                configuration.error_record = call.record
+                var made: OpaquePointer?
+                try call.check(sxml_xslt_stylesheet_create(core.allocator, &configuration, &made))
+                return made!
+            }
         }
         return Stylesheet(processor: self, handle: compiled)
     }
@@ -91,7 +94,7 @@ public final class Stylesheet {
     }
 
     deinit {
-        sxml_host_stylesheet_destroy(handle)
+        sxml_xslt_stylesheet_destroy(handle)
     }
 
     /// Runs one transformation (XSLT 4.0, 2.3): applies templates to the
@@ -152,6 +155,38 @@ public final class Stylesheet {
         resultDocumentOutput: ((String) throws -> (any OutputSink)?)? = nil,
         streamedSource: String? = nil
     ) throws -> TransformResult {
+        try transform(
+            invocation: nil, source: source, initialMatchSelection: initialMatchSelection,
+            initialMode: initialMode, initialTemplate: initialTemplate, initialFunction: initialFunction,
+            arguments: arguments, parameters: parameters, templateParameters: templateParameters,
+            tunnelParameters: tunnelParameters, baseOutputURI: baseOutputURI, delivery: delivery,
+            resultDocumentDelivery: resultDocumentDelivery, serialization: serialization,
+            messages: messages, output: output, resultDocumentOutput: resultDocumentOutput,
+            streamedSource: streamedSource)
+    }
+
+    /// Runs a transformation as `transform` does, with the invocation it
+    /// names (nil: the one its inputs select).
+    func transform(
+        invocation forcedInvocation: sxml_xslt_invocation_kind?,
+        source: (any XdmInput)? = nil,
+        initialMatchSelection: (any XdmInput)? = nil,
+        initialMode: InitialMode? = nil,
+        initialTemplate: String? = nil,
+        initialFunction: String? = nil,
+        arguments: [(any XdmInput)?] = [],
+        parameters: [String: (any XdmInput)?] = [:],
+        templateParameters: [String: (any XdmInput)?] = [:],
+        tunnelParameters: [String: (any XdmInput)?] = [:],
+        baseOutputURI: String? = nil,
+        delivery: ResultDelivery = .serialized,
+        resultDocumentDelivery: ResultDelivery = .serialized,
+        serialization: [String: (any XdmInput)?]? = nil,
+        messages: ((Message) throws -> Void)? = nil,
+        output: (any OutputSink)? = nil,
+        resultDocumentOutput: ((String) throws -> (any OutputSink)?)? = nil,
+        streamedSource: String? = nil
+    ) throws -> TransformResult {
         if output != nil && delivery != .serialized {
             throw SxmlUsageError.unsupportedInput("an output sink without delivery .serialized")
         }
@@ -160,8 +195,6 @@ public final class Stylesheet {
                 "a streamed source beside a source or initial match selection")
         }
         try processor.enter()
-        var scratch = Scratch(processor: processor.handle)
-        defer { scratch.release() }
         var made: [Value] = []
         let sourceValue = try source.map { try processor.input($0, made: &made) }
         let selection = try initialMatchSelection.map { try processor.input($0, made: &made) }
@@ -170,78 +203,195 @@ public final class Stylesheet {
             argumentValues.append(try processor.input(argument, made: &made))
         }
         let serializationValue = try processor.serializationOptions(serialization)
+        let stylesheetBindings = try processor.bindings(parameters, made: &made)
+        let templateBindings = try processor.bindings(templateParameters, made: &made)
+        let tunnelBindings = try processor.bindings(tunnelParameters, made: &made)
         // XSLT 4.0, 2.3: a function call, a named template (also
         // xsl:initial-template without anything to apply templates to), or
         // apply-templates.
-        let invocation: InvocationKind
-        if initialFunction != nil {
-            invocation = .callFunction
+        let invocation: sxml_xslt_invocation_kind
+        if let forcedInvocation {
+            invocation = forcedInvocation
+        } else if initialFunction != nil {
+            invocation = SXML_XSLT_INVOCATION_KIND_CALL_FUNCTION
         } else if initialTemplate != nil
             || (source == nil && initialMatchSelection == nil && streamedSource == nil)
         {
-            invocation = .callTemplate
+            invocation = SXML_XSLT_INVOCATION_KIND_CALL_TEMPLATE
         } else {
-            invocation = .applyTemplates
+            invocation = SXML_XSLT_INVOCATION_KIND_APPLY_TEMPLATES
         }
         var modeName: String?
         if case .named(let name) = initialMode {
             modeName = name
         }
-        let argumentHandles: [OpaquePointer?] = argumentValues.map { $0.handle }
-        var request = sxml_host_transform_request(
-            global_context_item: sourceValue?.handle,
-            initial_match_selection: selection?.handle,
-            stylesheet_parameters: try processor.bindingList(parameters, scratch: &scratch, made: &made),
-            template_parameters: try processor.bindingList(templateParameters, scratch: &scratch, made: &made),
-            tunnel_parameters: try processor.bindingList(tunnelParameters, scratch: &scratch, made: &made),
-            function_arguments: try scratch.array(argumentHandles),
-            function_argument_count: argumentHandles.count,
-            base_output_uri: try scratch.view(optional: baseOutputURI),
-            serialization_options: serializationValue?.handle,
-            initial_mode: try scratch.name(modeName),
-            initial_template: try scratch.name(initialTemplate),
-            initial_function: try scratch.name(initialFunction),
-            invocation_kind: invocation.rawValue,
-            result_delivery: delivery.rawValue,
-            result_document_delivery: resultDocumentDelivery.rawValue,
-            selects_unnamed_mode: initialMode == .unnamed ? 1 : 0,
-            side_results: noSideResults,
-            streamed_source_uri: try scratch.view(optional: streamedSource))
         // With a sink, the serialized results are written in chunks (D294).
-        let streams = output != nil || (resultDocumentOutput != nil && resultDocumentDelivery == .serialized)
-        let router = streams ? OutputRouter(output, openDocument: resultDocumentOutput) : nil
-        let (result, sinkError) = processor.streaming(router, failed: { $0 == nil }) {
-            withExtendedLifetime((sourceValue, selection, argumentValues, serializationValue, made)) {
-                sxml_host_stylesheet_transform(handle, &request)
+        let writesDocuments = resultDocumentOutput != nil && resultDocumentDelivery == .serialized
+        let router = output != nil || writesDocuments
+            ? OutputRouter(output, openDocument: resultDocumentOutput) : nil
+        let chunked = processor.chunked(router)
+        let core = processor.core
+        var messageList: [Message] = []
+        var collected: [ResultDocument] = []
+        let outcome: Result<(Value, [UInt8]), any Error> = withExtendedLifetime(
+            (sourceValue, selection, argumentValues, serializationValue, made)
+        ) {
+            Result {
+                try core.calling { call in
+                    func name(_ name: String?) throws -> sxml_name_identifier {
+                        try name.map { try core.internName(call, $0) } ?? sxml_name_identifier()
+                    }
+                    let definition = call.arena.pointer(to: sxml_xslt_output_definition())
+                    try call.check(sxml_xslt_stylesheet_get_output_definition(handle, sxml_name_identifier(), definition))
+                    if let serializationValue {
+                        try call.check(
+                            core.readSerializationParameters(
+                                call, serializationValue.sequence,
+                                withUnsafeMutablePointer(to: &definition.pointee.serialization_parameters) { $0 }))
+                        definition.pointee.has_serialization_method = true
+                    }
+                    var collectorConfiguration = sxml_xslt_result_document_collector_configuration()
+                    collectorConfiguration.allocator = core.allocator
+                    collectorConfiguration.result_delivery = sxml_xslt_result_delivery(
+                        rawValue: resultDocumentDelivery.rawValue)
+                    var made: OpaquePointer?
+                    try call.check(
+                        sxml_xslt_result_document_collector_create(core.allocator, &collectorConfiguration, &made))
+                    let collector = made!
+                    defer { sxml_xslt_result_document_collector_destroy(collector) }
+                    let (traceSink, messageSink) = core.traceSink(call)
+                    defer { messageList = messageSink.messages }
+                    var request = sxml_xslt_transformation_request()
+                    if let sourceValue {
+                        request.dynamic_context.has_context_value = true
+                        request.dynamic_context.context_value = sourceValue.sequence
+                    }
+                    request.dynamic_context.variable_bindings = try core.variableBindings(call, stylesheetBindings)
+                    request.dynamic_context.trace_sink = traceSink
+                    if let selection {
+                        request.has_initial_match_selection = true
+                        request.initial_match_selection = selection.sequence
+                    }
+                    request.template_parameters = try core.variableBindings(call, templateBindings)
+                    request.tunnel_parameters = try core.variableBindings(call, tunnelBindings)
+                    let sequences = argumentValues.map { $0.sequence }
+                    request.function_arguments = sxml_sequence_view(
+                        sequences: call.arena.array(sequences), sequence_count: sequences.count)
+                    if let streamedSource {
+                        request.streamed_source_uri = call.arena.view(streamedSource)
+                    }
+                    request.base_output_uri = call.arena.view(baseOutputURI ?? "")
+                    request.output_definition = UnsafePointer(definition)
+                    request.error_record = call.record
+                    request.initial_mode_name = try name(modeName)
+                    request.initial_template_name = try name(initialTemplate)
+                    request.initial_function_name = try name(initialFunction)
+                    request.invocation_kind = invocation
+                    request.result_delivery = sxml_xslt_result_delivery(rawValue: delivery.rawValue)
+                    request.selects_unnamed_mode = initialMode == .unnamed
+                    var principal = sxml_sequence()
+                    let bytes = try core.writing(call, chunked) { stream in
+                        request.output_stream = stream
+                        if writesDocuments, let chunked {
+                            request.result_document_handler = sxml_xslt_result_document_handler(
+                                state: call.state(DocumentWriter(core: core, output: chunked, stream: stream)),
+                                operations: documentWriterOperations)
+                        } else {
+                            request.result_document_handler = sxml_xslt_result_document_collector_as_handler(collector)
+                        }
+                        let coreStatus = sxml_xslt_stylesheet_transform(handle, &request, &principal)
+                        let count = sxml_xslt_result_document_collector_get_result_document_count(collector)
+                        for index in 0..<count {
+                            var document = sxml_xslt_collected_result_document()
+                            if sxml_xslt_result_document_collector_get_result_document(collector, index, &document)
+                                != SXML_STATUS_OK
+                            {
+                                continue
+                            }
+                            let value = resultDocumentDelivery == .serialized
+                                ? nil : processor.adopt(core.retain(document.value))
+                            collected.append(
+                                ResultDocument(
+                                    uri: text(of: document.absolute_uri),
+                                    output: value == nil ? text(of: document.serialized_bytes) : nil,
+                                    value: value))
+                        }
+                        return coreStatus
+                    }
+                    return (processor.adopt(principal), bytes)
+                }
             }
         }
-        // Read before a callback can use the processor.
-        let failure = sinkError ?? (result == nil ? processor.failure() : nil)
-        var principal: String?
-        if result != nil && delivery == .serialized && output == nil {
-            principal = router?.principalOutput ?? processor.output()
+        var failure: (any Error)?
+        if case .failure(let error) = outcome {
+            failure = error
         }
-        let sideResults = processor.sideResults(request.side_results)
-        let value = result.map { Value(processor: processor, handle: $0) }
-        try processor.deliverMessages(sideResults, to: messages)
-        guard let value, sinkError == nil else {
-            throw failure ?? SxmlError.outOfMemory
+        if let router {
+            do {
+                try router.finish(failure: failure)
+            } catch {
+                failure = failure ?? error
+            }
         }
-        let resultDocuments = (router?.gathered ?? []) + sideResults.filter { $0.kind == SideResult.resultDocument }.map {
-            ResultDocument(uri: $0.uri, output: $0.first == nil ? $0.text : nil, value: $0.first)
+        if let messages {
+            for message in messageList {
+                try messages(message)
+            }
         }
-        return TransformResult(
-            output: principal, value: delivery == .serialized ? nil : value, resultDocuments: resultDocuments)
+        if let failure {
+            throw failure
+        }
+        let (value, bytes) = try outcome.get()
+        let resultDocuments = (router?.gathered ?? []) + collected
+        if delivery == .serialized {
+            let principal: String? =
+                if output != nil {
+                    nil
+                } else if let router {
+                    router.principalOutput
+                } else {
+                    String(decoding: bytes, as: UTF8.self)
+                }
+            return TransformResult(output: principal, value: nil, resultDocuments: resultDocuments)
+        }
+        return TransformResult(output: nil, value: value, resultDocuments: resultDocuments)
     }
 }
+
+/// A result document handler that writes each serialized result document
+/// to the call's output stream, between marks for the router (D294).
+final class DocumentWriter {
+    unowned let core: CoreProcessor
+    let output: ChunkedOutput
+    let stream: sxml_output_stream
+
+    init(core: CoreProcessor, output: ChunkedOutput, stream: sxml_output_stream) {
+        self.core = core
+        self.output = output
+        self.stream = stream
+    }
+}
+
+nonisolated(unsafe) let documentWriterOperations = operationsTable(
+    sxml_xslt_result_document_handler_operations(
+        open: { state, request, target in
+            let writer = Unmanaged<DocumentWriter>.fromOpaque(state!).takeUnretainedValue()
+            target!.pointee.output_stream = writer.stream
+            target!.pointee.result_delivery = SXML_XSLT_RESULT_DELIVERY_SERIALIZED
+            let uri = bytes(of: request!.pointee.absolute_uri)
+            return writer.core.callback {
+                try writer.output.mark(.resultDocumentOpened, uri: uri, isAbandoned: false)
+            }
+        },
+        close: { state, document in
+            let writer = Unmanaged<DocumentWriter>.fromOpaque(state!).takeUnretainedValue()
+            let uri = bytes(of: document!.pointee.absolute_uri)
+            let isAbandoned = document!.pointee.is_abandoned
+            return writer.core.callback {
+                try writer.output.mark(.resultDocumentClosed, uri: uri, isAbandoned: isAbandoned)
+            }
+        }))
 
 @available(*, unavailable, message: "a processor is used by one thread at a time (D35)")
 extension Stylesheet: Sendable {}
 
-/// The values of sxml_xslt_invocation_kind (include/sxml/xslt.h, which
-/// sxml_host.h does not include).
-private enum InvocationKind: UInt32 {
-    case applyTemplates = 0
-    case callTemplate = 1
-    case callFunction = 2
-}

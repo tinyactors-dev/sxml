@@ -81,51 +81,43 @@ extension Processor {
         -> Schematron
     {
         try enter()
-        guard let schematronHandle = sxml_host_schematron_create(handle) else {
-            throw failure()
-        }
-        var compiled = false
-        defer {
-            if !compiled {
-                sxml_host_schematron_destroy(schematronHandle)
+        let sink = SchemaReports(core: core, isPrefixed: true)
+        let compiled = Result {
+            try core.calling { call in
+                let elements = parameters.sorted(by: { $0.key < $1.key }).map { name, value in
+                    sxml_schematron_parameter(name: call.arena.view(name), value: call.arena.view(value))
+                }
+                var configuration = sxml_schematron_configuration()
+                configuration.processor = core.processor
+                if let text {
+                    configuration.document_source = SXML_SCHEMATRON_DOCUMENT_SOURCE_TEXT
+                    configuration.document_text = call.arena.view(text)
+                } else {
+                    configuration.document_source = SXML_SCHEMATRON_DOCUMENT_SOURCE_RESOLVED
+                }
+                configuration.document_uri = call.arena.view(uri ?? "")
+                configuration.base_uri = call.arena.view(baseURI ?? "")
+                configuration.phase_id = call.arena.view(phase ?? "")
+                configuration.parameters = sxml_schematron_parameter_view(
+                    parameters: call.arena.array(elements), parameter_count: elements.count)
+                configuration.report_sink = sink.reportSink(call)
+                configuration.error_record = call.record
+                var made: OpaquePointer?
+                try call.check(sxml_schematron_create(core.allocator, &configuration, &made))
+                return made!
             }
         }
-        var scratch = Scratch(processor: handle)
-        defer { scratch.release() }
-        let hostParams: [sxml_host_schematron_parameter] = try parameters.map { name, value in
-            sxml_host_schematron_parameter(
-                name: try scratch.view(name),
-                value: try scratch.view(value))
-        }
-        let paramsPointer = try scratch.array(hostParams)
-        let textView: sxml_byte_view =
-            if let text {
-                try scratch.view(text)
-            } else {
-                sxml_byte_view(bytes: nil, byte_count: 0)
-            }
-        var request = sxml_host_schematron_compile_request(
-            text: textView,
-            uri: try scratch.view(optional: uri),
-            base_uri: try scratch.view(optional: baseURI),
-            phase: try scratch.view(optional: phase),
-            parameters: paramsPointer,
-            parameter_count: hostParams.count,
-            side_results: noSideResults)
-        let status = sxml_host_schematron_compile(schematronHandle, &request)
-        let allReports = schemaReports(sideResults(request.side_results))
         // A compatibility report is a warning, kept with the schema.
-        let warnings = allReports.filter { $0.code == "schematron:compatibility" }
-        let reports = allReports.filter { $0.code != "schematron:compatibility" }
-        if status != SXML_STATUS_OK.rawValue {
-            let error = failure()
-            if !reports.isEmpty, let sxmlError = error as? SxmlError {
-                throw SchemaError(error: sxmlError, reports: reports)
-            }
+        let warnings = sink.reports.filter { $0.code == "schematron:compatibility" }
+        let reports = sink.reports.filter { $0.code != "schematron:compatibility" }
+        switch compiled {
+        case .success(let schematronHandle):
+            return Schematron(processor: self, handle: schematronHandle, warnings: warnings)
+        case .failure(let error as SxmlError) where !reports.isEmpty:
+            throw SchemaError(error: error, reports: reports)
+        case .failure(let error):
             throw error
         }
-        compiled = true
-        return Schematron(processor: self, handle: schematronHandle, warnings: warnings)
     }
 }
 
@@ -150,22 +142,17 @@ public final class Schematron {
         self.processor = processor
         self.handle = handle
         self.warnings = warnings
-        var desc = sxml_host_schematron_description(
-            title: sxml_byte_view(bytes: nil, byte_count: 0),
-            schema_version: sxml_byte_view(bytes: nil, byte_count: 0),
-            schematron_edition: sxml_byte_view(bytes: nil, byte_count: 0),
-            query_binding: sxml_byte_view(bytes: nil, byte_count: 0),
-            phase: sxml_byte_view(bytes: nil, byte_count: 0))
-        sxml_host_schematron_describe(handle, &desc)
+        var desc = sxml_schematron_description()
+        sxml_schematron_describe(handle, &desc)
         self.title = text(of: desc.title)
         self.schemaVersion = text(of: desc.schema_version)
         self.schematronEdition = text(of: desc.schematron_edition)
         self.queryBinding = text(of: desc.query_binding)
-        self.phase = text(of: desc.phase)
+        self.phase = text(of: desc.phase_id)
     }
 
     deinit {
-        sxml_host_schematron_destroy(handle)
+        sxml_schematron_destroy(handle)
     }
 
     /// Validates an XML string with the compiled Schematron schema.
@@ -194,24 +181,93 @@ public final class Schematron {
                                svrl: Bool) throws -> SchematronResult
     {
         try processor.enter()
-        var scratch = Scratch(processor: processor.handle)
-        defer { scratch.release() }
-        var request = sxml_host_schematron_validate_request(
-            node: node?.handle,
-            text: node == nil ? try scratch.view(text) : sxml_byte_view(bytes: nil, byte_count: 0),
-            document_uri: try scratch.view(optional: uri),
-            reports_fired_rules: firedRules ? 1 : 0,
-            writes_svrl: svrl ? 1 : 0)
-        let status = withExtendedLifetime(node) {
-            sxml_host_schematron_validate(handle, &request)
+        let core = processor.core
+        let findings = SchematronFindings(core: core)
+        return try withExtendedLifetime(node) {
+            try core.calling { call in
+                var item = sxml_item()
+                if let node {
+                    try call.check(sxml_sequence_get_item(node.sequence, sxml_item_request(), &item))
+                } else {
+                    var request = sxml_xml_parse_request()
+                    request.input = call.arena.view(text)
+                    let uriView = call.arena.view(uri ?? "")
+                    request.source_name = uriView
+                    request.document_uri = uriView
+                    request.base_uri = uriView
+                    request.diagnostic = withUnsafeMutablePointer(to: &call.record.pointee.diagnostic) { $0 }
+                    try call.check(sxml_processor_parse_document(core.processor, &request, &item))
+                }
+                defer {
+                    if node == nil {
+                        sxml_item_release(item)
+                    }
+                }
+                var svrlBytes: [UInt8] = []
+                var request = sxml_schematron_validation_request()
+                request.node = item
+                request.report_sink = sxml_schematron_report_sink(
+                    state: call.state(findings), operations: schematronReportSinkOperations)
+                if svrl {
+                    request.svrl_output_stream = core.stream(call) { svrlBytes.append(contentsOf: $0) }
+                }
+                request.error_record = call.record
+                request.reports_fired_rules = firedRules
+                var outcome = sxml_schematron_outcome()
+                try call.check(sxml_schematron_validate_node(handle, &request, &outcome))
+                return SchematronResult(
+                    valid: outcome.error_finding_count == 0, phase: String(decoding: bytes(of: outcome.phase_id), as: UTF8.self),
+                    findings: findings.findings, svrl: svrl ? String(decoding: svrlBytes, as: UTF8.self) : nil)
+            }
         }
-        if status != SXML_STATUS_OK.rawValue {
-            throw processor.failure()
-        }
-        let jsonBytes = processor.outputBytes()
-        return try JSONDecoder().decode(SchematronResult.self, from: Data(jsonBytes))
     }
 }
+
+/// A Schematron report sink's Swift side: the findings of one validation.
+final class SchematronFindings {
+    unowned let core: CoreProcessor
+    var findings: [SchematronFinding] = []
+
+    init(core: CoreProcessor) {
+        self.core = core
+    }
+}
+
+private let findingKinds = ["failed-assert", "successful-report", "fired-rule"]
+
+nonisolated(unsafe) let schematronReportSinkOperations = operationsTable(
+    sxml_schematron_report_sink_operations(receive: { state, report in
+        let sink = Unmanaged<SchematronFindings>.fromOpaque(state!).takeUnretainedValue()
+        let report = report!.pointee
+        return sink.core.callback {
+            let diagnostics = (0..<report.diagnostics.diagnostic_count).map { index in
+                let diagnostic = report.diagnostics.diagnostics[index]
+                return SchematronDiagnostic(
+                    id: text(of: diagnostic.diagnostic_id), language: text(of: diagnostic.language),
+                    text: text(of: diagnostic.text))
+            }
+            let properties = (0..<report.properties.property_count).map { index in
+                let property = report.properties.properties[index]
+                return SchematronProperty(
+                    id: text(of: property.property_id), role: text(of: property.role),
+                    scheme: text(of: property.scheme), text: text(of: property.text))
+            }
+            sink.findings.append(
+                SchematronFinding(
+                    kind: findingKinds[Int(report.report_kind.rawValue % 3)], id: text(of: report.id),
+                    role: text(of: report.role), flag: text(of: report.flag),
+                    severity: text(of: report.severity), isError: report.is_error,
+                    message: text(of: report.message), diagnostics: diagnostics, properties: properties,
+                    patternId: text(of: report.pattern_id), test: text(of: report.test_text),
+                    path: text(of: report.node_path), sourceName: text(of: report.node_location.source_name),
+                    document: text(of: report.document_uri),
+                    lineNumber: Int(report.node_location.line_number),
+                    columnNumber: Int(report.node_location.column_number),
+                    schemaSourceName: text(of: report.schema_location.source_name),
+                    schemaLineNumber: Int(report.schema_location.line_number),
+                    schemaColumnNumber: Int(report.schema_location.column_number)))
+        }
+    }))
 
 @available(*, unavailable, message: "a processor is used by one thread at a time (D35)")
 extension Schematron: Sendable {}

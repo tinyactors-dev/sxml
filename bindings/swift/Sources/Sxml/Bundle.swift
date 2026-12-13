@@ -80,87 +80,78 @@ public struct SxmlBundleWriteRequest: Sendable {
     }
 }
 
-private func bundleText(_ view: sxml_byte_view) -> String {
-    guard let pointer = view.bytes, view.byte_count > 0 else {
-        return ""
-    }
-    return String(decoding: UnsafeBufferPointer(start: pointer, count: view.byte_count), as: UTF8.self)
-}
-
-private func bundleError(_ status: UInt32, _ description: String) -> SxmlError {
-    let cases = Status.allCases
-    let mapped = Int(status) < cases.count ? cases[Int(status)] : .malformedInput
-    return SxmlError(
-        status: mapped, codeNamespaceURI: "", codeLocalName: "", codePrefix: "",
+private func bundleError(_ coreStatus: sxml_status, _ description: String) -> SxmlError {
+    SxmlError(
+        status: Status(core: coreStatus), codeNamespaceURI: "", codeLocalName: "", codePrefix: "",
         description: description, sourceName: "", lineNumber: 0, columnNumber: 0)
 }
 
-/// An immutable multi-language SXML application bundle opened from `.fast`.
-/// Safe to read and mount concurrently across processors.
 public final class SxmlBundle: @unchecked Sendable {
     public let info: SxmlBundleInfo
     public let entries: [SxmlBundleEntryInfo]
-    internal var handle: OpaquePointer?
+    let handle: OpaquePointer
+    /// The archive's bytes, which an uncompressed bundle borrows.
+    private let archive: UnsafeMutableRawPointer?
     private let uriIndex: [String: Int]
 
-    internal init(handle: OpaquePointer) throws {
-        self.handle = handle
-        var rawInfo = sxml_host_bundle_info()
-        let infoStatus = sxml_host_bundle_get_info(handle, &rawInfo)
-        if infoStatus != SXML_STATUS_OK.rawValue {
-            sxml_host_bundle_destroy(handle)
-            self.handle = nil
-            throw bundleError(infoStatus, "failed to read sxml bundle metadata")
+    /// Takes over handle (and archive, freed with it); destroys them when
+    /// the metadata cannot be read.
+    init(handle: OpaquePointer, archive: UnsafeMutableRawPointer?) throws {
+        func fail(_ coreStatus: sxml_status, _ description: String) -> SxmlError {
+            sxml_bundle_destroy(handle)
+            free(archive)
+            return bundleError(coreStatus, description)
+        }
+        var rawInfo = sxml_bundle_info()
+        let infoStatus = sxml_bundle_get_info(handle, &rawInfo)
+        if infoStatus != SXML_STATUS_OK {
+            throw fail(infoStatus, "failed to read sxml bundle metadata")
         }
         let languages = ProgramLanguage.allCases
         let kinds = BundleEntryKind.allCases
         let encodings = BundleEntryEncoding.allCases
-        let epLang = Int(rawInfo.entrypoint_language) < languages.count
-            ? languages[Int(rawInfo.entrypoint_language)] : .none
-        self.info = SxmlBundleInfo(
-            name: bundleText(rawInfo.name),
-            baseURI: bundleText(rawInfo.base_uri),
-            entrypointURI: bundleText(rawInfo.entrypoint_uri),
-            entrypointLanguage: epLang,
-            requiredOptionalFeaturesMask: rawInfo.required_optional_features_mask,
-            formatVersion: rawInfo.format_version,
-            entryCount: Int(rawInfo.entry_count),
-            isCompressed: rawInfo.is_compressed != 0)
-
+        let languageIndex = Int(rawInfo.entrypoint_language.rawValue)
         var parsedEntries: [SxmlBundleEntryInfo] = []
-        parsedEntries.reserveCapacity(Int(rawInfo.entry_count))
+        parsedEntries.reserveCapacity(rawInfo.entry_count)
         var indexMap: [String: Int] = [:]
-        for index in 0 ..< Int(rawInfo.entry_count) {
-            var rawEntry = sxml_host_bundle_entry_info()
-            let entryStatus = sxml_host_bundle_get_entry(handle, UInt32(index), &rawEntry)
-            if entryStatus != SXML_STATUS_OK.rawValue {
-                sxml_host_bundle_destroy(handle)
-                self.handle = nil
-                throw bundleError(entryStatus, "failed to read sxml bundle entry metadata")
+        for index in 0..<rawInfo.entry_count {
+            var rawEntry = sxml_bundle_entry_info()
+            let entryStatus = sxml_bundle_get_entry(handle, index, &rawEntry)
+            if entryStatus != SXML_STATUS_OK {
+                throw fail(entryStatus, "failed to read sxml bundle entry metadata")
             }
-            let kind = Int(rawEntry.kind) < kinds.count ? kinds[Int(rawEntry.kind)] : .none
-            let encoding = Int(rawEntry.encoding) < encodings.count
-                ? encodings[Int(rawEntry.encoding)] : .raw
-            let uri = bundleText(rawEntry.uri)
+            let kindIndex = Int(rawEntry.kind.rawValue)
+            let encodingIndex = Int(rawEntry.encoding.rawValue)
+            let uri = text(of: rawEntry.uri)
             indexMap[uri] = index
             parsedEntries.append(SxmlBundleEntryInfo(
-                path: bundleText(rawEntry.path),
+                path: text(of: rawEntry.path),
                 uri: uri,
-                mediaType: bundleText(rawEntry.media_type),
-                phase: bundleText(rawEntry.phase),
-                kind: kind,
-                encoding: encoding,
-                byteCount: Int(rawEntry.byte_count),
+                mediaType: text(of: rawEntry.media_type),
+                phase: text(of: rawEntry.phase),
+                kind: kindIndex < kinds.count ? kinds[kindIndex] : .none,
+                encoding: encodingIndex < encodings.count ? encodings[encodingIndex] : .raw,
+                byteCount: rawEntry.byte_count,
                 isLoaded: rawEntry.is_loaded != 0))
         }
+        self.handle = handle
+        self.archive = archive
+        self.info = SxmlBundleInfo(
+            name: text(of: rawInfo.name),
+            baseURI: text(of: rawInfo.base_uri),
+            entrypointURI: text(of: rawInfo.entrypoint_uri),
+            entrypointLanguage: languageIndex < languages.count ? languages[languageIndex] : .none,
+            requiredOptionalFeaturesMask: rawInfo.required_optional_features_mask,
+            formatVersion: rawInfo.format_version,
+            entryCount: rawInfo.entry_count,
+            isCompressed: rawInfo.is_compressed != 0)
         self.entries = parsedEntries
         self.uriIndex = indexMap
     }
 
     deinit {
-        if let handle {
-            sxml_host_bundle_destroy(handle)
-        }
+        sxml_bundle_destroy(handle)
+        free(archive)
     }
 
     /// Looks up a logical URI and returns its zero-based entry index, or `nil` when absent.
@@ -170,24 +161,21 @@ public final class SxmlBundle: @unchecked Sendable {
 
     /// Returns a copy of the loaded payload bytes for an entry index.
     public func readEntry(at index: Int) throws -> [UInt8] {
-        guard let handle, index >= 0, index < entries.count else {
-            throw bundleError(SXML_STATUS_INDEX_OUT_OF_RANGE.rawValue, "bundle entry out of range")
+        guard index >= 0, index < entries.count else {
+            throw bundleError(SXML_STATUS_INDEX_OUT_OF_RANGE, "bundle entry out of range")
         }
-        var view = sxml_byte_view(bytes: nil, byte_count: 0)
-        let status = sxml_host_bundle_read_entry(handle, UInt32(index), &view)
-        if status != SXML_STATUS_OK.rawValue {
-            throw bundleError(status, "bundle entry payload is not loaded")
+        var view = sxml_byte_view()
+        let coreStatus = sxml_bundle_read_entry(handle, index, &view)
+        if coreStatus != SXML_STATUS_OK {
+            throw bundleError(coreStatus, "bundle entry payload is not loaded")
         }
-        guard let pointer = view.bytes, view.byte_count > 0 else {
-            return []
-        }
-        return Array(UnsafeBufferPointer(start: pointer, count: view.byte_count))
+        return bytes(of: view)
     }
 
     /// Returns a copy of the loaded payload bytes for a logical URI.
     public func readEntry(uri: String) throws -> [UInt8] {
         guard let index = uriIndex[uri] else {
-            throw bundleError(SXML_STATUS_INDEX_OUT_OF_RANGE.rawValue, "bundle URI not found: \(uri)")
+            throw bundleError(SXML_STATUS_INDEX_OUT_OF_RANGE, "bundle URI not found: \(uri)")
         }
         return try readEntry(at: index)
     }
@@ -210,18 +198,28 @@ extension Sxml {
     private static func openBundleInternal(_ archive: [UInt8], inspectOnly: Bool,
                                            maximumUncompressedByteCount: UInt32) throws -> SxmlBundle
     {
-        var options = sxml_host_bundle_open_options(
-            inspect_only: inspectOnly ? 1 : 0,
-            maximum_uncompressed_byte_count: maximumUncompressedByteCount)
+        let isGzip = archive.count >= 2 && archive[0] == 0x1F && archive[1] == 0x8B
+        // An uncompressed bundle borrows the archive's bytes for its life.
+        let kept: UnsafeMutableRawPointer? = !inspectOnly && !isGzip ? malloc(Swift.max(archive.count, 1)) : nil
         var handle: OpaquePointer?
-        let status: UInt32 = archive.withUnsafeBufferPointer { buffer in
-            var view = sxml_byte_view(bytes: buffer.baseAddress, byte_count: buffer.count)
-            return sxml_host_bundle_open(&view, &options, &handle)
+        let coreStatus = archive.withUnsafeBytes { buffer in
+            if let kept, let baseAddress = buffer.baseAddress {
+                kept.copyMemory(from: baseAddress, byteCount: buffer.count)
+            }
+            var request = sxml_bundle_open_request()
+            request.allocator = sxml_default_allocator()
+            request.bytes = sxml_byte_view(
+                bytes: (kept ?? UnsafeMutableRawPointer(mutating: buffer.baseAddress))?
+                    .assumingMemoryBound(to: UInt8.self),
+                byte_count: buffer.count)
+            request.maximum_uncompressed_byte_count = Int(maximumUncompressedByteCount)
+            return inspectOnly ? sxml_bundle_inspect(&request, &handle) : sxml_bundle_open(&request, &handle)
         }
-        guard status == SXML_STATUS_OK.rawValue, let opened = handle else {
-            throw bundleError(status, "invalid or unsupported sxml bundle archive")
+        guard coreStatus == SXML_STATUS_OK, let opened = handle else {
+            free(kept)
+            throw bundleError(coreStatus, "invalid or unsupported sxml bundle archive")
         }
-        return try SxmlBundle(handle: opened)
+        return try SxmlBundle(handle: opened, archive: kept)
     }
 }
 
@@ -229,10 +227,8 @@ extension Processor {
     /// Mounts `bundle` as this processor's primary resource resolver, or unmounts when `nil`.
     public func mountBundle(_ bundle: SxmlBundle?) throws {
         try enter()
-        let status = sxml_host_processor_mount_bundle(handle, bundle?.handle)
-        if status != SXML_STATUS_OK.rawValue {
-            throw failure()
-        }
+        core.mount(bundle?.handle)
+        mountedBundle = bundle
     }
 
     /// Temporarily mounts `bundle`, runs its entrypoint (or `entryURI`),
@@ -244,22 +240,63 @@ extension Processor {
                           variables: [String: (any XdmInput)?] = [:]) throws -> Value
     {
         try enter()
-        var scratch = Scratch(processor: handle)
-        defer { scratch.release() }
-        var made: [Value] = []
-        let contextValue: Value? = try context.map { try input($0, made: &made) }
-        var request = sxml_host_bundle_run_request(
-            bundle: bundle.handle,
-            entry_uri: try entryURI.map { try scratch.view($0) } ?? sxml_byte_view(bytes: nil, byte_count: 0),
-            context_value: contextValue?.handle,
-            variables: try bindingList(variables, scratch: &scratch, made: &made))
-        let result = withExtendedLifetime((bundle, contextValue, made)) {
-            sxml_host_processor_run_bundle(handle, &request)
+        let target = entryURI ?? ""
+        let entry = target.isEmpty ? bundle.info.entrypointURI : target
+        if entry.isEmpty {
+            throw bundleError(SXML_STATUS_INVALID_ARGUMENT, "bundle has no entrypoint URI; pass entry_uri")
         }
-        guard let result else {
-            throw failure()
+        guard let index = bundle.findURI(entry) else {
+            throw bundleError(SXML_STATUS_INDEX_OUT_OF_RANGE, "bundle entry URI not found")
         }
-        return Value(processor: self, handle: result)
+        if !bundle.entries[index].isLoaded {
+            throw bundleError(SXML_STATUS_INVALID_ARGUMENT, "bundle entry payload is not loaded")
+        }
+        let previous = core.mountedBundle
+        core.mount(bundle.handle)
+        defer { core.mount(previous) }
+        return try withExtendedLifetime(bundle) {
+            var program = sxml_bundle_program()
+            try core.calling { call in
+                var request = sxml_bundle_program_request()
+                request.processor = core.processor
+                request.bundle = bundle.handle
+                request.entry_uri = call.arena.view(target)
+                request.error_record = call.record
+                let coreStatus = sxml_bundle_program_create(core.allocator, &request, &program)
+                if coreStatus == SXML_STATUS_INVALID_ARGUMENT {
+                    throw bundleError(coreStatus, "bundle entry is not a runnable XPath, XQuery, or XSLT program")
+                }
+                try call.check(coreStatus)
+            }
+            defer { sxml_bundle_program_destroy(&program) }
+            switch program.language {
+            case SXML_PROGRAM_LANGUAGE_XPATH:
+                let loaded = program.expression!
+                program.expression = nil
+                let expression = try core.calling { call in try expressionOf(call, loaded) }
+                return try expression.evaluate(context: context, variables: variables)
+            case SXML_PROGRAM_LANGUAGE_XQUERY:
+                let query = XQuery(processor: self, handle: program.query!)
+                program.query = nil
+                return try query.evaluate(context: context, variables: variables)
+            case SXML_PROGRAM_LANGUAGE_XSLT:
+                let stylesheet = Stylesheet(processor: self, handle: program.stylesheet!)
+                program.stylesheet = nil
+                var made: [Value] = []
+                let contextValue = try context.map { try input($0, made: &made) }
+                let result = try withExtendedLifetime(made) {
+                    try stylesheet.transform(
+                        invocation: SXML_XSLT_INVOCATION_KIND_APPLY_TEMPLATES, source: contextValue,
+                        initialMatchSelection: contextValue, parameters: variables, delivery: .raw,
+                        resultDocumentDelivery: .raw)
+                }
+                return result.value!
+            default:
+                throw bundleError(
+                    SXML_STATUS_INVALID_ARGUMENT,
+                    "Schematron bundle entries return a validation report; use mountBundle and loadSchematron")
+            }
+        }
     }
 
     /// Opens raw `.fast` bytes and runs the bundle's entrypoint (or `entryURI`).
@@ -274,71 +311,35 @@ extension Processor {
     /// Packages entries into a `.fast` SXML application bundle.
     public func writeBundle(_ request: SxmlBundleWriteRequest) throws -> [UInt8] {
         try enter()
-        let nameBytes = Array(request.name.utf8)
-        let baseURIBytes = Array(request.baseURI.utf8)
-        let entrypointBytes = Array(request.entrypointURI.utf8)
-
-        let pathArrays = request.entries.map { Array($0.path.utf8) }
-        let uriArrays = request.entries.map { Array($0.uri.utf8) }
-        let mediaArrays = request.entries.map { Array($0.mediaType.utf8) }
-        let phaseArrays = request.entries.map { Array($0.phase.utf8) }
-        let contentArrays = request.entries.map { $0.content }
-
         let kinds = BundleEntryKind.allCases
         let encodings = BundleEntryEncoding.allCases
         let languages = ProgramLanguage.allCases
-
-        var pinnedBuffers: [UnsafeMutableBufferPointer<UInt8>] = []
-        func pin(_ bytes: [UInt8]) -> sxml_byte_view {
-            if bytes.isEmpty {
-                return sxml_byte_view(bytes: nil, byte_count: 0)
+        return try core.calling { call in
+            let entries = request.entries.map { entry in
+                sxml_bundle_write_entry(
+                    path: call.arena.view(entry.path),
+                    uri: call.arena.view(entry.uri),
+                    media_type: call.arena.view(entry.mediaType),
+                    phase: call.arena.view(entry.phase),
+                    kind: sxml_bundle_entry_kind(rawValue: UInt32(kinds.firstIndex(of: entry.kind) ?? 0)),
+                    encoding: sxml_bundle_entry_encoding(
+                        rawValue: UInt32(encodings.firstIndex(of: entry.encoding) ?? 0)),
+                    content: call.arena.view(entry.content))
             }
-            let buf = UnsafeMutableBufferPointer<UInt8>.allocate(capacity: bytes.count)
-            _ = buf.initialize(from: bytes)
-            pinnedBuffers.append(buf)
-            return sxml_byte_view(bytes: UnsafePointer(buf.baseAddress), byte_count: bytes.count)
-        }
-        defer {
-            for buf in pinnedBuffers {
-                buf.deallocate()
+            var writeRequest = sxml_bundle_write_request()
+            writeRequest.allocator = core.allocator
+            writeRequest.compression = sxml_bundle_compression(rawValue: request.compression.rawValue)
+            writeRequest.name = call.arena.view(request.name)
+            writeRequest.base_uri = call.arena.view(request.baseURI)
+            writeRequest.entrypoint_uri = call.arena.view(request.entrypointURI)
+            writeRequest.entrypoint_language = sxml_program_language(
+                rawValue: UInt32(languages.firstIndex(of: request.entrypointLanguage) ?? 0))
+            writeRequest.entries = UnsafePointer(call.arena.array(entries))
+            writeRequest.entry_count = entries.count
+            return try core.writing(call, nil) { stream in
+                writeRequest.output_stream = stream
+                return sxml_bundle_write(&writeRequest)
             }
         }
-
-        var cEntries: [sxml_host_bundle_write_entry] = []
-        cEntries.reserveCapacity(request.entries.count)
-        for index in 0 ..< request.entries.count {
-            let item = request.entries[index]
-            let kindValue = UInt32(kinds.firstIndex(of: item.kind) ?? 0)
-            let encodingValue = UInt32(encodings.firstIndex(of: item.encoding) ?? 0)
-            cEntries.append(sxml_host_bundle_write_entry(
-                path: pin(pathArrays[index]),
-                uri: pin(uriArrays[index]),
-                media_type: pin(mediaArrays[index]),
-                phase: pin(phaseArrays[index]),
-                kind: kindValue,
-                encoding: encodingValue,
-                content: pin(contentArrays[index])))
-        }
-
-        let epLangValue = UInt32(languages.firstIndex(of: request.entrypointLanguage) ?? 0)
-        let nameView = pin(nameBytes)
-        let baseURIView = pin(baseURIBytes)
-        let epView = pin(entrypointBytes)
-
-        let status: UInt32 = cEntries.withUnsafeBufferPointer { entryBuffer in
-            var cRequest = sxml_host_bundle_write_request(
-                compression: request.compression.rawValue,
-                name: nameView,
-                base_uri: baseURIView,
-                entrypoint_uri: epView,
-                entrypoint_language: epLangValue,
-                entries: entryBuffer.baseAddress,
-                entry_count: entryBuffer.count)
-            return sxml_host_bundle_write(handle, &cRequest)
-        }
-        if status != SXML_STATUS_OK.rawValue {
-            throw failure()
-        }
-        return outputBytes()
     }
 }

@@ -1,14 +1,13 @@
 // Streamed output and input (D294, D341): sinks that receive serialized
 // output a chunk at a time, chunk sources a resolver answers with, and the
-// shim's output writer and byte reader (bindings/host/sxml_host.h,
-// "Streams") under them. Golden: bindings/javascript/src/stream.ts.
+// package's chunking of core's output streams under them. Golden:
+// bindings/javascript/src/stream.ts.
 //
 // A call runs synchronously, so a sink is called during the call that
 // serializes, once per chunk (`Processor(outputChunkByteCount:)`, 65,536
 // bytes by default), with a copy of the bytes, and a chunk source is read
 // during the call that parses its document. Neither may use the processor.
 import Foundation
-internal import CSxmlHost
 
 /// Receives serialized output a chunk at a time: each chunk, then
 /// `close()` when the output is complete, or `abort(_:)` when the call
@@ -134,7 +133,7 @@ final class InputStreamChunks: Sequence, IteratorProtocol {
     }
 }
 
-/// Reads one chunk source into the buffers the shim lends.
+/// Reads one chunk source into the buffers core lends.
 final class ChunkReader {
     private let source: ChunkSource
     private var iterator: any IteratorProtocol<[UInt8]>
@@ -213,9 +212,15 @@ final class OutputRouter {
         self.openDocument = openDocument
     }
 
-    func event(_ kind: UInt32, bytes: [UInt8], isAbandoned: Bool) throws {
+    enum Event {
+        case bytes
+        case resultDocumentOpened
+        case resultDocumentClosed
+    }
+
+    func event(_ kind: Event, bytes: [UInt8], isAbandoned: Bool) throws {
         switch kind {
-        case SXML_HOST_OUTPUT_EVENT_KIND_BYTES.rawValue:
+        case .bytes:
             if documentURI == nil {
                 if let principal {
                     try principal.write(bytes)
@@ -227,12 +232,12 @@ final class OutputRouter {
             } else {
                 documentBytes.append(contentsOf: bytes)
             }
-        case SXML_HOST_OUTPUT_EVENT_KIND_RESULT_DOCUMENT_OPENED.rawValue:
+        case .resultDocumentOpened:
             let uri = String(decoding: bytes, as: UTF8.self)
             documentURI = uri
             documentBytes = []
             documentSink = try openDocument?(uri)
-        default:
+        case .resultDocumentClosed:
             let uri = documentURI ?? ""
             if let documentSink {
                 self.documentSink = nil
@@ -269,121 +274,69 @@ final class OutputRouter {
     }
 }
 
-extension Processor {
-    /// Runs call, a call of the shim that serializes, with its output
-    /// written to router's sinks (or as before without a router), and
-    /// ends them as the call ends: aborted when failed says it failed.
-    /// Returns what a sink's close threw beside the result, which the
-    /// caller then releases.
-    func streaming<Result>(_ router: OutputRouter?, failed: (Result) -> Bool,
-                           _ call: () -> Result) -> (Result, (any Error)?)
-    {
-        guard let router else {
-            return (call(), nil)
-        }
-        var configuration = sxml_host_output_configuration(
-            writer: sxml_host_output_writer(
-                state: Unmanaged.passUnretained(state).toOpaque(), write: routeOutput),
-            chunk_byte_count: UInt32(clamping: state.outputChunkByteCount))
-        _ = sxml_host_set_output(handle, &configuration)
-        state.router = router
-        let result = call()
-        state.router = nil
-        var reset = sxml_host_output_configuration(
-            writer: sxml_host_output_writer(state: nil, write: nil), chunk_byte_count: 0)
-        _ = sxml_host_set_output(handle, &reset)
-        // The failure stays readable for the caller: only peeked here.
-        do {
-            try router.finish(failure: failed(result) ? (state.pendingError ?? failure()) : nil)
-            return (result, nil)
-        } catch {
-            return (result, error)
+/// The output of a serializing call in chunks of the processor's
+/// outputChunkByteCount, handed to a router: core writes bytes as it
+/// makes them, and the package gathers them into chunks (D343).
+final class ChunkedOutput {
+    private let router: OutputRouter
+    private let capacity: Int
+    private var chunk: [UInt8] = []
+
+    init(_ router: OutputRouter, capacity: Int) {
+        self.router = router
+        self.capacity = Swift.max(capacity, 1)
+        chunk.reserveCapacity(self.capacity)
+    }
+
+    func write(_ bytes: UnsafeBufferPointer<UInt8>) throws {
+        var offset = 0
+        while offset < bytes.count {
+            let copied = Swift.min(bytes.count - offset, capacity - chunk.count)
+            chunk.append(contentsOf: UnsafeBufferPointer(rebasing: bytes[offset..<(offset + copied)]))
+            offset += copied
+            if chunk.count == capacity {
+                try flush()
+            }
         }
     }
 
-    /// streaming for a call that returns a status: throws what a sink's
-    /// close threw.
-    func streamingStatus(_ router: OutputRouter?, _ call: () -> UInt32) throws -> UInt32 {
-        let (status, sinkError) = streaming(router, failed: { $0 != SXML_STATUS_OK.rawValue }, call)
-        if let sinkError {
-            throw sinkError
-        }
-        return status
-    }
-
-    /// Makes the processor's chunk sources readable (at creation).
-    func installByteReader() {
-        var reader = sxml_host_byte_reader(
-            state: Unmanaged.passUnretained(state).toOpaque(),
-            read: readChunks, release: releaseChunks)
-        _ = sxml_host_set_byte_reader(handle, &reader)
-    }
-}
-
-/// Runs body as a callback of a call: the processor refuses to be used,
-/// and an error body throws is kept for the call to rethrow.
-private func callback(_ rawState: UnsafeMutableRawPointer?,
-                      _ body: (ProcessorState) throws -> Void) -> UInt32
-{
-    guard let rawState else {
-        return SXML_STATUS_OK.rawValue
-    }
-    let state = Unmanaged<ProcessorState>.fromOpaque(rawState).takeUnretainedValue()
-    state.isInResolver = true
-    defer { state.isInResolver = false }
-    do {
-        try body(state)
-        return SXML_STATUS_OK.rawValue
-    } catch {
-        state.pendingError = state.pendingError ?? error
-        return SXML_STATUS_INPUT_OUTPUT_FAILED.rawValue
-    }
-}
-
-/// The shim's output writer (sxml_host_output_writer).
-private func routeOutput(_ rawState: UnsafeMutableRawPointer?,
-                         _ event: UnsafePointer<sxml_host_output_event>?) -> UInt32
-{
-    guard let event = event?.pointee else {
-        return SXML_STATUS_INVALID_ARGUMENT.rawValue
-    }
-    let bytes: [UInt8] =
-        if let pointer = event.bytes.bytes, event.bytes.byte_count > 0 {
-            Array(UnsafeBufferPointer(start: pointer, count: event.bytes.byte_count))
-        } else {
-            []
-        }
-    return callback(rawState) { state in
-        try state.router?.event(event.output_event_kind, bytes: bytes, isAbandoned: event.is_abandoned != 0)
-    }
-}
-
-/// The shim's byte reader: fills the lent buffer from a chunk source.
-private func readChunks(_ rawState: UnsafeMutableRawPointer?,
-                        _ request: UnsafeMutablePointer<sxml_host_read_request>?) -> UInt32
-{
-    guard let request else {
-        return SXML_STATUS_INVALID_ARGUMENT.rawValue
-    }
-    request.pointee.byte_count = 0
-    request.pointee.is_end = 1
-    return callback(rawState) { state in
-        guard let reader = state.readers[request.pointee.reader_identifier] else {
+    /// Hands on the bytes gathered, if any.
+    func flush() throws {
+        if chunk.isEmpty {
             return
         }
-        let buffer = UnsafeMutableRawBufferPointer(
-            start: request.pointee.buffer.bytes, count: request.pointee.buffer.byte_count)
-        let (count, isEnd) = try reader.read(into: buffer)
-        request.pointee.byte_count = UInt32(count)
-        request.pointee.is_end = isEnd ? 1 : 0
+        let bytes = chunk
+        chunk.removeAll(keepingCapacity: true)
+        try router.event(.bytes, bytes: bytes, isAbandoned: false)
+    }
+
+    /// A result document opened or closed: the bytes before it go first,
+    /// or are dropped when it was abandoned.
+    func mark(_ kind: OutputRouter.Event, uri: [UInt8], isAbandoned: Bool) throws {
+        if isAbandoned {
+            chunk.removeAll(keepingCapacity: true)
+        } else {
+            try flush()
+        }
+        try router.event(kind, bytes: uri, isAbandoned: isAbandoned)
     }
 }
 
-/// The shim's release of a byte reader: closes its chunk source.
-private func releaseChunks(_ rawState: UnsafeMutableRawPointer?, _ identifier: UInt32) {
-    guard let rawState else {
-        return
+extension Optional where Wrapped == OutputRouter {
+    /// Runs call, then closes the router's sinks, or aborts them with the
+    /// call's failure.
+    func finishing<Result>(_ call: () throws -> Result) throws -> Result {
+        guard let router = self else {
+            return try call()
+        }
+        let result: Result
+        do {
+            result = try call()
+        } catch {
+            try? router.finish(failure: error)
+            throw error
+        }
+        try router.finish(failure: nil)
+        return result
     }
-    let state = Unmanaged<ProcessorState>.fromOpaque(rawState).takeUnretainedValue()
-    state.readers.removeValue(forKey: identifier)?.close()
 }

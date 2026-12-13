@@ -61,54 +61,96 @@ extension Processor {
     ///   by URI resolve.
     public func compileSchema(_ documents: [SchemaDocument], baseURI: String? = nil) throws -> Schema {
         try enter()
-        guard let created = sxml_host_schema_create(handle) else {
-            throw SxmlError.outOfMemory
-        }
-        // Destroyed by ARC when the compilation throws.
-        let schema = Schema(processor: self, handle: created)
-        var scratch = Scratch(processor: handle)
-        defer { scratch.release() }
-        var hostDocuments: [sxml_host_schema_document] = []
-        for document in documents {
-            switch document {
-            case .text(let text, let uri):
-                hostDocuments.append(
-                    sxml_host_schema_document(text: try scratch.view(text), uri: try scratch.view(optional: uri)))
-            case .bytes(let bytes, let uri):
-                hostDocuments.append(
-                    sxml_host_schema_document(text: try scratch.view(bytes), uri: try scratch.view(optional: uri)))
-            case .resolved(let uri):
-                hostDocuments.append(
-                    sxml_host_schema_document(
-                        text: sxml_byte_view(bytes: nil, byte_count: 0), uri: try scratch.view(uri)))
+        var reports: [SchemaReport] = []
+        do {
+            let compiled = try core.calling { call in
+                var elements: [sxml_schema_document] = []
+                for document in documents {
+                    var element = sxml_schema_document()
+                    switch document {
+                    case .text(let text, let uri):
+                        element.document_source = SXML_SCHEMA_DOCUMENT_SOURCE_TEXT
+                        element.document_text = call.arena.view(text)
+                        element.document_uri = call.arena.view(uri ?? "")
+                    case .bytes(let bytes, let uri):
+                        element.document_source = SXML_SCHEMA_DOCUMENT_SOURCE_TEXT
+                        element.document_text = call.arena.view(bytes)
+                        element.document_uri = call.arena.view(uri ?? "")
+                    case .resolved(let uri):
+                        element.document_source = SXML_SCHEMA_DOCUMENT_SOURCE_RESOLVED
+                        element.document_uri = call.arena.view(uri)
+                    }
+                    elements.append(element)
+                }
+                let sink = SchemaReports(core: core, isPrefixed: false)
+                defer { reports = sink.reports }
+                var configuration = sxml_schema_configuration()
+                configuration.processor = core.processor
+                configuration.schema_documents = sxml_schema_document_view(
+                    schema_documents: call.arena.array(elements), schema_document_count: elements.count)
+                configuration.base_uri = call.arena.view(baseURI ?? "")
+                configuration.report_sink = sink.reportSink(call)
+                configuration.error_record = call.record
+                var made: OpaquePointer?
+                let coreStatus = sxml_schema_create(core.allocator, &configuration, &made)
+                if coreStatus != SXML_STATUS_OK {
+                    sink.reportUnseenError(call.record)
+                }
+                try call.check(coreStatus)
+                return made!
             }
+            return Schema(processor: self, handle: compiled)
+        } catch let error as SxmlError {
+            throw SchemaError(error: error, reports: reports)
         }
-        var request = sxml_host_schema_compile_request(
-            documents: try scratch.array(hostDocuments),
-            document_count: hostDocuments.count,
-            base_uri: try scratch.view(optional: baseURI),
-            side_results: noSideResults)
-        let status = sxml_host_schema_compile(created, &request)
-        let reports = schemaReports(sideResults(request.side_results))
-        if status != SXML_STATUS_OK.rawValue {
-            let failure = failure()
-            if let error = failure as? SxmlError {
-                throw SchemaError(error: error, reports: reports)
-            }
-            throw failure
-        }
-        return schema
     }
 }
 
-/// The SCHEMA_REPORT side results as reports.
-func schemaReports(_ results: [SideResult]) -> [SchemaReport] {
-    results.filter { $0.kind == SideResult.schemaReport }.map {
-        SchemaReport(
-            code: $0.code, description: $0.text, sourceName: $0.uri, lineNumber: $0.lineNumber,
-            columnNumber: $0.columnNumber)
+/// A schema report sink's Swift side: the reports of one call.
+final class SchemaReports {
+    unowned let core: CoreProcessor
+    /// Whether a report's code carries its prefix (err:XTSE0010).
+    let isPrefixed: Bool
+    var reports: [SchemaReport] = []
+
+    init(core: CoreProcessor, isPrefixed: Bool) {
+        self.core = core
+        self.isPrefixed = isPrefixed
+    }
+
+    func reportSink(_ call: CoreCall) -> sxml_schema_report_sink {
+        sxml_schema_report_sink(state: call.state(self), operations: schemaReportSinkOperations)
+    }
+
+    func report(code: sxml_error_code, description: sxml_byte_view, location: sxml_source_location) -> SchemaReport {
+        let localName = text(of: code.local_name)
+        let prefix = isPrefixed ? text(of: code.namespace_prefix) : ""
+        return SchemaReport(
+            code: !prefix.isEmpty && !localName.isEmpty ? "\(prefix):\(localName)" : localName,
+            description: text(of: description), sourceName: text(of: location.source_name),
+            lineNumber: Int(location.line_number), columnNumber: Int(location.column_number))
+    }
+
+    /// Adds the error of a failed call as a report when the sink saw none.
+    func reportUnseenError(_ record: UnsafePointer<sxml_error_record>) {
+        if reports.isEmpty && record.pointee.code.local_name.byte_count != 0 {
+            reports.append(
+                report(
+                    code: record.pointee.code, description: record.pointee.diagnostic.description,
+                    location: record.pointee.diagnostic.location))
+        }
     }
 }
+
+nonisolated(unsafe) let schemaReportSinkOperations = operationsTable(
+    sxml_schema_report_sink_operations(receive: { state, report in
+        let sink = Unmanaged<SchemaReports>.fromOpaque(state!).takeUnretainedValue()
+        let report = report!.pointee
+        return sink.core.callback {
+            sink.reports.append(
+                sink.report(code: report.code, description: report.description, location: report.location))
+        }
+    }))
 
 /// A compiled XSD 1.1 schema (include/sxml/schema.h). It keeps its
 /// processor alive.
@@ -122,7 +164,7 @@ public final class Schema {
     }
 
     deinit {
-        sxml_host_schema_destroy(handle)
+        sxml_schema_destroy(handle)
     }
 
     /// Validates XML text (XSD 1.1 Part 1, 5.2), parsed and validated in
@@ -159,29 +201,142 @@ public final class Schema {
                                uri: String?) throws -> ValidationResult
     {
         try processor.enter()
-        var scratch = Scratch(processor: processor.handle)
-        defer { scratch.release() }
-        var request = sxml_host_validate_request(
-            node: node?.handle,
-            text: node == nil ? try scratch.view(text) : sxml_byte_view(bytes: nil, byte_count: 0),
-            document_uri: try scratch.view(optional: uri),
-            validation_mode: mode.rawValue,
-            governing_type: try scratch.name(type),
-            validity: 0,
-            side_results: noSideResults)
-        let result = withExtendedLifetime(node) {
-            sxml_host_schema_validate(handle, &request)
-        }
-        let failure = result == nil && processor.hasFailed() ? processor.failure() : nil
-        let reports = schemaReports(processor.sideResults(request.side_results))
-        let document = result.map { Value(processor: processor, handle: $0) }
-        if let failure {
-            throw failure
+        let sink = SchemaReports(core: processor.core, isPrefixed: false)
+        let (validity, document) = try withExtendedLifetime(node) {
+            try processor.core.calling { call in
+                try validate(call, node: node?.sequence, text: text, uri: uri ?? "", mode: mode, type: type, sink: sink)
+            }
         }
         let validities: [Validity] = [.valid, .invalid, .notKnown]
-        let validity = Int(request.validity) < validities.count ? validities[Int(request.validity)] : .invalid
-        return ValidationResult(validity: validity, reports: reports, document: document)
+        let index = Int(validity.rawValue)
+        return ValidationResult(
+            validity: index < validities.count ? validities[index] : .invalid, reports: sink.reports,
+            document: document.map { processor.adopt($0) })
     }
+
+    /// Validates node, or text when node is nil, building the validated
+    /// document unless it is invalid (include/sxml/schema.h, "Validator").
+    private func validate(_ call: CoreCall, node: sxml_sequence?, text: [UInt8], uri: String,
+                          mode: ValidationMode, type: String?, sink: SchemaReports) throws
+        -> (sxml_validity, sxml_sequence?)
+    {
+        let core = processor.core
+        var arenaTree: OpaquePointer?
+        var validator: OpaquePointer?
+        var parser: OpaquePointer?
+        var baseURI: sxml_sequence?
+        var tree: OpaquePointer?
+        defer {
+            if let validator {
+                sxml_schema_validator_destroy(validator)
+            }
+            if let tree {
+                sxml_tree_release(tree)
+            } else if let arenaTree {
+                sxml_arena_tree_destroy(arenaTree)
+            }
+            if let parser {
+                sxml_xml_parser_destroy(parser)
+            }
+            if let baseURI {
+                sxml_sequence_release(baseURI)
+            }
+        }
+        func start(keepsLocations: Bool, baseURIText: [UInt8]) throws {
+            var governingType = sxml_builtin_type_identifier(SXML_TYPE_NONE)
+            if let type {
+                let name = try core.internName(call, type)
+                if name.index != 0 && !sxml_schema_find_type(handle, name, &governingType) {
+                    throw SxmlError(
+                        status: .invalidArgument, codeNamespaceURI: "", codeLocalName: "", codePrefix: "",
+                        description: "The schema has no type of that name", sourceName: "", lineNumber: 0,
+                        columnNumber: 0)
+                }
+            }
+            var treeConfiguration = sxml_arena_tree_configuration()
+            treeConfiguration.allocator = core.allocator
+            treeConfiguration.item_heap = core.itemHeap
+            treeConfiguration.keeps_locations = keepsLocations
+            treeConfiguration.duplicate_attribute_policy = SXML_DUPLICATE_ATTRIBUTE_POLICY_REJECT
+            treeConfiguration.is_destroyed_when_unreferenced = true
+            treeConfiguration.base_uri = call.arena.view(baseURIText)
+            try call.check(sxml_arena_tree_create(core.allocator, &treeConfiguration, &arenaTree))
+            var validatorConfiguration = sxml_schema_validator_configuration()
+            validatorConfiguration.schema = handle
+            validatorConfiguration.validation_mode = sxml_validation_mode(rawValue: mode.rawValue)
+            validatorConfiguration.governing_type = governingType
+            validatorConfiguration.result_builder = sxml_arena_tree_as_tree_builder(arenaTree)
+            validatorConfiguration.report_sink = sink.reportSink(call)
+            validatorConfiguration.error_record = call.record
+            try call.check(sxml_schema_validator_create(core.allocator, &validatorConfiguration, &validator))
+        }
+        if let node {
+            var item = sxml_item()
+            var reference = sxml_node_reference()
+            var description = sxml_node_description()
+            guard sxml_sequence_get_item(node, sxml_item_request(), &item) == SXML_STATUS_OK,
+                sxml_item_get_node(item, &reference) == SXML_STATUS_OK,
+                sxml_node_describe(reference, &description) == SXML_STATUS_OK,
+                description.node_kind == SXML_NODE_KIND_DOCUMENT || description.node_kind == SXML_NODE_KIND_ELEMENT
+            else {
+                throw core.failure(SXML_STATUS_INVALID_ARGUMENT, record: nil)
+            }
+            var baseURIText: [UInt8] = []
+            if description.node_kind == SXML_NODE_KIND_ELEMENT {
+                var request = sxml_node_value_request(node: reference, error_record: call.record)
+                var made = sxml_sequence()
+                try call.check(sxml_node_make_base_uri(core.itemHeap, &request, &made))
+                baseURI = made
+                baseURIText = stringBytes(made)
+            }
+            var location = sxml_source_location()
+            let keepsLocations = sxml_node_get_location(reference, &location) == SXML_STATUS_OK
+                && location.line_number != 0
+            try start(keepsLocations: keepsLocations, baseURIText: baseURIText)
+            var copy = sxml_copy_request()
+            copy.node = reference
+            copy.preserves_namespaces = true
+            copy.inherits_namespaces = true
+            try call.check(sxml_tree_builder_copy_node(sxml_schema_validator_as_tree_builder(validator), &copy))
+        } else {
+            var parserConfiguration = sxml_xml_parser_configuration()
+            parserConfiguration.allocator = core.allocator
+            parserConfiguration.name_pool = core.namePool
+            parserConfiguration.limits.maximum_entity_expansion_byte_count = 4 * 1024 * 1024
+            try call.check(sxml_xml_parser_create(core.allocator, &parserConfiguration, &parser))
+            try start(keepsLocations: true, baseURIText: [])
+            var request = sxml_xml_parse_request()
+            request.input = call.arena.view(text)
+            let uriView = call.arena.view(uri)
+            request.source_name = uriView
+            request.document_uri = uriView
+            request.base_uri = uriView
+            request.diagnostic = withUnsafeMutablePointer(to: &call.record.pointee.diagnostic) { $0 }
+            try call.check(sxml_xml_parser_parse(parser, &request, sxml_schema_validator_as_tree_builder(validator)))
+        }
+        var outcome = sxml_validation_outcome()
+        try call.check(sxml_schema_validator_get_outcome(validator, &outcome))
+        if outcome.validity == SXML_VALIDITY_INVALID {
+            return (outcome.validity, nil)
+        }
+        try call.check(sxml_arena_tree_finish(arenaTree, &tree))
+        var root = sxml_node_reference()
+        root.tree = tree
+        return (outcome.validity, sxml_sequence_from_item(sxml_node_item_make(root)))
+    }
+}
+
+/// The UTF-8 bytes of a sequence's first item when it is a string, or none.
+func stringBytes(_ sequence: sxml_sequence) -> [UInt8] {
+    var item = sxml_item()
+    var datum = sxml_atomic_datum()
+    guard sxml_sequence_get_item(sequence, sxml_item_request(), &item) == SXML_STATUS_OK,
+        sxml_atomic_item_get_datum(item, &datum) == SXML_STATUS_OK,
+        datum.datum_kind == SXML_DATUM_KIND_STRING
+    else {
+        return []
+    }
+    return bytes(of: datum.datum_details.string.utf8)
 }
 
 @available(*, unavailable, message: "a processor is used by one thread at a time (D35)")

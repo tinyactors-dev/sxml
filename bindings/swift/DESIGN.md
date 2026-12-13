@@ -26,31 +26,35 @@ State at the pause (2026-10-20):
 Swift caller
   module Sxml            bindings/swift/Sources/Sxml/*.swift   (Swift only)
   module CSxmlHost       bindings/swift/Sources/CSxmlHost/module.modulemap
-  host shim              bindings/host/sxml_host*.c, sxml_host.h (D240)
   sxml                   src/, include/sxml/
 ```
 
-- **One host shim, three hosts** (D238). The shim turns the public C API
-  into handles, flat request structs, one error record per processor,
-  side results (D216), JSON-shaped input through `fn:parse-json`, and
-  serialization into processor-owned output. JavaScript, Kotlin and Swift
-  all sit on it. A fix in the shim fixes all three.
-- **No Swift-specific C.** `CSxmlHost` is a Clang module whose header is
-  `bindings/host/sxml_host.h` itself (`module CSxmlHost [system] { header
-  "../../../host/sxml_host.h" link "sxml_host" link "m" export * }`).
-  `sxml_host.h` includes the public headers of `include/sxml/`; the
-  manifest adds `include/` to the include path (`-Xcc -I`).
+- **Swift calls core directly** (D342, D343). Swift's C importer reads
+  core's public headers, so the binding needs neither the host shim nor
+  `sxml_call`: `Core.swift` holds what a processor owns in core (its
+  counting allocator, processor, output buffer and serialization
+  parameter reader), answers core's resource resolver from the Swift
+  `Resolver`, runs callbacks behind one guard, and turns error records
+  into `SxmlError`. What the shim did for a processor (error flattening,
+  refusing non-XML characters, output chunks, side results) is Swift
+  code there and in the files beside it, as it is Kotlin code in the
+  Kotlin binding.
+- **No Swift-specific C.** `CSxmlHost` is a Clang module whose headers are
+  core's own (`include/sxml/*.h`, listed in the module map); the manifest
+  adds `include/` to the include path (`-Xcc -I`), as the headers include
+  each other as `"sxml/....h"`.
 - **No C type in the interface.** Every Swift file imports the module with
-  `internal import CSxmlHost`. Handles are `OpaquePointer`s held privately
-  by the classes.
-- **Boundary rule.** Anything that is not Swift idiom (value conversion,
-  error copying, side results, the U+0000 / U+FFFE / U+FFFF refusal and
-  the UTF-8 check of `sxml_host_string`, D250) belongs in the shim, never
-  in Swift. If Swift seems to need C of its own, change the shim for all
-  hosts and record it.
-- **Text crosses as UTF-8.** Swift passes `String.utf8` (copied into
-  processor memory by `Scratch`, so the allocation-failure loop reaches
-  the binding's own allocations too) and reads `sxml_byte_view`s back.
+  `internal import CSxmlHost`. Core's objects are `OpaquePointer`s held
+  privately by the classes.
+- **Callbacks.** Each operations table core keeps (output stream, byte
+  reader, resource resolver, trace sink, report sinks, update sink,
+  result-document handler) is a static table of `@convention(c)`
+  closures; its state is an unretained Swift object that the call keeps
+  alive (`CoreCall.state`).
+- **Text crosses as UTF-8.** Swift passes `String.utf8`, copied into a
+  `CoreArena` for the call, and reads `sxml_byte_view`s back. What core
+  makes comes from the processor's counting allocator, so the
+  allocation-failure loop reaches it.
 - **Swift 6.** Tools version 6.0, `.swiftLanguageMode(.v6)` on every
   target, strict concurrency. The ctest builds with
   `-Xswiftc -warnings-as-errors`.
@@ -100,8 +104,8 @@ Defaults taken under D208 (D241, D248) and worth keeping:
 ### 1.3 Ownership and threads
 
 - **ARC.** `Processor`, `XPathExpression`, `XQuery`, `Stylesheet`,
-  `Schema` and `Value` are `final class`es that release their shim handle
-  in `deinit`. There is no `close()` or `dispose()`.
+  `Schema` and `Value` are `final class`es that release what they own in
+  core in `deinit`. There is no `close()` or `dispose()`.
 - **Objects retain their processor** (`public let processor: Processor`),
   so a processor is destroyed after the last object it made, and the
   order of destruction is always right. Values a call returns (results,
@@ -115,11 +119,11 @@ Defaults taken under D208 (D241, D248) and worth keeping:
   `Sendable`.
 - **The resolver** is the only callback during a call (D71). It must not
   use its processor: `Processor.enter()` throws
-  `SxmlUsageError.resolverUsesProcessor` while `ProcessorState.isInResolver`
-  is set. It must not capture its processor strongly either (a cycle).
-  The shim's state pointer is an unretained `ProcessorState`, made before
-  the processor, which holds the resolver, the collation choice and the
-  pending error.
+  `SxmlUsageError.resolverUsesProcessor` while a callback runs
+  (`CoreProcessor.isInCallback`). It must not capture its processor
+  strongly either (a cycle). Core's resolver state is an unretained
+  `CoreProcessor`, which holds the resolver, the collation choice and the
+  failure a callback threw.
 - **Side-result closures** (`messages`, the sink's closures) run after the
   call, with the failure read first, so they may use the processor. An
   error a closure throws replaces the call's own failure (D248).
@@ -174,11 +178,12 @@ idiomatic and complicates `Sendable`.
   `text`, `binary`, `collection`, `uriCollection`, `xqueryModule`,
   `xsltModule`, `xsltPackage`, `schemaDocument`, `externalEntity`,
   `timezoneData`, `collationData`, `localeData`. The order must stay that
-  of the shim's `resource_kind` numbers: the resolver function indexes
+  of core's `sxml_resource_kind`: the resolver indexes
   `ResourceKind.allCases` with it.
-- The resolver function (`resolveResource` in `Processor.swift`) copies
-  the answer into memory from `sxml_host_allocate` on the asking
-  processor (the request names it, D240).
+- The resolver (`CoreProcessor.resolve` in `Core.swift`) asks a mounted
+  bundle first, then the Swift `Resolver`, and copies the answer into
+  memory it frees when core releases the resource. A chunk source for an
+  XML document becomes a byte reader instead, read as it is parsed.
 - **Feature tables**: `timezoneData` (`urn:sxml:timezone-data:` + a
   zoneinfo path), `localeData` (`urn:sxml:locale-data:` + a path below
   CLDR `common/`) and `collationData` are asked for when a feature first
@@ -211,8 +216,8 @@ targets: the system library `CSxmlHost`, the target `Sxml`
 
 - **Linux (done).** `SXML_HOST_LIBRARY_PATH` names the directory of
   `libsxml_host.a`. `bindings/swift/CMakeLists.txt` makes it: target
-  `sxml_host_swift_library` merges every static library `sxml_host`
-  links (the shim, `sxml`, tree-sitter, the grammars found through the
+  `sxml_host_swift_library` merges every static library `sxml`
+  links (the library, tree-sitter, the grammars found through the
   global property `SXML_GRAMMAR_LIBRARIES`, libmpdec) with an `ar -M`
   script. With the variable set, the manifest adds the unsafe flags
   `-Xcc -I include` and `-L <dir>`. Unsafe flags are allowed only in a
@@ -220,7 +225,7 @@ targets: the system library `CSxmlHost`, the target `Sxml`
 - **Apple (6.9, to do).** Without `SXML_HOST_LIBRARY_PATH`, `CSxmlHost`
   becomes a `binaryTarget` named `CSxmlHost` over `Sxml.xcframework`,
   whose static library is also `libsxml_host.a` and whose `Headers` hold
-  `sxml_host.h`, `include/sxml/*.h` and a module map of its own. Then no
+  `include/sxml/*.h` and a module map of its own. Then no
   unsafe flag is needed and a dependent package can use it. The manifest
   is evaluated on the host, so the choice is made by the variable (or
   `#if os(Linux)`), not per target platform; see 3.1.
@@ -264,7 +269,7 @@ targets: the system library `CSxmlHost`, the target `Sxml`
 
 Files: `Package.swift`; `bindings/swift/CMakeLists.txt`, `README.md`,
 `Sources/CSxmlHost/module.modulemap`, `Sources/Sxml/{Processor, Value,
-Input, Errors, Resolver, Scratch, SideResults, XQuery, Stylesheet,
+Input, Errors, Resolver, Core, Message, XQuery, Stylesheet,
 Schema}.swift`, `Sources/Sxml/Resources/allkeys.txt`,
 `Tests/SxmlTests/{PackageTests, FullTests}.swift`.
 
@@ -326,7 +331,7 @@ recorded.
    13.0), `SXML_BUILD_TESTS=OFF`, `SXML_BUILD_APPS=OFF`, MinSizeRel, and
    `-Werror` as everywhere.
 2. **`tools/build-xcframework.sh`**:
-   - build static `sxml_host` three times: `ios-arm64` (iphoneos),
+   - build static `sxml` three times: `ios-arm64` (iphoneos),
      `ios-arm64_x86_64-simulator` (iphonesimulator, both architectures),
      `macos-arm64_x86_64`;
    - merge each slice's static libraries into one `libsxml_host.a` with
@@ -335,12 +340,10 @@ recorded.
      `bindings/swift/CMakeLists.txt` walks; reuse that walk (for example
      by letting that file run on Darwin with a `libtool` command instead
      of the MRI script) rather than writing a second list;
-   - per slice, a `Headers/` directory with `sxml_host.h`, the
-     `include/sxml/` tree it includes, and a `module.modulemap`:
-     `module CSxmlHost [system] { header "sxml_host.h" export * }`.
-     Adjust the include path inside `sxml_host.h` only if it does not
-     resolve from there (it must stay the same header). Drop `link
-     "sxml_host"`: SwiftPM links the XCFramework's library itself;
+   - per slice, a `Headers/` directory with the `include/sxml/` tree and
+     a `module.modulemap` that lists its headers, as
+     `Sources/CSxmlHost/module.modulemap` does. Drop `link "sxml_host"`:
+     SwiftPM links the XCFramework's library itself;
    - `xcodebuild -create-xcframework -library <slice>/libsxml_host.a
      -headers <slice>/Headers` (three times) `-output
      build/apple/Sxml.xcframework`;

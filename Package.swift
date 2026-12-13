@@ -1,6 +1,6 @@
 // swift-tools-version: 6.0
-// The Swift package of sxml (D238): module Sxml over the host shim
-// (bindings/host/sxml_host.h), which it imports through the module map
+// The Swift package of sxml (D238): module Sxml over core's public headers
+// (include/sxml/; D342), which it imports through the module map
 // CSxmlHost. SwiftPM needs the manifest at the repository root.
 //
 // On Linux, SXML_HOST_LIBRARY_PATH names the directory of libsxml_host.a,

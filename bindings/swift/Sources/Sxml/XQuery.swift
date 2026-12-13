@@ -64,18 +64,33 @@ extension Processor {
                              baseURI: String? = nil) throws -> XQuery
     {
         try enter()
-        var scratch = Scratch(processor: handle)
-        defer { scratch.release() }
-        let namespaceBindings = try self.namespaceBindings(namespaces, scratch: &scratch)
-        var request = sxml_host_query_compile_request(
-            query_text: try scratch.view(query),
-            static_base_uri: try scratch.view(optional: baseURI),
-            namespaces: try scratch.array(namespaceBindings),
-            namespace_count: namespaceBindings.count)
-        guard let compiled = sxml_host_query_compile(handle, &request) else {
-            throw failure()
+        let compiled = try core.calling { call in
+            var configuration = sxml_xquery_query_configuration()
+            configuration.processor = core.processor
+            configuration.expression_text = call.arena.view(query)
+            configuration.source_name = call.arena.view("query")
+            configuration.static_context.namespace_bindings = try core.namespaceBindings(call, namespaces)
+            configuration.static_context.static_base_uri = call.arena.view(baseURI ?? "")
+            configuration.error_record = call.record
+            var made: OpaquePointer?
+            try call.check(sxml_xquery_query_create(core.allocator, &configuration, &made))
+            return made!
         }
         return XQuery(processor: self, handle: compiled)
+    }
+
+    /// The bindings of variables, by name, to values made from their data
+    /// (kept in made), in the order of their names.
+    func bindings(_ variables: [String: (any XdmInput)?], made: inout [Value]) throws
+        -> [(String, sxml_sequence)]
+    {
+        var bindings: [(String, sxml_sequence)] = []
+        for (name, data) in variables.sorted(by: { $0.key < $1.key }) {
+            let value = try input(data, made: &made)
+            made.append(value)
+            bindings.append((name, value.sequence))
+        }
+        return bindings
     }
 }
 
@@ -91,11 +106,11 @@ public final class XQuery {
     init(processor: Processor, handle: OpaquePointer) {
         self.processor = processor
         self.handle = handle
-        isUpdating = sxml_host_query_is_updating(handle) != 0
+        isUpdating = sxml_xquery_query_is_updating(handle)
     }
 
     deinit {
-        sxml_host_query_destroy(handle)
+        sxml_xquery_query_destroy(handle)
     }
 
     /// Evaluates the query; the result is a new value.
@@ -116,28 +131,51 @@ public final class XQuery {
                          messages: ((Message) throws -> Void)? = nil) throws -> Value
     {
         try processor.enter()
-        var scratch = Scratch(processor: processor.handle)
-        defer { scratch.release() }
         var made: [Value] = []
         let contextValue = try context.map { try processor.input($0, made: &made) }
-        var request = sxml_host_query_evaluate_request(
-            context_value: contextValue?.handle,
-            variables: try processor.bindingList(variables, scratch: &scratch, made: &made),
-            accepts_put_documents: updates?.putDocument == nil ? 0 : 1,
-            side_results: noSideResults)
-        let result = withExtendedLifetime((contextValue, made)) {
-            sxml_host_query_evaluate(handle, &request)
+        let bindings = try processor.bindings(variables, made: &made)
+        let sink = QueryUpdates(processor: processor)
+        var messageList: [Message] = []
+        let core = processor.core
+        let result: Result<Value, any Error> = withExtendedLifetime((contextValue, made)) {
+            Result {
+                try core.calling { call in
+                    let operations = sxml_xquery_update_sink_operations(
+                        receive_updated_tree: queryUpdateSinkOperations.pointee.receive_updated_tree,
+                        receive_put_document: updates?.putDocument == nil
+                            ? nil : queryUpdateSinkOperations.pointee.receive_put_document)
+                    let (traceSink, messageSink) = core.traceSink(call)
+                    defer { messageList = messageSink.messages }
+                    var request = sxml_xquery_evaluation_request()
+                    if let contextValue {
+                        request.dynamic_context.has_context_value = true
+                        request.dynamic_context.context_value = contextValue.sequence
+                    }
+                    request.dynamic_context.variable_bindings = try core.variableBindings(call, bindings)
+                    request.dynamic_context.trace_sink = traceSink
+                    request.error_record = call.record
+                    request.update_sink = sxml_xquery_update_sink(
+                        state: call.state(sink), operations: call.arena.pointer(to: operations))
+                    var sequence = sxml_sequence()
+                    try call.check(sxml_xquery_query_evaluate(handle, &request, &sequence))
+                    return processor.adopt(sequence)
+                }
+            }
         }
-        // Read before a callback can use the processor.
-        let failure = result == nil ? processor.failure() : nil
-        let sideResults = processor.sideResults(request.side_results)
-        let value = result.map { Value(processor: processor, handle: $0) }
-        try processor.deliverMessages(sideResults, to: messages)
-        try deliverUpdates(sideResults, to: updates)
-        guard let value else {
-            throw failure ?? SxmlError.outOfMemory
+        if let messages {
+            for message in messageList {
+                try messages(message)
+            }
         }
-        return value
+        for update in sink.updates {
+            switch update {
+            case .tree(let tree):
+                try updates?.updatedTree?(tree)
+            case .put(let document):
+                try updates?.putDocument?(document)
+            }
+        }
+        return try result.get()
     }
 
     /// Serializes a value with the serialization parameters the query's
@@ -145,26 +183,33 @@ public final class XQuery {
     /// name another). `Value.serialize(_:)` takes its own options instead.
     public func serialize(_ value: Value) throws -> String {
         try serializeOutput(value, sink: nil)
-        return processor.output()
     }
 
     /// Serializes a value as `serialize(_:)` does, into sink a chunk at a
     /// time.
     public func serialize(_ value: Value, to sink: some OutputSink) throws {
-        try serializeOutput(value, sink: sink)
+        _ = try serializeOutput(value, sink: sink)
     }
 
-    private func serializeOutput(_ value: Value, sink: (any OutputSink)?) throws {
+    private func serializeOutput(_ value: Value, sink: (any OutputSink)?) throws -> String {
         try processor.enter()
         try processor.check(value)
-        let status = try processor.streamingStatus(sink.map { OutputRouter($0) }) {
-            withExtendedLifetime(value) {
-                sxml_host_query_serialize(handle, value.handle)
+        let router = sink.map { OutputRouter($0) }
+        let core = processor.core
+        let bytes = try router.finishing {
+            try withExtendedLifetime(value) {
+                try core.calling { call in
+                    let request = call.arena.pointer(to: sxml_serialization_request())
+                    request.pointee.value = value.sequence
+                    request.pointee.serialization_parameters = sxml_xquery_query_get_serialization_parameters(handle)
+                    request.pointee.error_record = call.record
+                    return try core.writing(call, processor.chunked(router)) { stream in
+                        sxml_serialize_sequence(core.itemHeap, request, stream)
+                    }
+                }
             }
         }
-        if status != SXML_STATUS_OK.rawValue {
-            throw processor.failure()
-        }
+        return String(decoding: bytes, as: UTF8.self)
     }
 
     /// Evaluates the query and serializes its result as `serialize(_:)`
@@ -189,20 +234,59 @@ public final class XQuery {
             to: sink)
     }
 
-    /// Hands the UPDATED_TREE and PUT_DOCUMENT side results to the sink;
-    /// what it does not take is released with the side results.
-    private func deliverUpdates(_ results: [SideResult], to sink: UpdateSink?) throws {
-        for result in results {
-            if result.kind == SideResult.updatedTree, let original = result.first,
-                let updated = result.second
-            {
-                try sink?.updatedTree?(UpdatedTree(original: original, updated: updated))
-            } else if result.kind == SideResult.putDocument, let node = result.first {
-                try sink?.putDocument?(PutDocument(uri: result.uri, node: node, parameters: result.second))
-            }
-        }
+}
+
+/// The updates a query's evaluation delivers, in order, for the caller's
+/// sink after the call.
+final class QueryUpdates {
+    enum Update {
+        case tree(UpdatedTree)
+        case put(PutDocument)
+    }
+
+    let processor: Processor
+    var updates: [Update] = []
+
+    init(processor: Processor) {
+        self.processor = processor
+    }
+
+    /// A value holding item, retained.
+    func retained(_ item: sxml_item) -> Value {
+        let sequence = sxml_sequence_from_item(item)
+        sxml_sequence_retain(sequence)
+        return processor.adopt(sequence)
     }
 }
+
+nonisolated(unsafe) let queryUpdateSinkOperations = operationsTable(
+    sxml_xquery_update_sink_operations(
+        receive_updated_tree: { state, tree in
+            let sink = Unmanaged<QueryUpdates>.fromOpaque(state!).takeUnretainedValue()
+            return sink.processor.core.callback {
+                sink.updates.append(
+                    .tree(
+                        UpdatedTree(
+                            original: sink.retained(tree!.pointee.original_root),
+                            updated: sink.retained(tree!.pointee.updated_root))))
+            }
+        },
+        receive_put_document: { state, document in
+            let sink = Unmanaged<QueryUpdates>.fromOpaque(state!).takeUnretainedValue()
+            let core = sink.processor.core
+            return core.callback {
+                let document = document!.pointee
+                let parameters = try core.calling { call in
+                    try core.isEmpty(call, document.serialization_parameters)
+                        ? nil : sink.processor.adopt(core.retain(document.serialization_parameters))
+                }
+                sink.updates.append(
+                    .put(
+                        PutDocument(
+                            uri: text(of: document.uri), node: sink.retained(document.node),
+                            parameters: parameters)))
+            }
+        }))
 
 @available(*, unavailable, message: "a processor is used by one thread at a time (D35)")
 extension XQuery: Sendable {}

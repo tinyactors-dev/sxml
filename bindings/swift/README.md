@@ -477,7 +477,7 @@ it compiles. Separate processors can run in parallel.
 ## Development
 
 The package's sources are in `bindings/swift/`: `Sources/CSxmlHost` (the
-module map over the host shim, `bindings/host/sxml_host.h`),
+module map over core's public headers, `include/sxml/`),
 `Sources/Sxml` and `Tests/SxmlTests`. The DUCET in
 `Sources/Sxml/Resources/allkeys.txt` is a copy of
 `third_party/unicode-collation/allkeys.txt` (the same git blob), and a
