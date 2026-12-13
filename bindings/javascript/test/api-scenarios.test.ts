@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { env } from 'node:process';
-import { describe, test } from 'node:test';
+import { describe, test, type TestContext } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
 import {
@@ -28,6 +28,7 @@ const sxml = await load({ wasm: pathToFileURL(wasmPath) });
 interface ApiScenario {
   id: string;
   summary: string;
+  expectedFailures?: Record<string, string>;
   features: string[];
   documents: { uri: string; text: string }[];
   resources: { kind: ResourceKind; uri: string; text: string }[];
@@ -95,9 +96,52 @@ describe('host API contract', () => {
   });
 });
 
+// The fields of api.json's scenarios this runner acts on. A scenario with any
+// other field fails, so a field the runner would ignore cannot pass unseen.
+const HANDLED_FIELDS = new Set([
+  'id', 'summary', 'features', 'documents', 'documents[].uri', 'documents[].text',
+  'resources', 'resources[].kind', 'resources[].uri', 'resources[].text',
+  'step', 'step.kind', 'step.text', 'step.baseUri', 'step.mode', 'step.alignment',
+  'step.entrypointUri', 'step.entrypointLanguage', 'step.entryUri', 'step.entries',
+  'step.entries[].path', 'step.entries[].uri', 'step.entries[].kind',
+  'step.entries[].encoding', 'step.entries[].text',
+  'expect', 'expect.status', 'expect.code', 'expect.output', 'expect.validity', 'expect.valid',
+  'expectedFailures',
+]);
+
+function fieldsOf(value: unknown, path: string): string[] {
+  if (Array.isArray(value)) return value.flatMap((item) => fieldsOf(item, `${path}[]`));
+  if (value === null || typeof value !== 'object' || path === 'expectedFailures') return [];
+  return Object.entries(value).flatMap(([key, child]) => {
+    const field = path === '' ? key : `${path}.${key}`;
+    return [field, ...fieldsOf(child, field)];
+  });
+}
+
+// Runs a scenario; one api.xml marks as failing in JavaScript must fail.
+function expecting(t: TestContext, scenario: ApiScenario, run: () => void): void {
+  const reason = scenario.expectedFailures?.javascript;
+  const unhandled = [...new Set(fieldsOf(scenario, ''))].filter((field) => !HANDLED_FIELDS.has(field));
+  const all = () => {
+    if (unhandled.length > 0) assert.fail(`the runner does not handle ${unhandled.join(', ')}`);
+    run();
+  };
+  if (reason === undefined) {
+    all();
+    return;
+  }
+  try {
+    all();
+  } catch (error) {
+    t.diagnostic(`expected failure (${reason}): ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`);
+    return;
+  }
+  assert.fail(`${scenario.id} passes now: remove its <expected-failure binding="javascript"> (${reason}) from bindings/host/api.xml`);
+}
+
 describe('host API scenarios', () => {
   for (const scenario of apiSpec.scenarios) {
-    test(`${scenario.id}: ${scenario.summary}`, () => {
+    test(`${scenario.id}: ${scenario.summary}`, (t) => expecting(t, scenario, () => {
       const resolverMap = new Map<string, { kind: ResourceKind; text: string }>();
       for (const r of scenario.resources) {
         resolverMap.set(`${r.kind}\0${r.uri}`, { kind: r.kind, text: r.text });
@@ -259,6 +303,6 @@ describe('host API scenarios', () => {
         }
         processor.dispose();
       }
-    });
+    }));
   }
 });

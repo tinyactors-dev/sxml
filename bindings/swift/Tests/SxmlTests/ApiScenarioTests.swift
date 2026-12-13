@@ -51,6 +51,7 @@ private struct ApiSpec: Decodable {
     struct Scenario: Decodable {
         let id: String
         let summary: String
+        let expectedFailures: [String: String]?
         let features: [String]
         let documents: [DocInput]
         let resources: [ResourceInput]
@@ -66,6 +67,49 @@ private func loadApiSpec() throws -> ApiSpec {
     return try JSONDecoder().decode(ApiSpec.self, from: Data(contentsOf: url))
 }
 
+// The fields of api.json's scenarios this runner acts on. A scenario with any
+// other field fails, so a field the runner would ignore cannot pass unseen.
+private let handledFields: Set<String> = [
+    "id", "summary", "features", "documents", "documents[].uri", "documents[].text",
+    "resources", "resources[].kind", "resources[].uri", "resources[].text",
+    "step", "step.kind", "step.text", "step.baseUri", "step.mode", "step.alignment",
+    "step.entrypointUri", "step.entrypointLanguage", "step.entryUri", "step.entries",
+    "step.entries[].path", "step.entries[].uri", "step.entries[].kind",
+    "step.entries[].encoding", "step.entries[].text",
+    "expect", "expect.status", "expect.code", "expect.output", "expect.validity", "expect.valid",
+    "expectedFailures",
+]
+
+private func fieldsOf(_ value: Any, _ path: String) -> [String] {
+    if let array = value as? [Any] { return array.flatMap { fieldsOf($0, path + "[]") } }
+    guard let object = value as? [String: Any], path != "expectedFailures" else { return [] }
+    return object.flatMap { key, child -> [String] in
+        let field = path.isEmpty ? key : "\(path).\(key)"
+        return [field] + fieldsOf(child, field)
+    }
+}
+
+// A scenario of api.json with the fields this runner does not handle.
+private struct SharedScenario: Sendable, CustomTestStringConvertible {
+    let scenario: ApiSpec.Scenario
+    let unhandled: [String]
+    var testDescription: String { scenario.id }
+}
+
+private let sharedScenarios: [SharedScenario] = {
+    let url = repositoryRoot.appendingPathComponent("bindings/host/api.json")
+    guard let data = try? Data(contentsOf: url),
+          let spec = try? JSONDecoder().decode(ApiSpec.self, from: data),
+          let raw = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+          let rawScenarios = raw["scenarios"] as? [Any]
+    else { return [] }
+    return zip(spec.scenarios, rawScenarios).map { scenario, raw in
+        SharedScenario(
+            scenario: scenario,
+            unhandled: Set(fieldsOf(raw, "")).subtracting(handledFields).sorted())
+    }
+}()
+
 @Suite("host API contract and scenarios")
 struct ApiScenarioTests {
     @Test("ResourceKind matches every sxml_resource_kind in api.json")
@@ -78,12 +122,33 @@ struct ApiScenarioTests {
         #expect(ResourceKind.allCases.contains(.exiSchema))
     }
 
-    @Test("executes every shared scenario in bindings/host/api.json")
-    func executesAllSharedScenarios() throws {
-        let spec = try loadApiSpec()
-        #expect(spec.scenarios.count >= 13)
+    @Test("loads the shared scenarios of bindings/host/api.json")
+    func loadsSharedScenarios() {
+        #expect(sharedScenarios.count >= 13)
+    }
 
-        for scenario in spec.scenarios {
+    // A scenario api.xml marks as failing in Swift must fail: withKnownIssue
+    // records an issue when none occurs.
+    @Test("executes a shared scenario of bindings/host/api.json", arguments: sharedScenarios)
+    fileprivate func executesSharedScenario(_ shared: SharedScenario) throws {
+        guard let reason = shared.scenario.expectedFailures?["swift"] else {
+            try run(shared)
+            return
+        }
+        withKnownIssue(Comment(rawValue:
+            "expected failure (\(reason)); when it passes, remove its <expected-failure binding=\"swift\"> from bindings/host/api.xml"
+        )) {
+            try run(shared)
+        }
+    }
+
+    private func run(_ shared: SharedScenario) throws {
+        let scenario = shared.scenario
+        if !shared.unhandled.isEmpty {
+            Issue.record("the runner does not handle \(shared.unhandled.joined(separator: ", "))")
+            return
+        }
+        do {
             var resourceMap: [String: String] = [:]
             for res in scenario.resources {
                 resourceMap["\(res.kind)\0\(res.uri)"] = res.text

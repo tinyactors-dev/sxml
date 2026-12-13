@@ -4392,5 +4392,75 @@ return string-join(($s1?mode-stack?*, "|", $s2?value, "|", $s3?mode), "")</xquer
       </api:bundle-run>
       <api:expect status="SXML_STATUS_OK" output=""/>
     </api:scenario>
+    <scenario id="stream-xpath-sink-chunks" output-chunk-byte-count="4">
+      <summary>Serialize a result into an output sink a chunk at a time; the sink is closed after the last chunk.</summary><expected-failure binding="javascript" reason="its scenario runner does not drive output sinks and chunk sources yet"/><expected-failure binding="swift" reason="its scenario runner does not drive output sinks and chunk sources yet"/><expected-failure binding="kotlin" reason="its scenario runner does not drive output sinks and chunk sources yet"/>
+      <xpath>string-join((1 to 12) ! string(), "-")</xpath>
+      <sink/>
+      <expect status="SXML_STATUS_OK" output="1-2-3-4-5-6-7-8-9-10-11-12" written-chunk-count="7" sink="close"/>
+    </scenario>
+    <scenario id="stream-xquery-sink-output-declarations" output-chunk-byte-count="5">
+      <summary>Serialize a query's result into an output sink with the query's output declarations.</summary><expected-failure binding="javascript" reason="its scenario runner does not drive output sinks and chunk sources yet"/><expected-failure binding="swift" reason="its scenario runner does not drive output sinks and chunk sources yet"/><expected-failure binding="kotlin" reason="its scenario runner does not drive output sinks and chunk sources yet"/>
+      <xquery>declare option output:method "xml"; declare option output:omit-xml-declaration "yes"; &lt;a&gt;{(1 to 3) ! &lt;b&gt;{.}&lt;/b&gt;}&lt;/a&gt;</xquery>
+      <sink/>
+      <expect status="SXML_STATUS_OK" output="&lt;a>&lt;b>1&lt;/b>&lt;b>2&lt;/b>&lt;b>3&lt;/b>&lt;/a>" written-chunk-count="7" sink="close"/>
+    </scenario>
+    <scenario id="stream-sink-aborted-on-failure" output-chunk-byte-count="64">
+      <summary>Abort the output sink, and fail with the serialization error, when the value cannot be serialized.</summary><expected-failure binding="javascript" reason="its scenario runner does not drive output sinks and chunk sources yet"/><expected-failure binding="swift" reason="its scenario runner does not drive output sinks and chunk sources yet"/><expected-failure binding="kotlin" reason="its scenario runner does not drive output sinks and chunk sources yet"/>
+      <xquery>map { "a": 1 }</xquery>
+      <sink/>
+      <expect status="SXML_STATUS_DYNAMIC_ERROR" code="err:SENR0001" sink="abort"/>
+    </scenario>
+    <scenario id="stream-sink-failure-stops-the-call" output-chunk-byte-count="4">
+      <summary>Stop the call at the write that fails: the binding rethrows what its sink threw, and C sees the sink's status.</summary><expected-failure binding="javascript" reason="its scenario runner does not drive output sinks and chunk sources yet"/><expected-failure binding="swift" reason="its scenario runner does not drive output sinks and chunk sources yet"/><expected-failure binding="kotlin" reason="its scenario runner does not drive output sinks and chunk sources yet"/>
+      <xpath>string-join((1 to 12) ! string(), "-")</xpath>
+      <sink fail-at="2"/>
+      <expect status="SXML_STATUS_INPUT_OUTPUT_FAILED" thrown="sink" written-chunk-count="2" sink="abort"/>
+    </scenario>
+    <scenario id="stream-result-documents-to-sinks" output-chunk-byte-count="4">
+      <summary>Write the principal result and each xsl:result-document to its own sink, in the order they complete.</summary><expected-failure binding="javascript" reason="its scenario runner does not drive output sinks and chunk sources yet"/><expected-failure binding="swift" reason="its scenario runner does not drive output sinks and chunk sources yet"/><expected-failure binding="kotlin" reason="its scenario runner does not drive output sinks and chunk sources yet"/>
+      <document uri="http://example.org/in.xml">&lt;in/&gt;</document>
+      <transform base-output-uri="http://example.org/out/main.xml">&lt;xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;&lt;xsl:output omit-xml-declaration="yes"/&gt;&lt;xsl:template match="/"&gt;&lt;main/&gt;&lt;xsl:for-each select="1 to 2"&gt;&lt;xsl:result-document href="part{.}.xml" omit-xml-declaration="yes"&gt;&lt;part n="{.}"/&gt;&lt;/xsl:result-document&gt;&lt;/xsl:for-each&gt;&lt;/xsl:template&gt;&lt;/xsl:stylesheet&gt;</transform>
+      <sink/>
+      <result-document-sinks/>
+      <expect status="SXML_STATUS_OK" output="&lt;main/>" sink="close">
+        <result-document uri="http://example.org/out/part1.xml" output="&lt;part n=&quot;1&quot;/>" sink="close"/>
+        <result-document uri="http://example.org/out/part2.xml" output="&lt;part n=&quot;2&quot;/>" sink="close"/>
+      </expect>
+    </scenario>
+    <scenario id="stream-result-document-abandoned" output-chunk-byte-count="4">
+      <summary>Abort the sink of the result document that is open when the transformation fails, and the principal sink.</summary><expected-failure binding="javascript" reason="its scenario runner does not drive output sinks and chunk sources yet"/><expected-failure binding="swift" reason="its scenario runner does not drive output sinks and chunk sources yet"/><expected-failure binding="kotlin" reason="its scenario runner does not drive output sinks and chunk sources yet"/>
+      <document uri="http://example.org/in.xml">&lt;in/&gt;</document>
+      <transform base-output-uri="http://example.org/out/main.xml">&lt;xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;&lt;xsl:output omit-xml-declaration="yes"/&gt;&lt;xsl:template match="/"&gt;&lt;main/&gt;&lt;xsl:result-document href="good.xml" omit-xml-declaration="yes"&gt;&lt;good/&gt;&lt;/xsl:result-document&gt;&lt;xsl:result-document href="bad.xml" method="xml" build-tree="no"&gt;&lt;xsl:sequence select="map { 'a': 1 }"/&gt;&lt;/xsl:result-document&gt;&lt;/xsl:template&gt;&lt;/xsl:stylesheet&gt;</transform>
+      <sink/>
+      <result-document-sinks/>
+      <expect status="SXML_STATUS_DYNAMIC_ERROR" code="err:SENR0001" sink="abort">
+        <result-document uri="http://example.org/out/good.xml" output="&lt;good/>" sink="close"/>
+        <result-document uri="http://example.org/out/bad.xml" sink="abort"/>
+      </expect>
+    </scenario>
+    <scenario id="stream-chunk-source-document">
+      <summary>Read an XML document a resolver answers as chunks of three bytes.</summary><expected-failure binding="javascript" reason="its scenario runner does not drive output sinks and chunk sources yet"/><expected-failure binding="swift" reason="its scenario runner does not drive output sinks and chunk sources yet"/><expected-failure binding="kotlin" reason="its scenario runner does not drive output sinks and chunk sources yet"/>
+      <resource kind="xml-document" uri="http://example.org/r.xml" chunk-byte-count="3">&lt;r&gt;&lt;i&gt;1&lt;/i&gt;&lt;i&gt;2&lt;/i&gt;&lt;i&gt;3&lt;/i&gt;&lt;/r&gt;</resource>
+      <xquery base-uri="http://example.org/">declare option output:method "text"; string-join(doc("r.xml")//i)</xquery>
+      <expect status="SXML_STATUS_OK" output="123"/>
+    </scenario>
+    <scenario id="stream-chunk-source-text">
+      <summary>Read a text resource a resolver answers as chunks whole.</summary><expected-failure binding="javascript" reason="its scenario runner does not drive output sinks and chunk sources yet"/><expected-failure binding="swift" reason="its scenario runner does not drive output sinks and chunk sources yet"/><expected-failure binding="kotlin" reason="its scenario runner does not drive output sinks and chunk sources yet"/>
+      <resource kind="text" uri="http://example.org/greeting.txt" chunk-byte-count="2">hello world</resource>
+      <xquery base-uri="http://example.org/">declare option output:method "text"; upper-case(unparsed-text("greeting.txt"))</xquery>
+      <expect status="SXML_STATUS_OK" output="HELLO WORLD"/>
+    </scenario>
+    <scenario id="stream-chunk-source-failure-stops-the-call">
+      <summary>Stop the call when reading a chunk source fails: the binding rethrows what its source threw.</summary><expected-failure binding="javascript" reason="its scenario runner does not drive output sinks and chunk sources yet"/><expected-failure binding="swift" reason="its scenario runner does not drive output sinks and chunk sources yet"/><expected-failure binding="kotlin" reason="its scenario runner does not drive output sinks and chunk sources yet"/>
+      <resource kind="xml-document" uri="http://example.org/r.xml" chunk-byte-count="4" fail-after-chunks="1">&lt;r&gt;&lt;i&gt;1&lt;/i&gt;&lt;i&gt;2&lt;/i&gt;&lt;i&gt;3&lt;/i&gt;&lt;/r&gt;</resource>
+      <xquery base-uri="http://example.org/">doc("r.xml")</xquery>
+      <expect status="SXML_STATUS_INPUT_OUTPUT_FAILED" thrown="source"/>
+    </scenario>
+    <scenario id="stream-streamed-source">
+      <summary>Stream a principal source a resolver answers as chunks through a streamable mode.</summary><expected-failure binding="javascript" reason="its scenario runner does not drive output sinks and chunk sources yet"/><expected-failure binding="swift" reason="its scenario runner does not drive output sinks and chunk sources yet"/><expected-failure binding="kotlin" reason="its scenario runner does not drive output sinks and chunk sources yet"/>
+      <resource kind="xml-document" uri="http://example.org/r.xml" chunk-byte-count="5">&lt;r&gt;&lt;i&gt;1&lt;/i&gt;&lt;i&gt;2&lt;/i&gt;&lt;i&gt;3&lt;/i&gt;&lt;/r&gt;</resource>
+      <transform streamed-source="http://example.org/r.xml">&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;&lt;xsl:mode streamable="yes"/&gt;&lt;xsl:output method="text"/&gt;&lt;xsl:template match="/"&gt;&lt;xsl:value-of select="count(r/i)"/&gt;&lt;/xsl:template&gt;&lt;/xsl:stylesheet&gt;</transform>
+      <expect status="SXML_STATUS_OK" output="3"/>
+    </scenario>
   </scenarios>
 </api:api>

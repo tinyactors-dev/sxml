@@ -140,7 +140,7 @@ declare function local:emit-json($api as element(api:api)) as xs:string {
   let $scenarios := array {
     for $sc in $api/api:scenarios/api:scenario
     let $step := ($sc/api:xpath, $sc/api:xquery, $sc/api:transform, $sc/api:validate, $sc/api:schematron, $sc/api:exi-roundtrip, $sc/api:bundle-run)[1]
-    return map {
+    return map:merge((map {
       "id": string($sc/@id),
       "summary": normalize-space(string($sc/api:summary)),
       "features": array { tokenize(normalize-space(string($sc/@features)), " ")[. ne ""] },
@@ -153,11 +153,15 @@ declare function local:emit-json($api as element(api:api)) as xs:string {
       },
       "resources": array {
         for $r in $sc/api:resource
-        return map {
-          "kind": string($r/@kind),
-          "uri": string($r/@uri),
-          "text": string($r)
-        }
+        return map:merge((
+          map {
+            "kind": string($r/@kind),
+            "uri": string($r/@uri),
+            "text": string($r)
+          },
+          if ($r/@chunk-byte-count) then map:entry("chunkByteCount", xs:integer($r/@chunk-byte-count)) else (),
+          if ($r/@fail-after-chunks) then map:entry("failAfterChunks", xs:integer($r/@fail-after-chunks)) else ()
+        ))
       },
       "step": map:merge((
         map:entry("kind", local-name($step)),
@@ -168,6 +172,8 @@ declare function local:emit-json($api as element(api:api)) as xs:string {
         if ($step/@entrypoint-uri) then map:entry("entrypointUri", string($step/@entrypoint-uri)) else (),
         if ($step/@entrypoint-language) then map:entry("entrypointLanguage", string($step/@entrypoint-language)) else (),
         if ($step/@entry-uri) then map:entry("entryUri", string($step/@entry-uri)) else (),
+        if ($step/@base-output-uri) then map:entry("baseOutputUri", string($step/@base-output-uri)) else (),
+        if ($step/@streamed-source) then map:entry("streamedSource", string($step/@streamed-source)) else (),
         if ($step/api:entry) then map:entry("entries", array {
           for $ent in $step/api:entry
           return map {
@@ -184,9 +190,28 @@ declare function local:emit-json($api as element(api:api)) as xs:string {
         if ($sc/api:expect/@code) then map:entry("code", string($sc/api:expect/@code)) else (),
         if ($sc/api:expect/@output) then map:entry("output", string($sc/api:expect/@output)) else (),
         if ($sc/api:expect/@validity) then map:entry("validity", string($sc/api:expect/@validity)) else (),
-        if ($sc/api:expect/@valid) then map:entry("valid", xs:boolean($sc/api:expect/@valid)) else ()
+        if ($sc/api:expect/@valid) then map:entry("valid", xs:boolean($sc/api:expect/@valid)) else (),
+        if ($sc/api:expect/@sink) then map:entry("sink", string($sc/api:expect/@sink)) else (),
+        if ($sc/api:expect/@written-chunk-count) then map:entry("writtenChunkCount", xs:integer($sc/api:expect/@written-chunk-count)) else (),
+        if ($sc/api:expect/@thrown) then map:entry("thrown", string($sc/api:expect/@thrown)) else (),
+        if ($sc/api:result-document-sinks) then map:entry("resultDocuments", array {
+          for $d in $sc/api:expect/api:result-document
+          return map:merge((
+            map { "uri": string($d/@uri), "sink": string($d/@sink) },
+            if ($d/@output) then map:entry("output", string($d/@output)) else ()
+          ))
+        }) else ()
       ))
-    }
+    },
+    if ($sc/@output-chunk-byte-count) then map:entry("outputChunkByteCount", xs:integer($sc/@output-chunk-byte-count)) else (),
+    if ($sc/api:result-document-sinks) then map:entry("resultDocumentSinks", true()) else (),
+    if ($sc/api:expected-failure) then map:entry("expectedFailures", map:merge(
+      for $f in $sc/api:expected-failure return map:entry(string($f/@binding), string($f/@reason))
+    )) else (),
+    if ($sc/api:sink) then map:entry("sink", map:merge((
+      if ($sc/api:sink/@fail-at) then map:entry("failAt", xs:integer($sc/api:sink/@fail-at)) else ()
+    ))) else ()
+    ))
   }
   let $layouts := local:all-layouts($host_described)
   let $root := map:merge((
@@ -647,6 +672,8 @@ return
     case "kotlin" return local:emit-kotlin($api)
     case "swift" return local:emit-swift($api)
     default return error(xs:QName("local:unknown-target"), "unknown api-generate target: " || $target)
+
+
 
 
 

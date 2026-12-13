@@ -4077,6 +4077,299 @@
         "status": "SXML_STATUS_OK",
         "output": ""
       }
+    },
+    {
+      "id": "stream-xpath-sink-chunks",
+      "summary": "Serialize a result into an output sink a chunk at a time; the sink is closed after the last chunk.",
+      "features": [],
+      "documents": [],
+      "resources": [],
+      "step": {
+        "kind": "xpath",
+        "text": "string-join((1 to 12) ! string(), \"-\")"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "1-2-3-4-5-6-7-8-9-10-11-12",
+        "sink": "close",
+        "writtenChunkCount": 7
+      },
+      "outputChunkByteCount": 4,
+      "expectedFailures": {
+        "javascript": "its scenario runner does not drive output sinks and chunk sources yet",
+        "swift": "its scenario runner does not drive output sinks and chunk sources yet",
+        "kotlin": "its scenario runner does not drive output sinks and chunk sources yet"
+      },
+      "sink": {}
+    },
+    {
+      "id": "stream-xquery-sink-output-declarations",
+      "summary": "Serialize a query's result into an output sink with the query's output declarations.",
+      "features": [],
+      "documents": [],
+      "resources": [],
+      "step": {
+        "kind": "xquery",
+        "text": "declare option output:method \"xml\"; declare option output:omit-xml-declaration \"yes\"; <a>{(1 to 3) ! <b>{.}<\/b>}<\/a>"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "<a><b>1<\/b><b>2<\/b><b>3<\/b><\/a>",
+        "sink": "close",
+        "writtenChunkCount": 7
+      },
+      "outputChunkByteCount": 5,
+      "expectedFailures": {
+        "javascript": "its scenario runner does not drive output sinks and chunk sources yet",
+        "swift": "its scenario runner does not drive output sinks and chunk sources yet",
+        "kotlin": "its scenario runner does not drive output sinks and chunk sources yet"
+      },
+      "sink": {}
+    },
+    {
+      "id": "stream-sink-aborted-on-failure",
+      "summary": "Abort the output sink, and fail with the serialization error, when the value cannot be serialized.",
+      "features": [],
+      "documents": [],
+      "resources": [],
+      "step": {
+        "kind": "xquery",
+        "text": "map { \"a\": 1 }"
+      },
+      "expect": {
+        "status": "SXML_STATUS_DYNAMIC_ERROR",
+        "code": "err:SENR0001",
+        "sink": "abort"
+      },
+      "outputChunkByteCount": 64,
+      "expectedFailures": {
+        "javascript": "its scenario runner does not drive output sinks and chunk sources yet",
+        "swift": "its scenario runner does not drive output sinks and chunk sources yet",
+        "kotlin": "its scenario runner does not drive output sinks and chunk sources yet"
+      },
+      "sink": {}
+    },
+    {
+      "id": "stream-sink-failure-stops-the-call",
+      "summary": "Stop the call at the write that fails: the binding rethrows what its sink threw, and C sees the sink's status.",
+      "features": [],
+      "documents": [],
+      "resources": [],
+      "step": {
+        "kind": "xpath",
+        "text": "string-join((1 to 12) ! string(), \"-\")"
+      },
+      "expect": {
+        "status": "SXML_STATUS_INPUT_OUTPUT_FAILED",
+        "sink": "abort",
+        "writtenChunkCount": 2,
+        "thrown": "sink"
+      },
+      "outputChunkByteCount": 4,
+      "expectedFailures": {
+        "javascript": "its scenario runner does not drive output sinks and chunk sources yet",
+        "swift": "its scenario runner does not drive output sinks and chunk sources yet",
+        "kotlin": "its scenario runner does not drive output sinks and chunk sources yet"
+      },
+      "sink": {
+        "failAt": 2
+      }
+    },
+    {
+      "id": "stream-result-documents-to-sinks",
+      "summary": "Write the principal result and each xsl:result-document to its own sink, in the order they complete.",
+      "features": [],
+      "documents": [
+        {
+          "uri": "http:\/\/example.org\/in.xml",
+          "text": "<in\/>"
+        }
+      ],
+      "resources": [],
+      "step": {
+        "kind": "transform",
+        "text": "<xsl:stylesheet version=\"4.0\" xmlns:xsl=\"http:\/\/www.w3.org\/1999\/XSL\/Transform\"><xsl:output omit-xml-declaration=\"yes\"\/><xsl:template match=\"\/\"><main\/><xsl:for-each select=\"1 to 2\"><xsl:result-document href=\"part{.}.xml\" omit-xml-declaration=\"yes\"><part n=\"{.}\"\/><\/xsl:result-document><\/xsl:for-each><\/xsl:template><\/xsl:stylesheet>",
+        "baseOutputUri": "http:\/\/example.org\/out\/main.xml"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "<main\/>",
+        "sink": "close",
+        "resultDocuments": [
+          {
+            "uri": "http:\/\/example.org\/out\/part1.xml",
+            "sink": "close",
+            "output": "<part n=\"1\"\/>"
+          },
+          {
+            "uri": "http:\/\/example.org\/out\/part2.xml",
+            "sink": "close",
+            "output": "<part n=\"2\"\/>"
+          }
+        ]
+      },
+      "outputChunkByteCount": 4,
+      "resultDocumentSinks": true,
+      "expectedFailures": {
+        "javascript": "its scenario runner does not drive output sinks and chunk sources yet",
+        "swift": "its scenario runner does not drive output sinks and chunk sources yet",
+        "kotlin": "its scenario runner does not drive output sinks and chunk sources yet"
+      },
+      "sink": {}
+    },
+    {
+      "id": "stream-result-document-abandoned",
+      "summary": "Abort the sink of the result document that is open when the transformation fails, and the principal sink.",
+      "features": [],
+      "documents": [
+        {
+          "uri": "http:\/\/example.org\/in.xml",
+          "text": "<in\/>"
+        }
+      ],
+      "resources": [],
+      "step": {
+        "kind": "transform",
+        "text": "<xsl:stylesheet version=\"4.0\" xmlns:xsl=\"http:\/\/www.w3.org\/1999\/XSL\/Transform\"><xsl:output omit-xml-declaration=\"yes\"\/><xsl:template match=\"\/\"><main\/><xsl:result-document href=\"good.xml\" omit-xml-declaration=\"yes\"><good\/><\/xsl:result-document><xsl:result-document href=\"bad.xml\" method=\"xml\" build-tree=\"no\"><xsl:sequence select=\"map { 'a': 1 }\"\/><\/xsl:result-document><\/xsl:template><\/xsl:stylesheet>",
+        "baseOutputUri": "http:\/\/example.org\/out\/main.xml"
+      },
+      "expect": {
+        "status": "SXML_STATUS_DYNAMIC_ERROR",
+        "code": "err:SENR0001",
+        "sink": "abort",
+        "resultDocuments": [
+          {
+            "uri": "http:\/\/example.org\/out\/good.xml",
+            "sink": "close",
+            "output": "<good\/>"
+          },
+          {
+            "uri": "http:\/\/example.org\/out\/bad.xml",
+            "sink": "abort"
+          }
+        ]
+      },
+      "outputChunkByteCount": 4,
+      "resultDocumentSinks": true,
+      "expectedFailures": {
+        "javascript": "its scenario runner does not drive output sinks and chunk sources yet",
+        "swift": "its scenario runner does not drive output sinks and chunk sources yet",
+        "kotlin": "its scenario runner does not drive output sinks and chunk sources yet"
+      },
+      "sink": {}
+    },
+    {
+      "id": "stream-chunk-source-document",
+      "summary": "Read an XML document a resolver answers as chunks of three bytes.",
+      "features": [],
+      "documents": [],
+      "resources": [
+        {
+          "kind": "xml-document",
+          "uri": "http:\/\/example.org\/r.xml",
+          "text": "<r><i>1<\/i><i>2<\/i><i>3<\/i><\/r>",
+          "chunkByteCount": 3
+        }
+      ],
+      "step": {
+        "kind": "xquery",
+        "text": "declare option output:method \"text\"; string-join(doc(\"r.xml\")\/\/i)",
+        "baseUri": "http:\/\/example.org\/"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "123"
+      },
+      "expectedFailures": {
+        "javascript": "its scenario runner does not drive output sinks and chunk sources yet",
+        "swift": "its scenario runner does not drive output sinks and chunk sources yet",
+        "kotlin": "its scenario runner does not drive output sinks and chunk sources yet"
+      }
+    },
+    {
+      "id": "stream-chunk-source-text",
+      "summary": "Read a text resource a resolver answers as chunks whole.",
+      "features": [],
+      "documents": [],
+      "resources": [
+        {
+          "kind": "text",
+          "uri": "http:\/\/example.org\/greeting.txt",
+          "text": "hello world",
+          "chunkByteCount": 2
+        }
+      ],
+      "step": {
+        "kind": "xquery",
+        "text": "declare option output:method \"text\"; upper-case(unparsed-text(\"greeting.txt\"))",
+        "baseUri": "http:\/\/example.org\/"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "HELLO WORLD"
+      },
+      "expectedFailures": {
+        "javascript": "its scenario runner does not drive output sinks and chunk sources yet",
+        "swift": "its scenario runner does not drive output sinks and chunk sources yet",
+        "kotlin": "its scenario runner does not drive output sinks and chunk sources yet"
+      }
+    },
+    {
+      "id": "stream-chunk-source-failure-stops-the-call",
+      "summary": "Stop the call when reading a chunk source fails: the binding rethrows what its source threw.",
+      "features": [],
+      "documents": [],
+      "resources": [
+        {
+          "kind": "xml-document",
+          "uri": "http:\/\/example.org\/r.xml",
+          "text": "<r><i>1<\/i><i>2<\/i><i>3<\/i><\/r>",
+          "chunkByteCount": 4,
+          "failAfterChunks": 1
+        }
+      ],
+      "step": {
+        "kind": "xquery",
+        "text": "doc(\"r.xml\")",
+        "baseUri": "http:\/\/example.org\/"
+      },
+      "expect": {
+        "status": "SXML_STATUS_INPUT_OUTPUT_FAILED",
+        "thrown": "source"
+      },
+      "expectedFailures": {
+        "javascript": "its scenario runner does not drive output sinks and chunk sources yet",
+        "swift": "its scenario runner does not drive output sinks and chunk sources yet",
+        "kotlin": "its scenario runner does not drive output sinks and chunk sources yet"
+      }
+    },
+    {
+      "id": "stream-streamed-source",
+      "summary": "Stream a principal source a resolver answers as chunks through a streamable mode.",
+      "features": [],
+      "documents": [],
+      "resources": [
+        {
+          "kind": "xml-document",
+          "uri": "http:\/\/example.org\/r.xml",
+          "text": "<r><i>1<\/i><i>2<\/i><i>3<\/i><\/r>",
+          "chunkByteCount": 5
+        }
+      ],
+      "step": {
+        "kind": "transform",
+        "text": "<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"http:\/\/www.w3.org\/1999\/XSL\/Transform\"><xsl:mode streamable=\"yes\"\/><xsl:output method=\"text\"\/><xsl:template match=\"\/\"><xsl:value-of select=\"count(r\/i)\"\/><\/xsl:template><\/xsl:stylesheet>",
+        "streamedSource": "http:\/\/example.org\/r.xml"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "3"
+      },
+      "expectedFailures": {
+        "javascript": "its scenario runner does not drive output sinks and chunk sources yet",
+        "swift": "its scenario runner does not drive output sinks and chunk sources yet",
+        "kotlin": "its scenario runner does not drive output sinks and chunk sources yet"
+      }
     }
   ]
 }

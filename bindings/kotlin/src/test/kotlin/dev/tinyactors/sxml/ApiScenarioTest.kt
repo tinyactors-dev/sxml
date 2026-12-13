@@ -19,6 +19,53 @@ private fun loadApiJson(): Map<String, Any?> {
     return MinimalJson.parse(text) as Map<String, Any?>
 }
 
+@Suppress("UNCHECKED_CAST")
+private val sharedScenarios: List<Map<String, Any?>> = loadApiJson()["scenarios"] as List<Map<String, Any?>>
+
+// The fields of api.json's scenarios this runner acts on. A scenario with any
+// other field fails, so a field the runner would ignore cannot pass unseen.
+private val handledFields = setOf(
+    "id", "summary", "features", "documents", "documents[].uri", "documents[].text",
+    "resources", "resources[].kind", "resources[].uri", "resources[].text",
+    "step", "step.kind", "step.text", "step.baseUri", "step.mode", "step.alignment",
+    "step.entrypointUri", "step.entrypointLanguage", "step.entryUri", "step.entries",
+    "step.entries[].path", "step.entries[].uri", "step.entries[].kind",
+    "step.entries[].encoding", "step.entries[].text",
+    "expect", "expect.status", "expect.code", "expect.output", "expect.validity", "expect.valid",
+    "expectedFailures",
+)
+
+private fun fieldsOf(value: Any?, path: String): List<String> = when {
+    value is List<*> -> value.flatMap { fieldsOf(it, "$path[]") }
+    value is Map<*, *> && path != "expectedFailures" -> value.entries.flatMap { (key, child) ->
+        val field = if (path.isEmpty()) "$key" else "$path.$key"
+        listOf(field) + fieldsOf(child, field)
+    }
+    else -> emptyList()
+}
+
+/** Runs a scenario; one api.xml marks as failing in Kotlin must fail. */
+private fun expecting(scenario: Map<String, Any?>, run: () -> Unit) {
+    val id = scenario["id"] as String
+    val reason = (scenario["expectedFailures"] as? Map<*, *>)?.get("kotlin") as? String
+    val unhandled = fieldsOf(scenario, "").toSortedSet() - handledFields
+    val all = {
+        if (unhandled.isNotEmpty()) fail("the runner does not handle ${unhandled.joinToString()}")
+        run()
+    }
+    if (reason == null) {
+        all()
+        return
+    }
+    try {
+        all()
+    } catch (failure: Throwable) {
+        println("# expected failure ($reason): ${failure.message?.lineSequence()?.first()}")
+        return
+    }
+    fail("$id passes now: remove its <expected-failure binding=\"kotlin\"> ($reason) from bindings/host/api.xml")
+}
+
 val apiScenarioSuites: List<TestSuite> = listOf(
     describe("host API contract and scenarios") {
         test("ResourceKind matches every sxml_resource_kind in api.json") {
@@ -34,13 +81,12 @@ val apiScenarioSuites: List<TestSuite> = listOf(
             assertTrue(ResourceKind.entries.contains(ResourceKind.EXI_SCHEMA))
         }
 
-        test("executes every shared scenario in bindings/host/api.json") {
-            val spec = loadApiJson()
-            @Suppress("UNCHECKED_CAST")
-            val scenarios = spec["scenarios"] as List<Map<String, Any?>>
-            assertTrue(scenarios.size >= 13)
+        test("loads the shared scenarios of bindings/host/api.json") {
+            assertTrue(sharedScenarios.size >= 13)
+        }
 
-            for (scenario in scenarios) {
+        for (scenario in sharedScenarios) {
+            test("executes shared scenario ${scenario["id"]}") { expecting(scenario) {
                 val id = scenario["id"] as String
                 @Suppress("UNCHECKED_CAST")
                 val features = (scenario["features"] as List<String>)
@@ -203,7 +249,7 @@ val apiScenarioSuites: List<TestSuite> = listOf(
                         doc.close()
                     }
                 }
-            }
+            } }
         }
 
         test("Schematron describes metadata, reports findings, and writes SVRL") {

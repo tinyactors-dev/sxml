@@ -318,7 +318,15 @@
         <xs:element name="scenario" maxOccurs="unbounded">
           <xs:complexType>
             <xs:sequence>
-              <xs:element name="summary" type="text"/>
+              <xs:element name="summary" type="text"/><xs:element name="expected-failure" minOccurs="0" maxOccurs="unbounded">
+      <xs:annotation>
+        <xs:documentation>A binding that fails this scenario today, and why. Its runner fails when the scenario passes.</xs:documentation>
+      </xs:annotation>
+      <xs:complexType>
+        <xs:attribute name="binding" type="scenario-runner" use="required"/>
+        <xs:attribute name="reason" type="xs:string" use="required"/>
+      </xs:complexType>
+    </xs:element>
               <xs:element name="document" minOccurs="0">
                 <xs:complexType>
                   <xs:simpleContent>
@@ -334,7 +342,7 @@
                     <xs:extension base="text">
                       <xs:attribute name="kind" type="xs:token" use="required"/>
                       <xs:attribute name="uri" type="xs:anyURI" use="required"/>
-                    </xs:extension>
+                    <xs:attribute name="chunk-byte-count" type="xs:positiveInteger"/><xs:attribute name="fail-after-chunks" type="xs:nonNegativeInteger"/></xs:extension>
                   </xs:simpleContent>
                 </xs:complexType>
               </xs:element>
@@ -362,7 +370,7 @@
                     <xs:simpleContent>
                       <xs:extension base="text">
                         <xs:attribute name="base-uri" type="xs:anyURI"/>
-                      </xs:extension>
+                      <xs:attribute name="base-output-uri" type="xs:anyURI"/><xs:attribute name="streamed-source" type="xs:anyURI"/></xs:extension>
                     </xs:simpleContent>
                   </xs:complexType>
                 </xs:element>
@@ -411,24 +419,50 @@
                   </xs:complexType>
                 </xs:element>
               </xs:choice>
-              <xs:element name="expect">
-                <xs:complexType>
+              <xs:element name="sink" minOccurs="0">
+      <xs:complexType>
+        <xs:attribute name="fail-at" type="xs:positiveInteger"/>
+      </xs:complexType>
+    </xs:element><xs:element name="result-document-sinks" minOccurs="0">
+      <xs:complexType/>
+    </xs:element><xs:element name="expect">
+                <xs:complexType><xs:sequence>
+      <xs:element name="result-document" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="uri" type="xs:anyURI" use="required"/>
+          <xs:attribute name="output" type="xs:string"/>
+          <xs:attribute name="sink" type="sink-end" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
                   <xs:attribute name="status" type="c-name" default="SXML_STATUS_OK"/>
                   <xs:attribute name="output" type="xs:string"/>
                   <xs:attribute name="code" type="xs:token"/>
                   <xs:attribute name="validity" type="xs:token"/>
                   <xs:attribute name="valid" type="xs:boolean"/>
-                </xs:complexType>
+                <xs:attribute name="sink" type="sink-end"/><xs:attribute name="written-chunk-count" type="xs:nonNegativeInteger"/><xs:attribute name="thrown">
+      <xs:simpleType>
+        <xs:restriction base="xs:token">
+          <xs:enumeration value="sink"/>
+          <xs:enumeration value="source"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute><xs:assert test="not(@thrown) or @status = 'SXML_STATUS_INPUT_OUTPUT_FAILED'"/></xs:complexType>
               </xs:element>
             </xs:sequence>
             <xs:attribute name="id" type="xs:NCName" use="required"/>
             <xs:attribute name="features" type="xs:string"/>
-          </xs:complexType>
+          <xs:attribute name="output-chunk-byte-count" type="xs:positiveInteger"/><xs:assert test="not(sink or result-document-sinks) or @output-chunk-byte-count"/><xs:assert test="not(result-document-sinks) or transform"/><xs:assert test="not(expect/@sink or expect/@written-chunk-count) or sink"/><xs:assert test="not(expect/result-document) or result-document-sinks"/><xs:assert test="count(expected-failure/@binding) = count(distinct-values(expected-failure/@binding))"/></xs:complexType>
         </xs:element>
       </xs:sequence>
     </xs:complexType>
   </xs:element>
-<xs:element name="core">
+<xs:simpleType name="sink-end">
+      <xs:restriction base="xs:token">
+        <xs:enumeration value="close"/>
+        <xs:enumeration value="abort"/>
+      </xs:restriction>
+    </xs:simpleType><xs:element name="core">
     <xs:annotation>
       <xs:documentation>Every declaration of include/sxml/ and how each value crosses into a binding. The generator emits glue by crossing, never by function.</xs:documentation>
     </xs:annotation>
@@ -569,4 +603,10 @@
     <xs:restriction base="xs:token">
       <xs:enumeration value="clang"/>
     </xs:restriction>
-  </xs:simpleType></xs:schema>
+  </xs:simpleType><xs:simpleType name="scenario-runner">
+      <xs:restriction base="xs:token">
+        <xs:enumeration value="javascript"/>
+        <xs:enumeration value="swift"/>
+        <xs:enumeration value="kotlin"/>
+      </xs:restriction>
+    </xs:simpleType></xs:schema>
