@@ -795,10 +795,10 @@
   <handle type="sxml_exi_options_reader" header="include/sxml/exi.h" seeded="clang" release="sxml_exi_options_reader_destroy"/>
   <handle type="sxml_item_heap" header="include/sxml/tree.h include/sxml/xdm.h" release="sxml_item_heap_destroy" borrowed-from="sxml_processor"/>
   <handle type="sxml_name_pool" header="include/sxml/name.h" release="sxml_name_pool_destroy" borrowed-from="sxml_processor"/>
-  <handle type="sxml_optional_feature_definition" header="include/sxml/processor.h" seeded="clang"/>
+  <handle type="sxml_optional_feature_definition" header="include/sxml/processor.h"/>
   <handle type="sxml_output_buffer" header="include/sxml/serialize.h" release="sxml_output_buffer_destroy"/>
   <handle type="sxml_processor" header="include/sxml/processor.h" object="processor" release="sxml_processor_destroy"/>
-  <handle type="sxml_schema" header="include/sxml/exi.h include/sxml/schema.h" seeded="clang" object="schema" release="sxml_schema_destroy"/>
+  <handle type="sxml_schema" header="include/sxml/exi.h include/sxml/schema.h" object="schema" release="sxml_schema_destroy"/>
   <handle type="sxml_schema_validator" header="include/sxml/schema.h" seeded="clang" release="sxml_schema_validator_destroy"/>
   <handle type="sxml_schematron" header="include/sxml/schematron.h" seeded="clang" object="schematron" release="sxml_schematron_destroy"/>
   <handle type="sxml_sequence_builder" header="include/sxml/xdm.h" seeded="clang" release="sxml_sequence_builder_destroy"/>
@@ -828,11 +828,11 @@
   <enum-type type="sxml_bundle_compression" header="include/sxml/bundle.h" seeded="clang"/>
   <enum-type type="sxml_bundle_entry_encoding" header="include/sxml/bundle.h" seeded="clang"/>
   <enum-type type="sxml_bundle_entry_kind" header="include/sxml/bundle.h" seeded="clang"/>
-  <enum-type type="sxml_character_encoding" header="include/sxml/serialize.h" seeded="clang"/>
+  <enum-type type="sxml_character_encoding" header="include/sxml/serialize.h"/>
   <enum-type type="sxml_collection_recursion" header="include/sxml/processor.h" seeded="clang"/>
   <enum-type type="sxml_content_type_variety" header="include/sxml/types.h" seeded="clang"/>
   <enum-type type="sxml_datum_kind" header="include/sxml/xdm.h" seeded="clang"/>
-  <enum-type type="sxml_decimal_format_property_kind" header="include/sxml/xpath.h" seeded="clang"/>
+  <enum-type type="sxml_decimal_format_property_kind" header="include/sxml/xpath.h"/>
   <enum-type type="sxml_duplicate_attribute_policy" header="include/sxml/tree.h" seeded="clang"/>
   <enum-type type="sxml_duplicate_key_policy" header="include/sxml/xdm.h" seeded="clang"/>
   <enum-type type="sxml_exi_alignment" header="include/sxml/exi.h" seeded="clang"/>
@@ -843,12 +843,12 @@
   <enum-type type="sxml_file_write_mode" header="include/sxml/processor.h" seeded="clang"/>
   <enum-type type="sxml_item_kind" header="include/sxml/xdm.h" seeded="clang"/>
   <enum-type type="sxml_json_key_constraint" header="include/sxml/types.h" seeded="clang"/>
-  <enum-type type="sxml_json_node_output_method" header="include/sxml/serialize.h" seeded="clang"/>
-  <enum-type type="sxml_line_ending" header="include/sxml/serialize.h" seeded="clang"/>
+  <enum-type type="sxml_json_node_output_method" header="include/sxml/serialize.h"/>
+  <enum-type type="sxml_line_ending" header="include/sxml/serialize.h"/>
   <enum-type type="sxml_name_test_kind" header="include/sxml/types.h" seeded="clang"/>
   <enum-type type="sxml_node_kind" header="include/sxml/types.h" seeded="clang"/>
-  <enum-type type="sxml_normalization_form" header="include/sxml/serialize.h" seeded="clang"/>
-  <enum-type type="sxml_occurrence" header="include/sxml/types.h" seeded="clang"/>
+  <enum-type type="sxml_normalization_form" header="include/sxml/serialize.h"/>
+  <enum-type type="sxml_occurrence" header="include/sxml/types.h"/>
   <enum-type type="sxml_ordering" header="include/sxml/string.h" seeded="clang"/>
   <enum-type type="sxml_program_code_format" header="include/sxml/program.h" seeded="clang"/>
   <enum-type type="sxml_program_disassembly_format" header="include/sxml/program.h" seeded="clang"/>
@@ -859,12 +859,12 @@
   <enum-type type="sxml_schematron_document_source" header="include/sxml/schematron.h" seeded="clang"/>
   <enum-type type="sxml_schematron_report_kind" header="include/sxml/schematron.h" seeded="clang"/>
   <enum-type type="sxml_sequence_representation" header="include/sxml/xdm.h" seeded="clang"/>
-  <enum-type type="sxml_serialization_flag" header="include/sxml/serialize.h" seeded="clang"/>
-  <enum-type type="sxml_serialization_method" header="include/sxml/serialize.h" seeded="clang"/>
+  <enum-type type="sxml_serialization_flag" header="include/sxml/serialize.h"/>
+  <enum-type type="sxml_serialization_method" header="include/sxml/serialize.h"/>
   <enum-type type="sxml_source_code_language_problem" header="include/sxml/processor.h" seeded="clang"/>
-  <enum-type type="sxml_source_location_policy" header="include/sxml/processor.h" seeded="clang"/>
-  <enum-type type="sxml_standalone" header="include/sxml/serialize.h" seeded="clang"/>
-  <enum-type type="sxml_status" header="include/sxml/status.h" seeded="clang"/>
+  <enum-type type="sxml_source_location_policy" header="include/sxml/processor.h"/>
+  <enum-type type="sxml_standalone" header="include/sxml/serialize.h"/>
+  <enum-type type="sxml_status" header="include/sxml/status.h"/>
   <enum-type type="sxml_storage_publication" header="include/sxml/storage.h" seeded="clang"/>
   <enum-type type="sxml_trace_event_kind" header="include/sxml/processor.h" seeded="clang"/>
   <enum-type type="sxml_type_variety" header="include/sxml/types.h" seeded="clang"/>
@@ -1075,9 +1075,9 @@
     <field name="character_mappings" c-type="const sxml_character_mapping *" crossing="in" lifetime="for-owner-life"/>
     <field name="character_mapping_count" c-type="size_t" crossing="copy"/>
   </struct>
-  <struct type="sxml_character_mapping" header="include/sxml/serialize.h" seeded="clang">
+  <struct type="sxml_character_mapping" header="include/sxml/serialize.h">
     <field name="codepoint" c-type="uint32_t" crossing="copy"/>
-    <field name="replacement_text" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
+    <field name="replacement_text" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life" optional="true"/>
   </struct>
   <struct type="sxml_clock" header="include/sxml/processor.h">
     <field name="state" c-type="void *" crossing="state"/>
@@ -1098,7 +1098,7 @@
     <field name="string" c-type="sxml_string" crossing="struct"/>
     <field name="byte_offset" c-type="size_t" crossing="copy"/>
   </struct>
-  <struct type="sxml_collation_binding" header="include/sxml/xpath.h" seeded="clang">
+  <struct type="sxml_collation_binding" header="include/sxml/xpath.h">
     <field name="collation_uri" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
     <field name="target_collation_uri" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
   </struct>
@@ -1135,8 +1135,8 @@
     <field name="preserves_type_annotations" c-type="_Bool" crossing="copy"/>
     <field name="strips_identity" c-type="_Bool" crossing="copy"/>
   </struct>
-  <struct type="sxml_counting_allocator_configuration" header="include/sxml/memory.h" seeded="clang">
-    <field name="backing_allocator" c-type="sxml_allocator" crossing="struct"/>
+  <struct type="sxml_counting_allocator_configuration" header="include/sxml/memory.h">
+    <field name="backing_allocator" c-type="sxml_allocator" crossing="struct" kept-by="sxml_counting_allocator"/>
     <field name="failing_allocation_number" c-type="uint64_t" crossing="copy"/>
   </struct>
   <struct type="sxml_date_time" header="include/sxml/xdm.h" seeded="clang">
@@ -1150,13 +1150,13 @@
     <field name="has_timezone" c-type="_Bool" crossing="copy"/>
     <field name="timezone_offset_minutes" c-type="int16_t" crossing="copy"/>
   </struct>
-  <struct type="sxml_decimal_format" header="include/sxml/xpath.h" seeded="clang">
+  <struct type="sxml_decimal_format" header="include/sxml/xpath.h">
     <field name="format_name" c-type="sxml_name_identifier" crossing="struct"/>
     <field name="decimal_format_properties" c-type="sxml_decimal_format_property_view" crossing="view" lifetime="for-owner-life"/>
   </struct>
-  <struct type="sxml_decimal_format_property" header="include/sxml/xpath.h" seeded="clang">
+  <struct type="sxml_decimal_format_property" header="include/sxml/xpath.h">
     <field name="property_kind" c-type="sxml_decimal_format_property_kind" crossing="copy"/>
-    <field name="property_value" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
+    <field name="property_value" c-type="sxml_byte_view" crossing="view" lifetime="for-call"/>
   </struct>
   <struct type="sxml_decimal_format_property_view" header="include/sxml/xpath.h">
     <field name="decimal_format_properties" c-type="const sxml_decimal_format_property *" crossing="in" lifetime="for-owner-life"/>
@@ -1166,8 +1166,8 @@
     <field name="decimal_formats" c-type="const sxml_decimal_format *" crossing="in" lifetime="for-owner-life"/>
     <field name="decimal_format_count" c-type="size_t" crossing="copy"/>
   </struct>
-  <struct type="sxml_diagnostic" header="include/sxml/status.h" seeded="clang">
-    <field name="description" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
+  <struct type="sxml_diagnostic" header="include/sxml/status.h">
+    <field name="description" c-type="sxml_byte_view" crossing="view" lifetime="until-next-processor-call" optional="true"/>
     <field name="location" c-type="sxml_source_location" crossing="struct"/>
   </struct>
   <struct type="sxml_document_start_event" header="include/sxml/tree.h" seeded="clang">
@@ -1228,7 +1228,7 @@
   <struct type="sxml_emptiness" header="include/sxml/xdm.h" seeded="clang">
     <field name="is_empty" c-type="_Bool" crossing="copy"/>
   </struct>
-  <struct type="sxml_environment_variable" header="include/sxml/xpath.h" seeded="clang">
+  <struct type="sxml_environment_variable" header="include/sxml/xpath.h">
     <field name="variable_name" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
     <field name="variable_value" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
   </struct>
@@ -1236,10 +1236,10 @@
     <field name="environment_variables" c-type="const sxml_environment_variable *" crossing="in" lifetime="for-owner-life"/>
     <field name="environment_variable_count" c-type="size_t" crossing="copy"/>
   </struct>
-  <struct type="sxml_error_code" header="include/sxml/status.h" seeded="clang">
-    <field name="namespace_uri" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
+  <struct type="sxml_error_code" header="include/sxml/status.h">
+    <field name="namespace_uri" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life" optional="true"/>
     <field name="local_name" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
-    <field name="namespace_prefix" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
+    <field name="namespace_prefix" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life" optional="true"/>
   </struct>
   <struct type="sxml_error_raise_request" header="include/sxml/xdm.h" seeded="clang">
     <field name="error_status" c-type="sxml_status" crossing="copy"/>
@@ -1615,7 +1615,7 @@
     <field name="bytes" c-type="uint8_t *" crossing="out" ownership="filled"/>
     <field name="byte_count" c-type="size_t" crossing="copy"/>
   </struct>
-  <struct type="sxml_name_identifier" header="include/sxml/name.h" seeded="clang">
+  <struct type="sxml_name_identifier" header="include/sxml/name.h">
     <field name="index" c-type="uint32_t" crossing="copy"/>
   </struct>
   <struct type="sxml_name_parts" header="include/sxml/name.h" seeded="clang">
@@ -1636,7 +1636,7 @@
     <field name="namespace_uri" c-type="sxml_namespace_uri_identifier" crossing="struct"/>
     <field name="local_name" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
   </struct>
-  <struct type="sxml_namespace_binding" header="include/sxml/tree.h" seeded="clang">
+  <struct type="sxml_namespace_binding" header="include/sxml/tree.h">
     <field name="namespace_prefix" c-type="sxml_namespace_prefix_identifier" crossing="struct"/>
     <field name="namespace_uri" c-type="sxml_namespace_uri_identifier" crossing="struct"/>
   </struct>
@@ -1644,10 +1644,10 @@
     <field name="namespace_bindings" c-type="const sxml_namespace_binding *" crossing="in" lifetime="for-owner-life"/>
     <field name="namespace_binding_count" c-type="size_t" crossing="copy"/>
   </struct>
-  <struct type="sxml_namespace_prefix_identifier" header="include/sxml/name.h" seeded="clang">
+  <struct type="sxml_namespace_prefix_identifier" header="include/sxml/name.h">
     <field name="index" c-type="uint32_t" crossing="copy"/>
   </struct>
-  <struct type="sxml_namespace_uri_identifier" header="include/sxml/name.h" seeded="clang">
+  <struct type="sxml_namespace_uri_identifier" header="include/sxml/name.h">
     <field name="index" c-type="uint32_t" crossing="copy"/>
   </struct>
   <struct type="sxml_node_description" header="include/sxml/tree.h" seeded="clang">
@@ -1700,7 +1700,7 @@
     <field name="node" c-type="sxml_node_reference" crossing="struct"/>
     <field name="error_record" c-type="sxml_error_record *" crossing="out" ownership="filled"/>
   </struct>
-  <struct type="sxml_optional_feature" header="include/sxml/processor.h" seeded="clang">
+  <struct type="sxml_optional_feature" header="include/sxml/processor.h">
     <field name="definition" c-type="const sxml_optional_feature_definition *" crossing="handle" ownership="borrowed"/>
   </struct>
   <struct type="sxml_optional_feature_namespace_binding" header="include/sxml/processor.h" seeded="clang">
@@ -1749,7 +1749,7 @@
     <field name="uses_direct_stream_reader" c-type="_Bool" crossing="copy"/>
     <field name="document_allocator" c-type="sxml_allocator" crossing="struct" kept-by="sxml_processor" optional="true"/>
   </struct>
-  <struct type="sxml_processor_limits" header="include/sxml/processor.h" seeded="clang">
+  <struct type="sxml_processor_limits" header="include/sxml/processor.h">
     <field name="maximum_name_pool_byte_count" c-type="size_t" crossing="copy"/>
     <field name="maximum_registered_type_count" c-type="uint32_t" crossing="copy"/>
     <field name="maximum_item_heap_byte_count" c-type="size_t" crossing="copy"/>
@@ -2073,7 +2073,7 @@
     <field name="part_index" c-type="size_t" crossing="copy"/>
     <field name="next_index_in_part" c-type="uint64_t" crossing="copy"/>
   </struct>
-  <struct type="sxml_sequence_type" header="include/sxml/types.h" seeded="clang">
+  <struct type="sxml_sequence_type" header="include/sxml/types.h">
     <field name="item_type" c-type="sxml_type_identifier" crossing="struct"/>
     <field name="occurrence" c-type="sxml_occurrence" crossing="copy"/>
   </struct>
@@ -2149,13 +2149,13 @@
     <field name="serialization_parameters" c-type="sxml_serialization_parameters" crossing="struct"/>
     <field name="error_record" c-type="sxml_error_record *" crossing="out" ownership="filled" optional="true"/>
   </struct>
-  <struct type="sxml_source_code_language" header="include/sxml/processor.h" seeded="clang">
-    <field name="language_name" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
-    <field name="grammar" c-type="const struct TSLanguage *" crossing="in" lifetime="for-owner-life"/>
-    <field name="highlights_query" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
-    <field name="locals_query" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
-    <field name="injections_query" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
-    <field name="injection_regex" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
+  <struct type="sxml_source_code_language" header="include/sxml/processor.h">
+    <field name="language_name" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life" kept-by="sxml_processor"/>
+    <field name="grammar" c-type="const struct TSLanguage *" crossing="in" lifetime="for-owner-life" kept-by="sxml_processor"/>
+    <field name="highlights_query" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life" kept-by="sxml_processor" optional="true"/>
+    <field name="locals_query" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life" kept-by="sxml_processor" optional="true"/>
+    <field name="injections_query" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life" kept-by="sxml_processor" optional="true"/>
+    <field name="injection_regex" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life" kept-by="sxml_processor" optional="true"/>
   </struct>
   <struct type="sxml_source_code_language_report" header="include/sxml/processor.h" seeded="clang">
     <field name="problem" c-type="sxml_source_code_language_problem" crossing="copy"/>
@@ -2166,8 +2166,8 @@
     <field name="languages" c-type="const sxml_source_code_language *" crossing="in" lifetime="for-owner-life"/>
     <field name="language_count" c-type="size_t" crossing="copy"/>
   </struct>
-  <struct type="sxml_source_location" header="include/sxml/status.h" seeded="clang">
-    <field name="source_name" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
+  <struct type="sxml_source_location" header="include/sxml/status.h">
+    <field name="source_name" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life" optional="true"/>
     <field name="line_number" c-type="uint32_t" crossing="copy"/>
     <field name="column_number" c-type="uint32_t" crossing="copy"/>
     <field name="byte_offset" c-type="size_t" crossing="copy"/>
@@ -2447,7 +2447,7 @@
     <field name="variety_details" c-type="union (unnamed at types.h:509:5)" crossing="opaque-bits"/>
     <field name="facets" c-type="sxml_facet_view" crossing="view" lifetime="for-owner-life"/>
   </struct>
-  <struct type="sxml_type_identifier" header="include/sxml/types.h" seeded="clang">
+  <struct type="sxml_type_identifier" header="include/sxml/types.h">
     <field name="index" c-type="uint32_t" crossing="copy"/>
   </struct>
   <struct type="sxml_type_identifier_view" header="include/sxml/types.h" seeded="clang">
@@ -2490,7 +2490,7 @@
     <field name="variable_bindings" c-type="const sxml_variable_binding *" crossing="in" lifetime="for-owner-life"/>
     <field name="variable_binding_count" c-type="size_t" crossing="copy"/>
   </struct>
-  <struct type="sxml_variable_declaration" header="include/sxml/xpath.h" seeded="clang">
+  <struct type="sxml_variable_declaration" header="include/sxml/xpath.h">
     <field name="variable_name" c-type="sxml_name_identifier" crossing="struct"/>
     <field name="declared_type" c-type="sxml_sequence_type" crossing="struct"/>
   </struct>
@@ -2531,7 +2531,7 @@
     <field name="public_identifier" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
     <field name="absolute_uri" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
   </struct>
-  <struct type="sxml_xml_limits" header="include/sxml/xml.h" seeded="clang">
+  <struct type="sxml_xml_limits" header="include/sxml/xml.h">
     <field name="maximum_depth" c-type="uint32_t" crossing="copy"/>
     <field name="maximum_entity_expansion_byte_count" c-type="size_t" crossing="copy"/>
   </struct>
