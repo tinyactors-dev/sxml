@@ -66,66 +66,67 @@ export const CORE_FUNCTION = {
   SCHEMA_CREATE: 59,
   SCHEMA_DESTROY: 60,
   SCHEMA_FIND_TYPE: 61,
-  SCHEMA_VALIDATOR_AS_TREE_BUILDER: 62,
-  SCHEMA_VALIDATOR_CREATE: 63,
-  SCHEMA_VALIDATOR_DESTROY: 64,
-  SCHEMA_VALIDATOR_GET_OUTCOME: 65,
-  SCHEMATRON_CREATE: 66,
-  SCHEMATRON_DESCRIBE: 67,
-  SCHEMATRON_DESTROY: 68,
-  SCHEMATRON_LOAD: 69,
-  SCHEMATRON_PROGRAM: 70,
-  SCHEMATRON_SAVE: 71,
-  SCHEMATRON_VALIDATE_NODE: 72,
-  SEQUENCE_COUNT: 73,
-  SEQUENCE_EMPTY: 74,
-  SEQUENCE_FROM_ITEM: 75,
-  SEQUENCE_GET_ITEM: 76,
-  SEQUENCE_RELEASE: 77,
-  SEQUENCE_RETAIN: 78,
-  SEQUENCE_TEST_EMPTINESS: 79,
-  SERIALIZATION_PARAMETER_READER_CREATE: 80,
-  SERIALIZATION_PARAMETER_READER_DESTROY: 81,
-  SERIALIZATION_PARAMETER_READER_READ: 82,
-  SERIALIZE_SEQUENCE: 83,
-  STATUS_HAS_ERROR_RECORD: 84,
-  STATUS_NAME: 85,
-  STRING_FROM_UTF8: 86,
-  SYSTEM_CLOCK: 87,
-  TREE_BUILDER_COPY_NODE: 88,
-  TREE_RELEASE: 89,
-  VERSION_TEXT: 90,
-  XML_PARSER_CREATE: 91,
-  XML_PARSER_DESTROY: 92,
-  XML_PARSER_PARSE: 93,
-  XPATH_EXPRESSION_CREATE: 94,
-  XPATH_EXPRESSION_DESTROY: 95,
-  XPATH_EXPRESSION_EVALUATE: 96,
-  XPATH_EXPRESSION_GET_VARIABLE: 97,
-  XPATH_EXPRESSION_LOAD: 98,
-  XPATH_EXPRESSION_PROGRAM: 99,
-  XPATH_EXPRESSION_SAVE: 100,
-  XPATH_EXPRESSION_VARIABLE_COUNT: 101,
-  XQUERY_QUERY_CREATE: 102,
-  XQUERY_QUERY_DESTROY: 103,
-  XQUERY_QUERY_EVALUATE: 104,
-  XQUERY_QUERY_GET_SERIALIZATION_PARAMETERS: 105,
-  XQUERY_QUERY_IS_UPDATING: 106,
-  XQUERY_QUERY_LOAD: 107,
-  XQUERY_QUERY_PROGRAM: 108,
-  XQUERY_QUERY_SAVE: 109,
-  XSLT_RESULT_DOCUMENT_COLLECTOR_AS_HANDLER: 110,
-  XSLT_RESULT_DOCUMENT_COLLECTOR_CREATE: 111,
-  XSLT_RESULT_DOCUMENT_COLLECTOR_DESTROY: 112,
-  XSLT_RESULT_DOCUMENT_COLLECTOR_GET_RESULT_DOCUMENT: 113,
-  XSLT_RESULT_DOCUMENT_COLLECTOR_GET_RESULT_DOCUMENT_COUNT: 114,
-  XSLT_STYLESHEET_CREATE: 115,
-  XSLT_STYLESHEET_DESTROY: 116,
-  XSLT_STYLESHEET_GET_OUTPUT_DEFINITION: 117,
-  XSLT_STYLESHEET_LOAD: 118,
-  XSLT_STYLESHEET_PROGRAM: 119,
-  XSLT_STYLESHEET_SAVE: 120,
-  XSLT_STYLESHEET_TRANSFORM: 121,
+  SCHEMA_VALIDATE_NODE: 62,
+  SCHEMA_VALIDATOR_AS_TREE_BUILDER: 63,
+  SCHEMA_VALIDATOR_CREATE: 64,
+  SCHEMA_VALIDATOR_DESTROY: 65,
+  SCHEMA_VALIDATOR_GET_OUTCOME: 66,
+  SCHEMATRON_CREATE: 67,
+  SCHEMATRON_DESCRIBE: 68,
+  SCHEMATRON_DESTROY: 69,
+  SCHEMATRON_LOAD: 70,
+  SCHEMATRON_PROGRAM: 71,
+  SCHEMATRON_SAVE: 72,
+  SCHEMATRON_VALIDATE_NODE: 73,
+  SEQUENCE_COUNT: 74,
+  SEQUENCE_EMPTY: 75,
+  SEQUENCE_FROM_ITEM: 76,
+  SEQUENCE_GET_ITEM: 77,
+  SEQUENCE_RELEASE: 78,
+  SEQUENCE_RETAIN: 79,
+  SEQUENCE_TEST_EMPTINESS: 80,
+  SERIALIZATION_PARAMETER_READER_CREATE: 81,
+  SERIALIZATION_PARAMETER_READER_DESTROY: 82,
+  SERIALIZATION_PARAMETER_READER_READ: 83,
+  SERIALIZE_SEQUENCE: 84,
+  STATUS_HAS_ERROR_RECORD: 85,
+  STATUS_NAME: 86,
+  STRING_FROM_UTF8: 87,
+  SYSTEM_CLOCK: 88,
+  TREE_BUILDER_COPY_NODE: 89,
+  TREE_RELEASE: 90,
+  VERSION_TEXT: 91,
+  XML_PARSER_CREATE: 92,
+  XML_PARSER_DESTROY: 93,
+  XML_PARSER_PARSE: 94,
+  XPATH_EXPRESSION_CREATE: 95,
+  XPATH_EXPRESSION_DESTROY: 96,
+  XPATH_EXPRESSION_EVALUATE: 97,
+  XPATH_EXPRESSION_GET_VARIABLE: 98,
+  XPATH_EXPRESSION_LOAD: 99,
+  XPATH_EXPRESSION_PROGRAM: 100,
+  XPATH_EXPRESSION_SAVE: 101,
+  XPATH_EXPRESSION_VARIABLE_COUNT: 102,
+  XQUERY_QUERY_CREATE: 103,
+  XQUERY_QUERY_DESTROY: 104,
+  XQUERY_QUERY_EVALUATE: 105,
+  XQUERY_QUERY_GET_SERIALIZATION_PARAMETERS: 106,
+  XQUERY_QUERY_IS_UPDATING: 107,
+  XQUERY_QUERY_LOAD: 108,
+  XQUERY_QUERY_PROGRAM: 109,
+  XQUERY_QUERY_SAVE: 110,
+  XSLT_RESULT_DOCUMENT_COLLECTOR_AS_HANDLER: 111,
+  XSLT_RESULT_DOCUMENT_COLLECTOR_CREATE: 112,
+  XSLT_RESULT_DOCUMENT_COLLECTOR_DESTROY: 113,
+  XSLT_RESULT_DOCUMENT_COLLECTOR_GET_RESULT_DOCUMENT: 114,
+  XSLT_RESULT_DOCUMENT_COLLECTOR_GET_RESULT_DOCUMENT_COUNT: 115,
+  XSLT_STYLESHEET_CREATE: 116,
+  XSLT_STYLESHEET_DESTROY: 117,
+  XSLT_STYLESHEET_GET_OUTPUT_DEFINITION: 118,
+  XSLT_STYLESHEET_LOAD: 119,
+  XSLT_STYLESHEET_PROGRAM: 120,
+  XSLT_STYLESHEET_SAVE: 121,
+  XSLT_STYLESHEET_TRANSFORM: 122,
 } as const;
 
 /** The numbers of the callbacks an upcall answers. */
@@ -1218,6 +1219,21 @@ export class SchemaFindTypeFrame extends CoreStruct {
   set type(value: number) { this.view().setUint32(this.address + 8, value, true); }
   get returned(): boolean { return this.view().getUint8(this.address + 12) !== 0; }
   set returned(value: boolean) { this.view().setUint8(this.address + 12, value ? 1 : 0); }
+}
+
+/** sxml_schema_validate_node_frame. */
+export class SchemaValidateNodeFrame extends CoreStruct {
+  static readonly sizeOf = 16;
+  static readonly alignOf = 4;
+  static readonly coreFunction = CORE_FUNCTION.SCHEMA_VALIDATE_NODE;
+  get schema(): number { return this.view().getUint32(this.address + 0, true); }
+  set schema(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get request(): number { return this.view().getUint32(this.address + 4, true); }
+  set request(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get validatedNode(): number { return this.view().getUint32(this.address + 8, true); }
+  set validatedNode(value: number) { this.view().setUint32(this.address + 8, value, true); }
+  get returned(): number { return this.view().getInt32(this.address + 12, true); }
+  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
 }
 
 /** sxml_schema_validator_as_tree_builder_frame. */
@@ -2451,7 +2467,7 @@ export class BundleProgram extends CoreStruct {
 
 /** sxml_bundle_program_request. */
 export class BundleProgramRequest extends CoreStruct {
-  static readonly sizeOf = 24;
+  static readonly sizeOf = 32;
   static readonly alignOf = 4;
   get processor(): number { return this.view().getUint32(this.address + 0, true); }
   set processor(value: number) { this.view().setUint32(this.address + 0, value, true); }
@@ -2462,6 +2478,7 @@ export class BundleProgramRequest extends CoreStruct {
   set language(value: number) { this.view().setInt32(this.address + 16, value, true); }
   get errorRecord(): number { return this.view().getUint32(this.address + 20, true); }
   set errorRecord(value: number) { this.view().setUint32(this.address + 20, value, true); }
+  get variableDeclarations(): VariableDeclarationView { return new VariableDeclarationView(this.memory, this.address + 24); }
 }
 
 /** sxml_bundle_resolver_configuration. */
@@ -3452,6 +3469,23 @@ export class SchemaReportSinkOperations extends CoreStruct {
   set receive(value: number) { this.view().setUint32(this.address + 0, value, true); }
 }
 
+/** sxml_schema_validation_request. */
+export class SchemaValidationRequest extends CoreStruct {
+  static readonly sizeOf = 48;
+  static readonly alignOf = 8;
+  get node(): Item { return new Item(this.memory, this.address + 0); }
+  get validationMode(): number { return this.view().getInt32(this.address + 16, true); }
+  set validationMode(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get governingType(): TypeIdentifier { return new TypeIdentifier(this.memory, this.address + 20); }
+  get reportSink(): SchemaReportSink { return new SchemaReportSink(this.memory, this.address + 24); }
+  get errorRecord(): number { return this.view().getUint32(this.address + 32, true); }
+  set errorRecord(value: number) { this.view().setUint32(this.address + 32, value, true); }
+  get parseRequest(): number { return this.view().getUint32(this.address + 36, true); }
+  set parseRequest(value: number) { this.view().setUint32(this.address + 36, value, true); }
+  get outcome(): number { return this.view().getUint32(this.address + 40, true); }
+  set outcome(value: number) { this.view().setUint32(this.address + 40, value, true); }
+}
+
 /** sxml_schema_validator_configuration. */
 export class SchemaValidatorConfiguration extends CoreStruct {
   static readonly sizeOf = 32;
@@ -3509,11 +3543,12 @@ export class SchematronDescription extends CoreStruct {
 
 /** sxml_schematron_diagnostic. */
 export class SchematronDiagnostic extends CoreStruct {
-  static readonly sizeOf = 24;
+  static readonly sizeOf = 32;
   static readonly alignOf = 4;
   get diagnosticId(): ByteView { return new ByteView(this.memory, this.address + 0); }
   get language(): ByteView { return new ByteView(this.memory, this.address + 8); }
   get text(): ByteView { return new ByteView(this.memory, this.address + 16); }
+  get role(): ByteView { return new ByteView(this.memory, this.address + 24); }
 }
 
 /** sxml_schematron_diagnostic_view. */
@@ -3577,7 +3612,7 @@ export class SchematronPropertyView extends CoreStruct {
 
 /** sxml_schematron_report. */
 export class SchematronReport extends CoreStruct {
-  static readonly sizeOf = 200;
+  static readonly sizeOf = 208;
   static readonly alignOf = 8;
   get reportKind(): number { return this.view().getInt32(this.address + 0, true); }
   set reportKind(value: number) { this.view().setInt32(this.address + 0, value, true); }
@@ -3604,6 +3639,7 @@ export class SchematronReport extends CoreStruct {
   get isError(): boolean { return this.view().getUint8(this.address + 188) !== 0; }
   set isError(value: boolean) { this.view().setUint8(this.address + 188, value ? 1 : 0); }
   get documentUri(): ByteView { return new ByteView(this.memory, this.address + 192); }
+  get ruleId(): ByteView { return new ByteView(this.memory, this.address + 200); }
 }
 
 /** sxml_schematron_report_sink. */

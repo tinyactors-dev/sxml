@@ -262,24 +262,26 @@ internal fun CoreProcessor.validateSchematron(
     }
 }
 
-/** A report as a finding. ruleId, context, location and text stay null,
- *  and a diagnostic's role too, as they always have in this binding. */
+/** Copy the report's borrowed views before returning from the sink. */
 private fun schematronFinding(report: Core.SchematronReport): SchematronFinding {
     fun text(view: Core.ByteView) = view.toByteArray().decodeToString()
     return SchematronFinding(
         kind = findingKinds[report.reportKind % 3],
         patternId = text(report.patternId),
-        ruleId = null,
+        ruleId = text(report.ruleId).ifEmpty { null },
         id = text(report.id),
         role = text(report.role),
         flag = text(report.flag),
-        context = null,
+        context = text(report.contextText),
         test = text(report.testText),
-        location = null,
-        text = null,
+        location = text(report.nodePath),
+        text = text(report.message),
         diagnostics = (0 until report.diagnostics.diagnosticCount).map { index ->
             val diagnostic = Core.SchematronDiagnostic.of(report.diagnostics.diagnostics, index)
-            SchematronDiagnostic(id = text(diagnostic.diagnosticId), text = text(diagnostic.text), language = text(diagnostic.language), role = null)
+            SchematronDiagnostic(
+                id = text(diagnostic.diagnosticId), text = text(diagnostic.text),
+                language = text(diagnostic.language), role = text(diagnostic.role).ifEmpty { null },
+            )
         },
         properties = (0 until report.properties.propertyCount).map { index ->
             val property = Core.SchematronProperty.of(report.properties.properties, index)

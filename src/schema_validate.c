@@ -2501,33 +2501,60 @@ static sxml_byte_view base_uri_text(const node_validation *validation) {
     return datum.datum_details.string.utf8;
 }
 
+static sxml_status parse_through_validator(sxml_processor *processor,
+                                           const sxml_xml_parse_request *request,
+                                           sxml_schema_validator *validator) {
+    sxml_xml_parser *parser = NULL;
+    sxml_status status = sxml_xml_parser_create(
+        processor->allocator,
+        &(sxml_xml_parser_configuration){.allocator = processor->allocator,
+                                         .name_pool = processor->name_pool,
+                                         .limits = processor->limits.xml_limits},
+        &parser);
+    if (status == SXML_STATUS_OK) {
+        status = sxml_xml_parser_parse(parser, request, sxml_schema_validator_as_tree_builder(validator));
+        sxml_xml_parser_destroy(parser);
+    }
+    return status;
+}
+
+static sxml_status prepare_copy(sxml_processor *processor, sxml_node_reference node,
+                                node_validation *validation) {
+    sxml_node_description description;
+    sxml_status status = sxml_node_describe(node, &description);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    if (description.node_kind != SXML_NODE_KIND_DOCUMENT) {
+        return sxml_node_make_base_uri(
+            processor->item_heap, &(sxml_node_value_request){.node = node, .error_record = NULL},
+            &validation->base_uri);
+    }
+    return SXML_STATUS_OK;
+}
+
 static sxml_status copy_through_validator(const sxml_schema *schema,
                                           const sxml_schema_node_validation *node_validation_request,
                                           node_validation *validation) {
     const sxml_schema_validation_request *request = node_validation_request->request;
     sxml_processor *processor = schema->processor;
-    sxml_node_reference node = {.tree = NULL, .node_index = {.index = 0}, .namespace_number = 0};
-    sxml_status status = sxml_item_get_node(request->node, &node);
-    if (status != SXML_STATUS_OK) {
-        return SXML_STATUS_INVALID_ARGUMENT;
+    sxml_node_reference node = {0};
+    bool keeps_locations = true;
+    if (request->parse_request == NULL) {
+        if (sxml_item_get_node(request->node, &node) != SXML_STATUS_OK) {
+            return SXML_STATUS_INVALID_ARGUMENT;
+        }
+        const sxml_status prepared = prepare_copy(processor, node, validation);
+        if (prepared != SXML_STATUS_OK) {
+            return prepared;
+        }
+        /* A validated copy keeps its source locations (D318). */
+        sxml_source_location location = {.line_number = 0};
+        keeps_locations = sxml_node_get_location(node, &location) == SXML_STATUS_OK && location.line_number != 0;
     }
-    sxml_node_description description;
-    status = sxml_node_describe(node, &description);
-    if (status == SXML_STATUS_OK && description.node_kind != SXML_NODE_KIND_DOCUMENT) {
-        status = sxml_node_make_base_uri(
-            processor->item_heap, &(sxml_node_value_request){.node = node, .error_record = NULL},
-            &validation->base_uri);
-    }
-    if (status != SXML_STATUS_OK) {
-        return status;
-    }
-    /* A validated copy keeps its source locations (D318). */
-    sxml_source_location location = {.line_number = 0};
-    const bool keeps_locations =
-        sxml_node_get_location(node, &location) == SXML_STATUS_OK && location.line_number != 0;
     /* As sxml_processor_parse_document's trees: destroyed with the last
        reference (D39). */
-    status = sxml_arena_tree_create(
+    sxml_status status = sxml_arena_tree_create(
         processor->allocator,
         &(sxml_arena_tree_configuration){
             .allocator = processor->allocator,
@@ -2556,6 +2583,9 @@ static sxml_status copy_through_validator(const sxml_schema *schema,
     }
     if (status == SXML_STATUS_OK) {
         validation->validator->skips_id_constraints = node_validation_request->skips_id_constraints;
+        if (request->parse_request != NULL) {
+            return parse_through_validator(processor, request->parse_request, validation->validator);
+        }
         /* XSD assesses the infoset, not earlier annotations
            (include/sxml/schema.h). */
         status = sxml_tree_builder_copy_node(
@@ -2589,6 +2619,9 @@ sxml_status sxml_schema_scope_validate_node(const sxml_schema *schema,
     sxml_validation_outcome outcome = {.validity = SXML_VALIDITY_INVALID, .error_count = 0};
     if (status == SXML_STATUS_OK) {
         status = sxml_schema_validator_get_outcome(validation.validator, &outcome);
+    }
+    if (status == SXML_STATUS_OK && request->request->outcome != NULL) {
+        *request->request->outcome = outcome;
     }
     if (status == SXML_STATUS_OK && outcome.validity == SXML_VALIDITY_INVALID) {
         /* The error record holds the first error (the report sink saw

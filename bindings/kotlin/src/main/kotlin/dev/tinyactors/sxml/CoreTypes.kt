@@ -66,66 +66,67 @@ internal object CoreFunction {
     const val SCHEMA_CREATE: Int = 59
     const val SCHEMA_DESTROY: Int = 60
     const val SCHEMA_FIND_TYPE: Int = 61
-    const val SCHEMA_VALIDATOR_AS_TREE_BUILDER: Int = 62
-    const val SCHEMA_VALIDATOR_CREATE: Int = 63
-    const val SCHEMA_VALIDATOR_DESTROY: Int = 64
-    const val SCHEMA_VALIDATOR_GET_OUTCOME: Int = 65
-    const val SCHEMATRON_CREATE: Int = 66
-    const val SCHEMATRON_DESCRIBE: Int = 67
-    const val SCHEMATRON_DESTROY: Int = 68
-    const val SCHEMATRON_LOAD: Int = 69
-    const val SCHEMATRON_PROGRAM: Int = 70
-    const val SCHEMATRON_SAVE: Int = 71
-    const val SCHEMATRON_VALIDATE_NODE: Int = 72
-    const val SEQUENCE_COUNT: Int = 73
-    const val SEQUENCE_EMPTY: Int = 74
-    const val SEQUENCE_FROM_ITEM: Int = 75
-    const val SEQUENCE_GET_ITEM: Int = 76
-    const val SEQUENCE_RELEASE: Int = 77
-    const val SEQUENCE_RETAIN: Int = 78
-    const val SEQUENCE_TEST_EMPTINESS: Int = 79
-    const val SERIALIZATION_PARAMETER_READER_CREATE: Int = 80
-    const val SERIALIZATION_PARAMETER_READER_DESTROY: Int = 81
-    const val SERIALIZATION_PARAMETER_READER_READ: Int = 82
-    const val SERIALIZE_SEQUENCE: Int = 83
-    const val STATUS_HAS_ERROR_RECORD: Int = 84
-    const val STATUS_NAME: Int = 85
-    const val STRING_FROM_UTF8: Int = 86
-    const val SYSTEM_CLOCK: Int = 87
-    const val TREE_BUILDER_COPY_NODE: Int = 88
-    const val TREE_RELEASE: Int = 89
-    const val VERSION_TEXT: Int = 90
-    const val XML_PARSER_CREATE: Int = 91
-    const val XML_PARSER_DESTROY: Int = 92
-    const val XML_PARSER_PARSE: Int = 93
-    const val XPATH_EXPRESSION_CREATE: Int = 94
-    const val XPATH_EXPRESSION_DESTROY: Int = 95
-    const val XPATH_EXPRESSION_EVALUATE: Int = 96
-    const val XPATH_EXPRESSION_GET_VARIABLE: Int = 97
-    const val XPATH_EXPRESSION_LOAD: Int = 98
-    const val XPATH_EXPRESSION_PROGRAM: Int = 99
-    const val XPATH_EXPRESSION_SAVE: Int = 100
-    const val XPATH_EXPRESSION_VARIABLE_COUNT: Int = 101
-    const val XQUERY_QUERY_CREATE: Int = 102
-    const val XQUERY_QUERY_DESTROY: Int = 103
-    const val XQUERY_QUERY_EVALUATE: Int = 104
-    const val XQUERY_QUERY_GET_SERIALIZATION_PARAMETERS: Int = 105
-    const val XQUERY_QUERY_IS_UPDATING: Int = 106
-    const val XQUERY_QUERY_LOAD: Int = 107
-    const val XQUERY_QUERY_PROGRAM: Int = 108
-    const val XQUERY_QUERY_SAVE: Int = 109
-    const val XSLT_RESULT_DOCUMENT_COLLECTOR_AS_HANDLER: Int = 110
-    const val XSLT_RESULT_DOCUMENT_COLLECTOR_CREATE: Int = 111
-    const val XSLT_RESULT_DOCUMENT_COLLECTOR_DESTROY: Int = 112
-    const val XSLT_RESULT_DOCUMENT_COLLECTOR_GET_RESULT_DOCUMENT: Int = 113
-    const val XSLT_RESULT_DOCUMENT_COLLECTOR_GET_RESULT_DOCUMENT_COUNT: Int = 114
-    const val XSLT_STYLESHEET_CREATE: Int = 115
-    const val XSLT_STYLESHEET_DESTROY: Int = 116
-    const val XSLT_STYLESHEET_GET_OUTPUT_DEFINITION: Int = 117
-    const val XSLT_STYLESHEET_LOAD: Int = 118
-    const val XSLT_STYLESHEET_PROGRAM: Int = 119
-    const val XSLT_STYLESHEET_SAVE: Int = 120
-    const val XSLT_STYLESHEET_TRANSFORM: Int = 121
+    const val SCHEMA_VALIDATE_NODE: Int = 62
+    const val SCHEMA_VALIDATOR_AS_TREE_BUILDER: Int = 63
+    const val SCHEMA_VALIDATOR_CREATE: Int = 64
+    const val SCHEMA_VALIDATOR_DESTROY: Int = 65
+    const val SCHEMA_VALIDATOR_GET_OUTCOME: Int = 66
+    const val SCHEMATRON_CREATE: Int = 67
+    const val SCHEMATRON_DESCRIBE: Int = 68
+    const val SCHEMATRON_DESTROY: Int = 69
+    const val SCHEMATRON_LOAD: Int = 70
+    const val SCHEMATRON_PROGRAM: Int = 71
+    const val SCHEMATRON_SAVE: Int = 72
+    const val SCHEMATRON_VALIDATE_NODE: Int = 73
+    const val SEQUENCE_COUNT: Int = 74
+    const val SEQUENCE_EMPTY: Int = 75
+    const val SEQUENCE_FROM_ITEM: Int = 76
+    const val SEQUENCE_GET_ITEM: Int = 77
+    const val SEQUENCE_RELEASE: Int = 78
+    const val SEQUENCE_RETAIN: Int = 79
+    const val SEQUENCE_TEST_EMPTINESS: Int = 80
+    const val SERIALIZATION_PARAMETER_READER_CREATE: Int = 81
+    const val SERIALIZATION_PARAMETER_READER_DESTROY: Int = 82
+    const val SERIALIZATION_PARAMETER_READER_READ: Int = 83
+    const val SERIALIZE_SEQUENCE: Int = 84
+    const val STATUS_HAS_ERROR_RECORD: Int = 85
+    const val STATUS_NAME: Int = 86
+    const val STRING_FROM_UTF8: Int = 87
+    const val SYSTEM_CLOCK: Int = 88
+    const val TREE_BUILDER_COPY_NODE: Int = 89
+    const val TREE_RELEASE: Int = 90
+    const val VERSION_TEXT: Int = 91
+    const val XML_PARSER_CREATE: Int = 92
+    const val XML_PARSER_DESTROY: Int = 93
+    const val XML_PARSER_PARSE: Int = 94
+    const val XPATH_EXPRESSION_CREATE: Int = 95
+    const val XPATH_EXPRESSION_DESTROY: Int = 96
+    const val XPATH_EXPRESSION_EVALUATE: Int = 97
+    const val XPATH_EXPRESSION_GET_VARIABLE: Int = 98
+    const val XPATH_EXPRESSION_LOAD: Int = 99
+    const val XPATH_EXPRESSION_PROGRAM: Int = 100
+    const val XPATH_EXPRESSION_SAVE: Int = 101
+    const val XPATH_EXPRESSION_VARIABLE_COUNT: Int = 102
+    const val XQUERY_QUERY_CREATE: Int = 103
+    const val XQUERY_QUERY_DESTROY: Int = 104
+    const val XQUERY_QUERY_EVALUATE: Int = 105
+    const val XQUERY_QUERY_GET_SERIALIZATION_PARAMETERS: Int = 106
+    const val XQUERY_QUERY_IS_UPDATING: Int = 107
+    const val XQUERY_QUERY_LOAD: Int = 108
+    const val XQUERY_QUERY_PROGRAM: Int = 109
+    const val XQUERY_QUERY_SAVE: Int = 110
+    const val XSLT_RESULT_DOCUMENT_COLLECTOR_AS_HANDLER: Int = 111
+    const val XSLT_RESULT_DOCUMENT_COLLECTOR_CREATE: Int = 112
+    const val XSLT_RESULT_DOCUMENT_COLLECTOR_DESTROY: Int = 113
+    const val XSLT_RESULT_DOCUMENT_COLLECTOR_GET_RESULT_DOCUMENT: Int = 114
+    const val XSLT_RESULT_DOCUMENT_COLLECTOR_GET_RESULT_DOCUMENT_COUNT: Int = 115
+    const val XSLT_STYLESHEET_CREATE: Int = 116
+    const val XSLT_STYLESHEET_DESTROY: Int = 117
+    const val XSLT_STYLESHEET_GET_OUTPUT_DEFINITION: Int = 118
+    const val XSLT_STYLESHEET_LOAD: Int = 119
+    const val XSLT_STYLESHEET_PROGRAM: Int = 120
+    const val XSLT_STYLESHEET_SAVE: Int = 121
+    const val XSLT_STYLESHEET_TRANSFORM: Int = 122
 }
 
 /** The numbers of the callbacks an upcall answers. */
@@ -975,6 +976,15 @@ internal object Core {
         companion object : CoreType<SchemaFindTypeFrame>(32, 8, ::SchemaFindTypeFrame)
     }
 
+    /** sxml_schema_validate_node_frame. */
+    class SchemaValidateNodeFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 32, CoreFunction.SCHEMA_VALIDATE_NODE) {
+        var schema: Long get() = getLong(0); set(value) { putLong(0, value) }
+        var request: Long get() = getLong(8); set(value) { putLong(8, value) }
+        var validatedNode: Long get() = getLong(16); set(value) { putLong(16, value) }
+        var returned: Int get() = getInt(24); set(value) { putInt(24, value) }
+        companion object : CoreType<SchemaValidateNodeFrame>(32, 8, ::SchemaValidateNodeFrame)
+    }
+
     /** sxml_schema_validator_as_tree_builder_frame. */
     class SchemaValidatorAsTreeBuilderFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 24, CoreFunction.SCHEMA_VALIDATOR_AS_TREE_BUILDER) {
         var validator: Long get() = getLong(0); set(value) { putLong(0, value) }
@@ -1797,13 +1807,14 @@ internal object Core {
     }
 
     /** sxml_bundle_program_request. */
-    class BundleProgramRequest(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 48) {
+    class BundleProgramRequest(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 64) {
         var processor: Long get() = getLong(0); set(value) { putLong(0, value) }
         var bundle: Long get() = getLong(8); set(value) { putLong(8, value) }
         val entryUri: ByteView get() = ByteView(coreBlock, coreOffset + 16)
         var language: Int get() = getInt(32); set(value) { putInt(32, value) }
         var errorRecord: Long get() = getLong(40); set(value) { putLong(40, value) }
-        companion object : CoreType<BundleProgramRequest>(48, 8, ::BundleProgramRequest)
+        val variableDeclarations: VariableDeclarationView get() = VariableDeclarationView(coreBlock, coreOffset + 48)
+        companion object : CoreType<BundleProgramRequest>(64, 8, ::BundleProgramRequest)
     }
 
     /** sxml_bundle_resolver_configuration. */
@@ -2528,6 +2539,18 @@ internal object Core {
         companion object : CoreType<SchemaReportSinkOperations>(8, 8, ::SchemaReportSinkOperations)
     }
 
+    /** sxml_schema_validation_request. */
+    class SchemaValidationRequest(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 64) {
+        val node: Item get() = Item(coreBlock, coreOffset + 0)
+        var validationMode: Int get() = getInt(16); set(value) { putInt(16, value) }
+        val governingType: TypeIdentifier get() = TypeIdentifier(coreBlock, coreOffset + 20)
+        val reportSink: SchemaReportSink get() = SchemaReportSink(coreBlock, coreOffset + 24)
+        var errorRecord: Long get() = getLong(40); set(value) { putLong(40, value) }
+        var parseRequest: Long get() = getLong(48); set(value) { putLong(48, value) }
+        var outcome: Long get() = getLong(56); set(value) { putLong(56, value) }
+        companion object : CoreType<SchemaValidationRequest>(64, 8, ::SchemaValidationRequest)
+    }
+
     /** sxml_schema_validator_configuration. */
     class SchemaValidatorConfiguration(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 56) {
         var schema: Long get() = getLong(0); set(value) { putLong(0, value) }
@@ -2572,11 +2595,12 @@ internal object Core {
     }
 
     /** sxml_schematron_diagnostic. */
-    class SchematronDiagnostic(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 48) {
+    class SchematronDiagnostic(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 64) {
         val diagnosticId: ByteView get() = ByteView(coreBlock, coreOffset + 0)
         val language: ByteView get() = ByteView(coreBlock, coreOffset + 16)
         val text: ByteView get() = ByteView(coreBlock, coreOffset + 32)
-        companion object : CoreType<SchematronDiagnostic>(48, 8, ::SchematronDiagnostic)
+        val role: ByteView get() = ByteView(coreBlock, coreOffset + 48)
+        companion object : CoreType<SchematronDiagnostic>(64, 8, ::SchematronDiagnostic)
     }
 
     /** sxml_schematron_diagnostic_view. */
@@ -2625,7 +2649,7 @@ internal object Core {
     }
 
     /** sxml_schematron_report. */
-    class SchematronReport(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 360) {
+    class SchematronReport(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 376) {
         var reportKind: Int get() = getInt(0); set(value) { putInt(0, value) }
         val id: ByteView get() = ByteView(coreBlock, coreOffset + 8)
         val role: ByteView get() = ByteView(coreBlock, coreOffset + 24)
@@ -2648,7 +2672,8 @@ internal object Core {
         val nodePath: ByteView get() = ByteView(coreBlock, coreOffset + 320)
         var isError: Boolean get() = getByte(336) != 0.toByte(); set(value) { putByte(336, if (value) 1 else 0) }
         val documentUri: ByteView get() = ByteView(coreBlock, coreOffset + 344)
-        companion object : CoreType<SchematronReport>(360, 8, ::SchematronReport)
+        val ruleId: ByteView get() = ByteView(coreBlock, coreOffset + 360)
+        companion object : CoreType<SchematronReport>(376, 8, ::SchematronReport)
     }
 
     /** sxml_schematron_report_sink. */

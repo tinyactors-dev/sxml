@@ -202,6 +202,9 @@ static sxml_cli_exit_code execute_bundle_entry(sxml_query_run *run, const sxml_b
                                        .bundle = bundle,
                                        .entry_uri = entry_uri,
                                        .language = language,
+                                       .variable_declarations = {
+                                           .variable_declarations = run->declarations,
+                                           .variable_declaration_count = run->parameter_count},
                                        .error_record = &error_record},
         &program);
     if (status == SXML_STATUS_INVALID_ARGUMENT) {

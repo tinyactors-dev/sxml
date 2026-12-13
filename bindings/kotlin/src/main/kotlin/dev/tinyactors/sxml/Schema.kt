@@ -211,172 +211,70 @@ internal class CoreValidation(
     val type: String?,
 )
 
-/** As sxml validate: entity expansion is bounded, nesting is not. */
-private const val VALIDATION_EXPANSION_BYTE_COUNT = 4L * 1024 * 1024
-
 /**
  * Validates [validation]'s node or text and returns the validity and,
  * unless invalid, the validated copy (Part 1, 5.2; XDM 4.0, 3.3:
  * annotated). Every report goes to [reports]. Throws when validation
  * failed: text that is not well-formed, a node of another kind, a type the
  * schema does not have, a limit, out of memory.
- *
- * It makes the arena tree the validated copy goes to and the validator
- * that feeds it, as sxml_schema_validate_node does, keeping the validator
- * for its outcome (valid, invalid or not known; Part 1, 3.3.5.1), which
- * that function does not give.
  */
 internal fun CoreProcessor.validate(schema: CoreSchema, validation: CoreValidation, reports: MutableList<SchemaReport>): Pair<Int, CoreValue?> =
     calling {
-        var arenaTree = 0L
-        var validator = 0L
-        var parser = 0L
-        var baseUri: Core.Sequence? = null
-        var tree = 0L
-        try {
-            fun start(keepsLocations: Boolean, baseUriText: ByteArray) {
-                val governingType = arena.allocate(Core.TypeIdentifier)
-                governingType.copyFrom(builtinType(arena, CoreEnum.BuiltinType.TYPE_NONE))
-                if (validation.type != null) {
-                    val name = internName(this, validation.type)
-                    if (name != 0 && !arena.call(Core.SchemaFindTypeFrame) {
-                            this.schema = schema.schema
-                            typeName.index = name
-                            type = governingType.coreAddress
-                        }.returned
-                    ) {
-                        throw SxmlException(Status.INVALID_ARGUMENT, "", "", "", "The schema has no type of that name", "", 0, 0)
-                    }
-                }
-                // As sxml_processor_parse_document's trees: destroyed with
-                // the last reference (D39).
-                val treeSlot = arena.allocate(8)
-                check(arena.call(Core.ArenaTreeCreateFrame) {
-                    allocator.copyFrom(this@validate.allocator)
-                    configuration = arena.allocate(Core.ArenaTreeConfiguration).apply {
-                        allocator.copyFrom(this@validate.allocator)
-                        itemHeap = this@validate.itemHeap
-                        this.keepsLocations = keepsLocations
-                        duplicateAttributePolicy = CoreEnum.DuplicateAttributePolicy.REJECT
-                        isDestroyedWhenUnreferenced = true
-                        arena.put(this.baseUri, baseUriText)
-                    }.coreAddress
-                    this.arenaTree = treeSlot.address
-                }.returned)
-                arenaTree = treeSlot.buffer.getLong(0)
-                val validatorSlot = arena.allocate(8)
-                check(arena.call(Core.SchemaValidatorCreateFrame) {
-                    allocator.copyFrom(this@validate.allocator)
-                    configuration = arena.allocate(Core.SchemaValidatorConfiguration).apply {
-                        this.schema = schema.schema
-                        validationMode = validation.mode
-                        this.governingType.copyFrom(governingType)
-                        resultBuilder.copyFrom(arena.call(Core.ArenaTreeAsTreeBuilderFrame) { this.arenaTree = arenaTree }.returned)
-                        reportSink.copyFrom(reportSink(this@calling, reports, false))
-                        errorRecord = record.coreAddress
-                    }.coreAddress
-                    this.validator = validatorSlot.address
-                }.returned)
-                validator = validatorSlot.buffer.getLong(0)
-            }
-            fun validatorBuilder(): Core.TreeBuilder =
-                arena.call(Core.SchemaValidatorAsTreeBuilderFrame) { this.validator = validator }.returned
-            if (validation.node != null) {
-                // A copy goes through the validator, so XSD assesses the
-                // infoset, not earlier annotations (schema.h).
-                val node = firstNode(this, validation.node)
-                    ?: throw failure(CoreEnum.Status.INVALID_ARGUMENT, null)
-                val kind = arena.allocate(Core.NodeDescription)
-                if (arena.call(Core.NodeDescribeFrame) {
-                        this.node.copyFrom(node)
-                        description = kind.coreAddress
-                    }.returned != CoreEnum.Status.OK ||
-                    (kind.nodeKind != CoreEnum.NodeKind.DOCUMENT && kind.nodeKind != CoreEnum.NodeKind.ELEMENT)
-                ) {
-                    throw failure(CoreEnum.Status.INVALID_ARGUMENT, null)
-                }
-                var baseUriText = ByteArray(0)
-                if (kind.nodeKind == CoreEnum.NodeKind.ELEMENT) {
-                    // dm:base-uri of an element to validate, the base URI of its copy.
-                    val made = arena.allocate(Core.Sequence)
-                    check(arena.call(Core.NodeMakeBaseUriFrame) {
-                        itemHeap = this@validate.itemHeap
-                        request = arena.allocate(Core.NodeValueRequest).apply { this.node.copyFrom(node) }.coreAddress
-                        this.baseUri = made.coreAddress
-                    }.returned)
-                    baseUri = made
-                    baseUriText = stringText(this, made)
-                }
-                // A validated copy keeps its source locations (D318).
-                val location = arena.allocate(Core.SourceLocation)
-                val keepsLocations = arena.call(Core.NodeGetLocationFrame) {
+        val request = arena.allocate(Core.SchemaValidationRequest)
+        if (validation.node != null) {
+            val node = firstNode(this, validation.node, request.node)
+                ?: throw failure(CoreEnum.Status.INVALID_ARGUMENT, null)
+            val kind = arena.allocate(Core.NodeDescription)
+            if (arena.call(Core.NodeDescribeFrame) {
                     this.node.copyFrom(node)
-                    this.location = location.coreAddress
-                }.returned == CoreEnum.Status.OK && location.lineNumber != 0
-                start(keepsLocations, baseUriText)
-                check(arena.call(Core.TreeBuilderCopyNodeFrame) {
-                    builder.copyFrom(validatorBuilder())
-                    request = arena.allocate(Core.CopyRequest).apply {
-                        this.node.copyFrom(node)
-                        preservesNamespaces = true
-                        inheritsNamespaces = true
-                    }.coreAddress
-                }.returned)
-            } else {
-                // Parsed into the validator in one pass, as sxml validate
-                // does: reports carry the text's locations. External
-                // entities are not read (the null entity resolver).
-                val parserSlot = arena.allocate(8)
-                check(arena.call(Core.XmlParserCreateFrame) {
-                    allocator.copyFrom(this@validate.allocator)
-                    configuration = arena.allocate(Core.XmlParserConfiguration).apply {
-                        allocator.copyFrom(this@validate.allocator)
-                        namePool = this@validate.namePool
-                        limits.maximumEntityExpansionByteCount = VALIDATION_EXPANSION_BYTE_COUNT
-                    }.coreAddress
-                    this.parser = parserSlot.address
-                }.returned)
-                parser = parserSlot.buffer.getLong(0)
-                start(true, ByteArray(0))
-                check(arena.call(Core.XmlParserParseFrame) {
-                    this.parser = parser
-                    request = arena.allocate(Core.XmlParseRequest).apply {
-                        arena.put(input, validation.text ?: ByteArray(0))
-                        arena.put(sourceName, validation.documentUri)
-                        arena.put(documentUri, validation.documentUri)
-                        arena.put(this.baseUri, validation.documentUri)
-                        diagnostic = record.diagnostic.coreAddress
-                    }.coreAddress
-                    builder.copyFrom(validatorBuilder())
-                }.returned)
-            }
-            val outcome = arena.allocate(Core.ValidationOutcome)
-            check(arena.call(Core.SchemaValidatorGetOutcomeFrame) {
-                this.validator = validator
-                this.outcome = outcome.coreAddress
-            }.returned)
-            if (outcome.validity == CoreEnum.Validity.INVALID) return@calling outcome.validity to null
-            val treeSlot = arena.allocate(8)
-            check(arena.call(Core.ArenaTreeFinishFrame) {
-                this.arenaTree = arenaTree
-                this.tree = treeSlot.address
-            }.returned)
-            tree = treeSlot.buffer.getLong(0)
-            val root = arena.call(Core.NodeItemMakeFrame) { node.tree = tree }.returned
-            outcome.validity to valueOf(this, root)
-        } finally {
-            if (validator != 0L) arena.call(Core.SchemaValidatorDestroyFrame) { this.validator = validator }
-            if (tree != 0L) arena.call(Core.TreeReleaseFrame) { this.tree = tree }
-            else if (arenaTree != 0L) arena.call(Core.ArenaTreeDestroyFrame) { this.arenaTree = arenaTree }
-            if (parser != 0L) arena.call(Core.XmlParserDestroyFrame) { this.parser = parser }
-            baseUri?.let { releaseSequence(it) }
+                    description = kind.coreAddress
+                }.returned != CoreEnum.Status.OK ||
+                (kind.nodeKind != CoreEnum.NodeKind.DOCUMENT && kind.nodeKind != CoreEnum.NodeKind.ELEMENT)
+            ) throw failure(CoreEnum.Status.INVALID_ARGUMENT, null)
+        } else {
+            request.parseRequest = arena.allocate(Core.XmlParseRequest).apply {
+                arena.put(input, requireNotNull(validation.text))
+                arena.put(sourceName, validation.documentUri)
+                arena.put(documentUri, validation.documentUri)
+                arena.put(baseUri, validation.documentUri)
+                diagnostic = record.diagnostic.coreAddress
+            }.coreAddress
         }
+        request.governingType.copyFrom(builtinType(arena, CoreEnum.BuiltinType.TYPE_NONE))
+        if (validation.type != null) {
+            val name = internName(this, validation.type)
+            if (name != 0 && !arena.call(Core.SchemaFindTypeFrame) {
+                    this.schema = schema.schema
+                    typeName.index = name
+                    type = request.governingType.coreAddress
+                }.returned
+            ) throw SxmlException(Status.INVALID_ARGUMENT, "", "", "", "The schema has no type of that name", "", 0, 0)
+        }
+        val outcome = arena.allocate(Core.ValidationOutcome)
+        val root = arena.allocate(Core.Item)
+        request.validationMode = validation.mode
+        request.reportSink.copyFrom(reportSink(this, reports, false))
+        request.errorRecord = record.coreAddress
+        request.outcome = outcome.coreAddress
+        val status = arena.call(Core.SchemaValidateNodeFrame) {
+            this.schema = schema.schema
+            this.request = request.coreAddress
+            validatedNode = root.coreAddress
+        }.returned
+        if (status == CoreEnum.Status.DYNAMIC_ERROR && outcome.validity == CoreEnum.Validity.INVALID) {
+            return@calling outcome.validity to null
+        }
+        check(status)
+        outcome.validity to valueOf(this, root)
     }
 
-/** The node of the first item of [sequence]; null when it has none or it
- *  is not a node. */
-internal fun CoreProcessor.firstNode(call: CoreCall, sequence: Core.Sequence): Core.NodeReference? {
-    val item = call.arena.allocate(Core.Item)
+/** Reads the first item of [sequence] into [item] and returns its node,
+ *  or null when the sequence is empty or the first item is not a node. */
+internal fun CoreProcessor.firstNode(
+    call: CoreCall,
+    sequence: Core.Sequence,
+    item: Core.Item = call.arena.allocate(Core.Item),
+): Core.NodeReference? {
     if (call.arena.call(Core.SequenceGetItemFrame) {
             this.sequence.copyFrom(sequence)
             this.item = item.coreAddress
@@ -390,24 +288,4 @@ internal fun CoreProcessor.firstNode(call: CoreCall, sequence: Core.Sequence): C
             this.node = node.coreAddress
         }.returned == CoreEnum.Status.OK
     ) node else null
-}
-
-/** The text of the string (or xs:anyURI) that is the first item of
- *  [sequence]; empty when absent. */
-internal fun stringText(call: CoreCall, sequence: Core.Sequence): ByteArray {
-    val item = call.arena.allocate(Core.Item)
-    val datum = call.arena.allocate(Core.AtomicDatum)
-    if (call.arena.call(Core.SequenceGetItemFrame) {
-            this.sequence.copyFrom(sequence)
-            this.item = item.coreAddress
-        }.returned != CoreEnum.Status.OK ||
-        call.arena.call(Core.AtomicItemGetDatumFrame) {
-            this.item.copyFrom(item)
-            this.datum = datum.coreAddress
-        }.returned != CoreEnum.Status.OK ||
-        datum.datumKind != CoreEnum.DatumKind.STRING
-    ) {
-        return ByteArray(0)
-    }
-    return datum.datumDetails.string.utf8.toByteArray()
 }

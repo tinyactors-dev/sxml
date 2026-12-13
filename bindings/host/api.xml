@@ -1020,7 +1020,7 @@
     <field name="allocator" c-type="sxml_allocator" crossing="struct"/>
     <field name="bundle" c-type="const sxml_bundle *" crossing="handle" ownership="borrowed" kept-by="sxml_bundle_resolver"/>
     <field name="fallback" c-type="sxml_resource_resolver" crossing="struct" optional="true" kept-by="sxml_bundle_resolver"/>
-  </struct><struct type="sxml_bundle_program" header="include/sxml/bundle.h"><field name="language" c-type="sxml_program_language" crossing="copy"/><field name="expression" c-type="sxml_xpath_expression *" crossing="handle" ownership="owned" optional="true"/><field name="query" c-type="sxml_xquery_query *" crossing="handle" ownership="owned" optional="true"/><field name="stylesheet" c-type="sxml_xslt_stylesheet *" crossing="handle" ownership="owned" optional="true"/><field name="schematron" c-type="sxml_schematron *" crossing="handle" ownership="owned" optional="true"/></struct><struct type="sxml_bundle_program_request" header="include/sxml/bundle.h"><field name="processor" c-type="sxml_processor *" crossing="handle" ownership="borrowed"/><field name="bundle" c-type="const sxml_bundle *" crossing="handle" ownership="borrowed"/><field name="entry_uri" c-type="sxml_byte_view" crossing="view" lifetime="for-call" optional="true"/><field name="language" c-type="sxml_program_language" crossing="copy"/><field name="error_record" c-type="sxml_error_record *" crossing="out" ownership="filled" optional="true"/></struct>
+  </struct><struct type="sxml_bundle_program" header="include/sxml/bundle.h"><field name="language" c-type="sxml_program_language" crossing="copy"/><field name="expression" c-type="sxml_xpath_expression *" crossing="handle" ownership="owned" optional="true"/><field name="query" c-type="sxml_xquery_query *" crossing="handle" ownership="owned" optional="true"/><field name="stylesheet" c-type="sxml_xslt_stylesheet *" crossing="handle" ownership="owned" optional="true"/><field name="schematron" c-type="sxml_schematron *" crossing="handle" ownership="owned" optional="true"/></struct><struct type="sxml_bundle_program_request" header="include/sxml/bundle.h"><field name="processor" c-type="sxml_processor *" crossing="handle" ownership="borrowed"/><field name="bundle" c-type="const sxml_bundle *" crossing="handle" ownership="borrowed"/><field name="entry_uri" c-type="sxml_byte_view" crossing="view" lifetime="for-call" optional="true"/><field name="language" c-type="sxml_program_language" crossing="copy"/><field name="error_record" c-type="sxml_error_record *" crossing="out" ownership="filled" optional="true"/><field name="variable_declarations" c-type="sxml_variable_declaration_view" crossing="view" lifetime="for-call" optional="true"/></struct>
   <struct type="sxml_bundle_write_entry" header="include/sxml/bundle.h">
     <field name="path" c-type="sxml_byte_view" crossing="view" lifetime="for-call"/>
     <field name="uri" c-type="sxml_byte_view" crossing="view" lifetime="for-call"/>
@@ -1937,12 +1937,14 @@
       <result crossing="copy"/>
     </field>
   </interface-operations>
-  <struct type="sxml_schema_validation_request" header="include/sxml/schema.h" seeded="clang">
-    <field name="node" c-type="sxml_item" crossing="counted"/>
+  <struct type="sxml_schema_validation_request" header="include/sxml/schema.h">
+    <field name="node" c-type="sxml_item" crossing="counted" ownership="borrowed"/>
     <field name="validation_mode" c-type="sxml_validation_mode" crossing="copy"/>
     <field name="governing_type" c-type="sxml_type_identifier" crossing="struct"/>
     <field name="report_sink" c-type="sxml_schema_report_sink" crossing="struct"/>
     <field name="error_record" c-type="sxml_error_record *" crossing="out" ownership="filled"/>
+    <field name="parse_request" c-type="const sxml_xml_parse_request *" crossing="in" lifetime="for-call" optional="true"/>
+    <field name="outcome" c-type="sxml_validation_outcome *" crossing="out" ownership="filled" optional="true"/>
   </struct>
   <struct type="sxml_schema_validator_configuration" header="include/sxml/schema.h">
     <field name="schema" c-type="const sxml_schema *" crossing="handle" ownership="borrowed" kept-by="sxml_schema_validator"/>
@@ -1979,6 +1981,7 @@
     <field name="diagnostic_id" c-type="sxml_byte_view" crossing="view" lifetime="for-call"/>
     <field name="language" c-type="sxml_byte_view" crossing="view" lifetime="for-call"/>
     <field name="text" c-type="sxml_byte_view" crossing="view" lifetime="for-call"/>
+    <field name="role" c-type="sxml_byte_view" crossing="view" lifetime="for-call"/>
   </struct>
   <struct type="sxml_schematron_diagnostic_view" header="include/sxml/schematron.h">
     <field name="diagnostics" c-type="const sxml_schematron_diagnostic *" crossing="in" lifetime="for-call"/>
@@ -2030,6 +2033,7 @@
     <field name="node_path" c-type="sxml_byte_view" crossing="view" lifetime="for-call"/>
     <field name="is_error" c-type="_Bool" crossing="copy"/>
     <field name="document_uri" c-type="sxml_byte_view" crossing="view" lifetime="for-call"/>
+    <field name="rule_id" c-type="sxml_byte_view" crossing="view" lifetime="for-call"/>
   </struct>
   <struct type="sxml_schematron_report_sink" header="include/sxml/schematron.h">
     <field name="state" c-type="void *" crossing="state"/>
@@ -3656,7 +3660,7 @@
     <param name="requirements" c-type="sxml_memory_requirements *" crossing="out" ownership="filled"/>
     <result crossing="copy"/>
   </function>
-  <function name="sxml_schema_validate_node" header="include/sxml/schema.h" returns="sxml_status" seeded="clang" receiver="sxml_schema" object="schema" group="xsd">
+  <function name="sxml_schema_validate_node" header="include/sxml/schema.h" returns="sxml_status" receiver="sxml_schema" object="schema" group="xsd">
     <param name="schema" c-type="const sxml_schema *" crossing="handle" ownership="borrowed"/>
     <param name="request" c-type="const sxml_schema_validation_request *" crossing="in" lifetime="for-call"/>
     <param name="validated_node" c-type="sxml_item *" crossing="out" ownership="filled"/>

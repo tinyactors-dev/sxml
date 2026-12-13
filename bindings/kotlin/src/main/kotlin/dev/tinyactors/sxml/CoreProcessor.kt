@@ -621,18 +621,23 @@ internal class CoreProcessor(configuration: CoreProcessorConfiguration) : AutoCl
 
     // --------------------------------------------------------------------- XPath
 
+    fun declareVariables(arena: CoreArena, names: IntArray, view: Core.VariableDeclarationView) {
+        val (address, declarations) = arena.array(Core.VariableDeclaration, names.size)
+        val item = builtinType(arena, CoreEnum.BuiltinType.TYPE_ITEM)
+        declarations.forEachIndexed { index, declaration ->
+            declaration.variableName.index = names[index]
+            declaration.declaredType.itemType.copyFrom(item)
+            declaration.declaredType.occurrence = CoreEnum.Occurrence.ZERO_OR_MORE
+        }
+        view.variableDeclarations = address
+        view.variableDeclarationCount = names.size.toLong()
+    }
+
     /** Compiles an XPath 4.0 expression whose external variables, of type
      *  item()*, are [variables] (NCNames or Q{uri}local). */
     fun compile(expression: String, variables: List<String>, namespaces: Map<String, String>, baseUri: String): CoreExpression =
         calling {
             val names = IntArray(variables.size) { index -> internName(this, variables[index]) }
-            val (declarations, declared) = arena.array(Core.VariableDeclaration, names.size)
-            val item = builtinType(arena, CoreEnum.BuiltinType.TYPE_ITEM)
-            for ((declaration, name) in declared.zip(names.toList())) {
-                declaration.variableName.index = name
-                declaration.declaredType.itemType.copyFrom(item)
-                declaration.declaredType.occurrence = CoreEnum.Occurrence.ZERO_OR_MORE
-            }
             val (bindings, bindingCount) = namespaceBindings(this, namespaces)
             val slot = arena.allocate(8)
             check(arena.call(Core.XpathExpressionCreateFrame) {
@@ -644,8 +649,7 @@ internal class CoreProcessor(configuration: CoreProcessorConfiguration) : AutoCl
                     staticContext.namespaceBindings.namespaceBindings = bindings
                     staticContext.namespaceBindings.namespaceBindingCount = bindingCount
                     arena.put(staticContext.staticBaseUri, baseUri)
-                    staticContext.variableDeclarations.variableDeclarations = declarations
-                    staticContext.variableDeclarations.variableDeclarationCount = names.size.toLong()
+                    declareVariables(arena, names, staticContext.variableDeclarations)
                     errorRecord = record.coreAddress
                 }.coreAddress
                 this.expression = slot.address

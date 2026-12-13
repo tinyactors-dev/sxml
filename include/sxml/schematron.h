@@ -166,6 +166,8 @@ typedef struct sxml_schematron_diagnostic {
        reduced to its text; whitespace collapsed (5.3) unless
        xml:space="preserve" is in scope. */
     sxml_byte_view text;
+    /* The diagnostic's own role, empty when absent. */
+    sxml_byte_view role;
 } sxml_schematron_diagnostic;
 
 typedef struct sxml_schematron_diagnostic_view {
@@ -270,6 +272,8 @@ typedef struct sxml_schematron_report {
        document's; empty when its tree has none. node_location's line and
        column are of this document (D331). */
     sxml_byte_view document_uri;
+    /* The rule's id, empty when absent, also on its findings. */
+    sxml_byte_view rule_id;
 } sxml_schematron_report;
 
 /* The operations of a report sink. Tables are static const. */

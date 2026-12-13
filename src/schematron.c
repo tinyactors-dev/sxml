@@ -132,6 +132,19 @@ static void sxml_schematron_release(sxml_schematron *schematron) {
     schematron->document_count = 0;
 }
 
+/* emit_fired_rule precedes the assertions of each rule in the table,
+   even when validation does not emit fired-rule reports. */
+static void link_rules(sxml_schematron_table *table) {
+    sxml_schematron_text identifier = {0};
+    for (size_t index = 0; index < table->entry_count; index += 1) {
+        sxml_schematron_entry *entry = &table->entries[index];
+        if (entry->entry_kind == SXML_SCHEMATRON_ENTRY_RULE) {
+            identifier = entry->identifier;
+        }
+        entry->rule_identifier = identifier;
+    }
+}
+
 /* Reads, builds and compiles into *compiled (zeroed by the caller). */
 static sxml_status sxml_schematron_compile(const sxml_schematron_configuration *configuration,
                                            sxml_schematron *compiled) {
@@ -189,6 +202,7 @@ static sxml_status sxml_schematron_compile(const sxml_schematron_configuration *
     }
     if (status == SXML_STATUS_OK) {
         compiled->table = compilation.table;
+        link_rules(&compiled->table);
         memset(&compilation.table, 0, sizeof(compilation.table));
     }
     sxml_xslt_ast_destroy(compilation.ast);
@@ -579,6 +593,7 @@ static sxml_status deliver_item(schematron_validation *validation, sxml_item ite
             &table->diagnostics[table->references[entry->diagnostics.first_reference + diagnostic_index]];
         diagnostics[diagnostic_index] = (sxml_schematron_diagnostic){
             .diagnostic_id = sxml_schematron_table_text(table, annotation->identifier),
+            .role = sxml_schematron_table_text(table, annotation->role),
             .language = sxml_schematron_table_text(table, annotation->language),
             .text = text_at(texts, first_annotation_text + diagnostic_index)};
     }
@@ -615,6 +630,7 @@ static sxml_status deliver_item(schematron_validation *validation, sxml_item ite
         .language = sxml_schematron_table_text(table, entry->language),
         .test_text = is_rule ? no_text : sxml_schematron_table_text(table, entry->test),
         .context_text = sxml_schematron_table_text(table, entry->context),
+        .rule_id = sxml_schematron_table_text(table, entry->rule_identifier),
         .pattern_id = entry->pattern < table->pattern_count
                           ? sxml_schematron_table_text(table, table->patterns[entry->pattern].identifier)
                           : no_text,
@@ -821,6 +837,7 @@ sxml_status sxml_schematron_create_from_loaded(sxml_allocator allocator,
                                         .document_uris = loaded->document_uris,
                                         .document_count = loaded->document_count,
                                         .fired_rules_name = loaded->fired_rules_name};
+    link_rules(&new_schematron->table);
     loaded->stylesheet = NULL;
     memset(&loaded->table, 0, sizeof(loaded->table));
     loaded->document_uris = NULL;

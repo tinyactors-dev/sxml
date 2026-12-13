@@ -312,6 +312,11 @@ static void sxml_call_schema_find_type(void *memory) {
     frame->returned = sxml_schema_find_type(frame->schema, frame->type_name, frame->type);
 }
 
+static void sxml_call_schema_validate_node(void *memory) {
+    sxml_schema_validate_node_frame *frame = memory;
+    frame->returned = sxml_schema_validate_node(frame->schema, frame->request, frame->validated_node);
+}
+
 static void sxml_call_schema_validator_as_tree_builder(void *memory) {
     sxml_schema_validator_as_tree_builder_frame *frame = memory;
     frame->returned = sxml_schema_validator_as_tree_builder(frame->validator);
@@ -677,6 +682,7 @@ static const sxml_call_function sxml_call_functions[SXML_FUNCTION_COUNT] = {
     sxml_call_schema_create,
     sxml_call_schema_destroy,
     sxml_call_schema_find_type,
+    sxml_call_schema_validate_node,
     sxml_call_schema_validator_as_tree_builder,
     sxml_call_schema_validator_create,
     sxml_call_schema_validator_destroy,

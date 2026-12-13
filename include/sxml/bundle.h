@@ -209,6 +209,8 @@ typedef struct sxml_bundle_program_request {
     sxml_program_language language;
     /* Receives a static error of compiling a source entry; may be NULL. */
     sxml_error_record *error_record;
+    /* External variables for XPath source only. Images already declare theirs. */
+    sxml_variable_declaration_view variable_declarations;
 } sxml_bundle_program_request;
 
 /*

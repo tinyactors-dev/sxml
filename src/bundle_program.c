@@ -114,7 +114,8 @@ sxml_status sxml_bundle_program_create(sxml_allocator allocator,
                                     .processor = request->processor,
                                     .expression_text = entry.payload,
                                     .source_name = entry.info.uri,
-                                    .static_context = {.static_base_uri = base_uri},
+                                    .static_context = {.static_base_uri = base_uri,
+                                                       .variable_declarations = request->variable_declarations},
                                     .error_record = request->error_record},
                                 &made.expression);
         break;

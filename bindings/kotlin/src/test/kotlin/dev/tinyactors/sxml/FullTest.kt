@@ -419,6 +419,9 @@ val fullSuites = listOf(
                 assertEquals(Validity.VALID, schema.validate(document).validity)
                 assertEquals(Validity.INVALID, schema.validate("<unknown/>").validity)
                 assertEquals(Validity.NOT_KNOWN, schema.validate("<unknown/>", mode = ValidationMode.LAX).validity)
+                val unknown = processor.parse("<unknown/>")
+                assertEquals(Validity.NOT_KNOWN, schema.validate(unknown, mode = ValidationMode.LAX).validity)
+                assertEquals(Validity.INVALID, schema.validate(unknown).validity)
                 assertEquals(Validity.VALID, schema.validate("<unknown><x/></unknown>", type = "loose").validity)
                 assertThrowsMatching("no type of that name") { schema.validate("<x/>", type = "missing") }
                 assertEquals(Status.MALFORMED_INPUT, assertSxmlException { schema.validate("<x>") }.status)
@@ -576,9 +579,10 @@ val fullSuites = listOf(
                     """
                     <schema xmlns="http://purl.oclc.org/dsdl/schematron" queryBinding="xslt3">
                       <title>Order checks</title>
-                      <pattern><rule context="order">
-                        <assert test="@total > 0">positive total</assert>
+                      <pattern><rule id="order-rule" context="order">
+                        <assert id="positive" diagnostics="amount" test="@total > 0">positive total</assert>
                       </rule></pattern>
+                      <diagnostics><diagnostic id="amount" role="hint">Check total</diagnostic></diagnostics>
                     </schema>
                     """.trimIndent(),
                 )
@@ -599,6 +603,14 @@ val fullSuites = listOf(
                 assertEquals(false, validation.valid)
                 assertEquals("failed-assert", validation.findings.firstOrNull()?.kind)
                 assertEquals("@total > 0", validation.findings.firstOrNull()?.test)
+                val finding = validation.findings.single()
+                assertEquals("order-rule", finding.ruleId)
+                assertEquals("positive", finding.id)
+                assertEquals("order", finding.context)
+                assertEquals("/Q{}order[1]", finding.location)
+                assertEquals("positive total", finding.text)
+                assertEquals("hint", finding.diagnostics.single().role)
+                assertEquals(finding, schematron.validate("<order total=\"0\"/>", firedRules = true).findings.last())
                 assertEquals(ProgramLanguage.SCHEMATRON, loadedSchematron.inspectBytecode().language)
 
                 val streamedDisasm = java.io.ByteArrayOutputStream()
@@ -681,6 +693,7 @@ val fullSuites = listOf(
                                     mediaType = "application/exi",
                                     content = orderExi,
                                 ),
+                                BundleWriteEntry("total.xpath", "urn:app:total", BundleEntryKind.XPATH, text = "\$price - \$discount"),
                             ),
                         ),
                     )
@@ -693,7 +706,7 @@ val fullSuites = listOf(
                         assertEquals("urn:app:main.xq", inspected.info.entrypointUri)
                         assertEquals(ProgramLanguage.XQUERY, inspected.info.entrypointLanguage)
                         assertEquals(true, inspected.info.isCompressed)
-                        assertEquals(3, inspected.entries.size)
+                        assertEquals(4, inspected.entries.size)
                         assertEquals(false, inspected.entries[0].isLoaded)
                     }
 
@@ -712,6 +725,9 @@ val fullSuites = listOf(
                         }
                         runner.runBundle(archive).use { value ->
                             assertEquals("<invoice total=\"42\"/>", value.serialize())
+                        }
+                        runner.runBundle(bundle, "urn:app:total", variables = mapOf("discount" to 3, "price" to 45)).use {
+                            assertEquals("42", it.serialize())
                         }
                     }
                 } finally {

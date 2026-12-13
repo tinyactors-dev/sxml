@@ -585,6 +585,37 @@ static void test_validated_node_has_typed_value(sxml_test_state *state) {
     sxml_processor_destroy(processor);
 }
 
+static void test_validation_outcome(sxml_test_state *state) {
+    sxml_processor *processor = open_processor();
+    SXML_TEST_REQUIRE(state, processor != NULL);
+    sxml_schema *schema = compile(processor, misc_schema);
+    SXML_TEST_REQUIRE(state, schema != NULL);
+    report_log log = {0};
+    sxml_validation_outcome outcome = {0};
+    sxml_xml_parse_request input = {.input = TEXT("<unknown/>")};
+    const sxml_schema_validation_request request = {
+        .validation_mode = SXML_VALIDATION_MODE_LAX,
+        .governing_type = {.index = SXML_TYPE_NONE},
+        .report_sink = {.state = &log, .operations = &log_operations},
+        .parse_request = &input,
+        .outcome = &outcome};
+    sxml_item validated = {0};
+    SXML_TEST_REQUIRE(state, sxml_schema_validate_node(schema, &request, &validated) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, outcome.validity == SXML_VALIDITY_NOT_KNOWN && outcome.error_count == 0);
+    sxml_item_release(validated);
+
+    /* Incomplete input leaves the previous assessment alone. */
+    input.input = TEXT("<a>");
+    SXML_TEST_EXPECT(state, sxml_schema_validate_node(schema, &request, &validated) == SXML_STATUS_MALFORMED_INPUT);
+    SXML_TEST_EXPECT(state, outcome.validity == SXML_VALIDITY_NOT_KNOWN && outcome.error_count == 0);
+    input.input = TEXT("<a>5</a>");
+    SXML_TEST_EXPECT(state, sxml_schema_validate_node(schema, &request, &validated) == SXML_STATUS_DYNAMIC_ERROR);
+    SXML_TEST_EXPECT(state, outcome.validity == SXML_VALIDITY_INVALID && outcome.error_count == 1);
+    SXML_TEST_EXPECT(state, log.report_count == 1);
+    sxml_schema_destroy(schema);
+    sxml_processor_destroy(processor);
+}
+
 /* A default attribute and an element default enter the validated copy;
    whitespace in element-only content does not. */
 static void test_validated_copy_has_defaults(sxml_test_state *state) {
@@ -785,6 +816,7 @@ static const sxml_test_case schema_validate_test_cases[] = {
     {.name = "content_recovery", .function = test_content_recovery},
     {.name = "declarations_and_xsi", .function = test_declarations_and_xsi},
     {.name = "validated_node_has_typed_value", .function = test_validated_node_has_typed_value},
+    {.name = "validation_outcome", .function = test_validation_outcome},
     {.name = "validated_copy_has_defaults", .function = test_validated_copy_has_defaults},
     {.name = "validation_survives_every_allocation_failure",
      .function = test_validation_survives_every_allocation_failure},

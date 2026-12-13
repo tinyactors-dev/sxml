@@ -241,7 +241,8 @@ fun Processor.runBundle(
     }
     val index = bundle.findUri(target)
         ?: throw bundleFailure(CoreEnum.Status.INDEX_OUT_OF_RANGE, "bundle entry URI not found")
-    if (!bundle.entries[index].isLoaded) {
+    val entry = bundle.entries[index]
+    if (!entry.isLoaded) {
         throw bundleFailure(CoreEnum.Status.INVALID_ARGUMENT, "bundle entry payload is not loaded")
     }
     val previous = core.mountedBundle
@@ -258,6 +259,13 @@ fun Processor.runBundle(
                     processor = core.processor
                     this.bundle = opened
                     arena.put(this.entryUri, named)
+                    val language = if (named.isEmpty()) bundle.info.entrypointLanguage else ProgramLanguage.NONE
+                    val xpath = language == ProgramLanguage.XPATH ||
+                        (language == ProgramLanguage.NONE && entry.kind == BundleEntryKind.XPATH)
+                    if (xpath && entry.encoding != BundleEntryEncoding.SXMLC && variables.isNotEmpty()) {
+                        val names = variables.keys.map { core.internName(this@calling, it) }.toIntArray()
+                        core.declareVariables(arena, names, variableDeclarations)
+                    }
                     errorRecord = record.coreAddress
                 }.coreAddress
                 this.program = program.coreAddress

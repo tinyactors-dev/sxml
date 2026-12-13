@@ -540,7 +540,7 @@ SXML_EXPORT sxml_tree_builder sxml_schema_validator_as_tree_builder(
 SXML_NODISCARD SXML_EXPORT sxml_status sxml_schema_validator_get_outcome(
     const sxml_schema_validator *validator, sxml_validation_outcome *outcome);
 
-/* An existing node to validate. */
+/* An existing node or XML input to validate. */
 typedef struct sxml_schema_validation_request {
     /* A document, element or attribute node in the item heap of the
        schema's processor. Borrowed for the call. */
@@ -553,10 +553,16 @@ typedef struct sxml_schema_validation_request {
     sxml_schema_report_sink report_sink;
     /* Receives the first error; may be NULL. Borrowed for the call. */
     sxml_error_record *error_record;
+    /* When non-NULL, parse directly into the validator instead of copying
+       node. Uses the processor's XML limits. Borrowed for the call. */
+    const sxml_xml_parse_request *parse_request;
+    /* Optional. Receives validity (including NOT_KNOWN) and error count
+       on completed assessment, even when invalid. Untouched if interrupted. */
+    sxml_validation_outcome *outcome;
 } sxml_schema_validation_request;
 
 /*
- * Validates request->node and writes its validated copy, owned, to
+ * Validates request->node or request->parse_request and writes the result, owned, to
  * *validated_node: a new document, parentless element or parentless
  * attribute node in a new arena tree, built with the processor's tree
  * limits and destroyed when the last item referring to it is released.

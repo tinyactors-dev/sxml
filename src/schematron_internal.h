@@ -257,6 +257,8 @@ typedef struct sxml_schematron_reference_list {
  */
 typedef struct sxml_schematron_entry {
     sxml_schematron_entry_kind entry_kind;
+    /* Derived from table order, not stored in the program image. */
+    sxml_schematron_text rule_identifier;
     /* Bits SXML_SCHEMATRON_DYNAMIC_*. */
     uint32_t dynamic_mask;
     sxml_schematron_text identifier;
