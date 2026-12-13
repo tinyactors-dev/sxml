@@ -1,7 +1,7 @@
 #!/bin/sh
 # Check the health of committed HEAD: build a clean snapshot (no files from
-# the working tree) and run every preset's build and ctest, then the full
-# lint (tools/lint.sh). Unlike tools/private-build.sh it does not stop at
+# the working tree) and run every preset's build and ctest (the debug
+# preset's ctest runs the lint gates, D344). Unlike tools/private-build.sh it does not stop at
 # the first failure; it prints a summary line per step and exits non-zero
 # if any step failed.
 #
@@ -52,11 +52,6 @@ for preset in $presets; do
         record "$preset" ok
     fi
 done
-if tools/lint.sh >logs/lint.log 2>&1; then
-    record lint ok
-else
-    record lint "FAILED (logs/lint.log)"
-fi
 
 echo "$summary" | sed '1d'
 exit $failed

@@ -1,0 +1,31 @@
+<decision id="D344" status="accepted">
+  <title>Every test run checks the lint gates (owner)</title>
+  <summary>clang-tidy, the ast-grep rules and the call-cycle check are ctest tests of the debug preset, one clang-tidy test per translation unit; a missing tool fails, and the call-cycle allowlist is gone.</summary>
+  <body>
+    <p><recorded date="2026-12-13"/>, after <ref kind="decision" to="D343"/>.</p>
+    <p>The owner (2026-12-13): make the lint gates mandatory, then fix every finding. Until now <ref kind="decision" to="D17"/>'s gates ran only through <code>tools/lint.sh</code> before a release, and the code had drifted far from them.</p>
+    <list>
+      <item>
+        <p><code>cmake/SxmlLint.cmake</code> adds the gates as ctest tests labelled <code>lint</code>: <code>lint/ast-grep-rules</code> (the rule self-tests), <code>lint/ast-grep</code> (include/, src/, tests/ with the benchmarks, apps/, bindings/), <code>lint/clang-tidy/&lt;file&gt;</code> for each translation unit of the compile database, and <code>lint/call-cycles</code> (<ref kind="decision" to="D71"/>). One test per file lets ctest run clang-tidy in parallel with the other tests and names the file that fails.</p>
+      </item>
+      <item>
+        <p>A missing tool fails its test; nothing is skipped. The tools are pinned in <code>mise.toml</code>: <code>conda:clang-tools</code> and <code>conda:llvm-tools</code> at the version of the pinned clang. clang-tidy gets the compiler's resource directory, so a clang-tidy from another LLVM installation finds the compiler's own headers.</p>
+      </item>
+      <item>
+        <p><code>SXML_LINT</code> (on with the tests) adds them. The release, wasm, fuzz, msvc and Android presets turn it off: they would lint the same sources again, and the debug preset is the test run every change makes.</p>
+      </item>
+      <item>
+        <p>The vendored include directories (mpdecimal, tree-sitter) are <code>SYSTEM</code>, so neither the compiler's warnings nor clang-tidy report their headers (<ref kind="decision" to="D12"/>). clang-tidy still reports a macro definition in a system header, so mpdecimal.h's <code>MPD_UINT8_C</code> puts its argument in parentheses, a patch of the kind <ref kind="decision" to="D42"/> records.</p>
+      </item>
+      <item>
+        <p>The benchmarks under tests/bench/ build as projects of their own and are not in the compile database: ast-grep checks them, clang-tidy does not.</p>
+      </item>
+      <item>
+        <p><code>tools/call-cycles-allowlist.txt</code> is deleted: <ref kind="decision" to="D71"/> asked for it to shrink to empty, and a cycle now always fails.</p>
+      </item>
+      <item>
+        <p><code>tools/lint.sh</code> runs only the <code>lint</code> tests; the <code>lint</code> build preset and the <code>lint</code>, <code>lint-clang-tidy</code> and <code>lint-ast-grep</code> targets are removed.</p>
+      </item>
+    </list>
+  </body>
+</decision>

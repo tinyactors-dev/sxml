@@ -19555,6 +19555,43 @@ into core as D342 says (option 1 of the question).
   Kotlin first, then JavaScript, then Swift; the shim is deleted after the
   last.
 
+### D344. Every test run checks the lint gates (owner)
+
+**Summary**: clang-tidy, the ast-grep rules and the call-cycle check are ctest
+tests of the debug preset, one clang-tidy test per translation unit; a missing
+tool fails, and the call-cycle allowlist is gone.
+
+Recorded 2026-12-13, after D343.
+
+The owner (2026-12-13): make the lint gates mandatory, then fix every finding.
+Until now D17's gates ran only through `tools/lint.sh` before a release, and
+the code had drifted far from them.
+
+- `cmake/SxmlLint.cmake` adds the gates as ctest tests labelled `lint`:
+  `lint/ast-grep-rules` (the rule self-tests), `lint/ast-grep` (include/, src/,
+  tests/ with the benchmarks, apps/, bindings/), `lint/clang-tidy/<file>` for
+  each translation unit of the compile database, and `lint/call-cycles` (D71).
+  One test per file lets ctest run clang-tidy in parallel with the other tests
+  and names the file that fails.
+- A missing tool fails its test; nothing is skipped. The tools are pinned in
+  `mise.toml`: `conda:clang-tools` and `conda:llvm-tools` at the version of the
+  pinned clang. clang-tidy gets the compiler's resource directory, so a
+  clang-tidy from another LLVM installation finds the compiler's own headers.
+- `SXML_LINT` (on with the tests) adds them. The release, wasm, fuzz, msvc and
+  Android presets turn it off: they would lint the same sources again, and the
+  debug preset is the test run every change makes.
+- The vendored include directories (mpdecimal, tree-sitter) are `SYSTEM`, so
+  neither the compiler's warnings nor clang-tidy report their headers (D12).
+  clang-tidy still reports a macro definition in a system header, so
+  mpdecimal.h's `MPD_UINT8_C` puts its argument in parentheses, a patch of the
+  kind D42 records.
+- The benchmarks under tests/bench/ build as projects of their own and are not
+  in the compile database: ast-grep checks them, clang-tidy does not.
+- `tools/call-cycles-allowlist.txt` is deleted: D71 asked for it to shrink to
+  empty, and a cycle now always fails.
+- `tools/lint.sh` runs only the `lint` tests; the `lint` build preset and the
+  `lint`, `lint-clang-tidy` and `lint-ast-grep` targets are removed.
+
 ## Proposed
 
 - **Cheaper atomic string cells** (D322, perf-11; for a later perf packet

@@ -43,7 +43,7 @@ extern "C" {
   #include <stdint.h>
   #include <stdio.h>
   #include <stdlib.h>
-  #define MPD_UINT8_C(x) ((uint8_t)x)
+  #define MPD_UINT8_C(x) ((uint8_t)(x))
 #endif
 
 

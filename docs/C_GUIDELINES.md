@@ -316,8 +316,10 @@ thread safety.
 
 ## Enforcement
 
-Compiler, then linter, then structural search, then review. CI builds with the
-compiler and runs the tests; the rest runs before a release (D334).
+Compiler, then linter, then structural search, then review. Every test run of
+the debug preset builds with the compiler and runs the linters and the
+structural search as tests labelled `lint` (D344); `tools/lint.sh` runs only
+those.
 
 **Compiler flags** (Clang, D334): `-std=c17 -Wall -Wextra -Wpedantic -Werror
 -Wconversion -Wsign-conversion -Wshadow -Wstrict-prototypes
@@ -328,6 +330,9 @@ compiler and runs the tests; the rest runs before a release (D334).
 **ast-grep rules** for banned abbreviations, `malloc`/`free` outside the
 allocator module, pointer parameters without a length, and bare `bool`
 parameters.
+
+**Call cycles:** `tools/check-call-cycles.py` fails on any cycle in the call
+graph of src/ and apps/, also across files (D71).
 
 **Runtime checks:** AddressSanitizer and UndefinedBehaviorSanitizer on every
 test run; fuzzing of every parser entry point.

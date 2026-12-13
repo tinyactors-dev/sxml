@@ -330,10 +330,11 @@ typedef struct sxml_memory_view {
   </section>
   <section id="enforcement">
     <title>Enforcement</title>
-    <p>Compiler, then linter, then structural search, then review. CI builds with the compiler and runs the tests; the rest runs before a release (<ref kind="decision" to="D334"/>).</p>
+    <p>Compiler, then linter, then structural search, then review. Every test run of the debug preset builds with the compiler and runs the linters and the structural search as tests labelled <code>lint</code> (<ref kind="decision" to="D344"/>); <code>tools/lint.sh</code> runs only those.</p>
     <p><strong>Compiler flags</strong> (Clang, <ref kind="decision" to="D334"/>): <code>-std=c17 -Wall -Wextra -Wpedantic -Werror -Wconversion -Wsign-conversion -Wshadow -Wstrict-prototypes -Wmissing-prototypes -Wvla -Wswitch-enum -Wimplicit-fallthrough</code>.</p>
     <p><strong>clang-tidy:</strong> see <code>.clang-tidy</code>.</p>
     <p><strong>ast-grep rules</strong> for banned abbreviations, <code>malloc</code>/<code>free</code> outside the allocator module, pointer parameters without a length, and bare <code>bool</code> parameters.</p>
+    <p><strong>Call cycles:</strong> <code>tools/check-call-cycles.py</code> fails on any cycle in the call graph of src/ and apps/, also across files (<ref kind="decision" to="D71"/>).</p>
     <p><strong>Runtime checks:</strong> AddressSanitizer and UndefinedBehaviorSanitizer on every test run; fuzzing of every parser entry point.</p>
     <p><strong>Review rubric:</strong> names spelled out and in the glossary; at most three parameters with meaningful groups; ownership and units stated in the header; failure behaviour defined; no exception without a written reason.</p>
   </section>

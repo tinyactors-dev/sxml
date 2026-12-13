@@ -6,8 +6,10 @@
 # TREE_SITTER_FEATURE_WASM stays undefined: grammars are compiled in, never
 # loaded as WebAssembly at run time.
 add_library(sxml_tree_sitter STATIC tree-sitter/lib/src/lib.c)
+# SYSTEM: sxml's warnings and clang-tidy leave vendored headers alone (D12).
+target_include_directories(sxml_tree_sitter SYSTEM
+    PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/tree-sitter/lib/include")
 target_include_directories(sxml_tree_sitter
-    PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/tree-sitter/lib/include"
     PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tree-sitter/lib/src")
 # Same feature macros as the upstream Makefile; the runtime uses POSIX
 # functions such as fdopen.

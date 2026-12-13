@@ -1,6 +1,0 @@
-# Functions allowed in call-graph cycles: TEMPORARY (D71).
-# tools/check-call-cycles.py fails on any call cycle in src/ or apps/ unless
-# every function of the cycle is listed here, and on any entry that is in no
-# cycle any more. These are the recursive walks that D71 has rewritten as
-# loops over explicit stacks; whoever removes one deletes its lines.
-# This file must become empty, then the allowlist goes away.

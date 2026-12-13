@@ -12,13 +12,10 @@ strongly connected components of its call graph
 files. Calls through function pointers are not in the call graph:
 review still checks those (D71).
 
-A cycle whose functions are all listed in tools/call-cycles-allowlist.txt is
-reported but allowed; the list is temporary (D71) and must shrink to empty.
-An allowlist entry that is in no cycle any more is an error too, so the list
-is emptied as the code is fixed.
-
+Every test run runs it as the ctest lint/call-cycles (cmake/SxmlLint.cmake).
 Usage: tools/check-call-cycles.py [BUILD-DIRECTORY]   (default build/debug)
-Needs: python3, clang, llvm-link and opt (Debian/Ubuntu package `llvm`).
+Needs: python3, clang, llvm-link, llvm-nm and opt (the pinned conda:llvm-tools
+in mise.toml).
 """
 import concurrent.futures
 import json
@@ -30,7 +27,6 @@ import subprocess
 import sys
 
 REPOSITORY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ALLOWLIST_PATH = os.path.join(REPOSITORY_ROOT, "tools", "call-cycles-allowlist.txt")
 PROJECT_DIRECTORIES = ("src", "apps", os.path.join("tests", "qt4", "driver"))
 DRIVER_DIRECTORY = os.path.join("tests", "qt4", "driver")
 
@@ -48,11 +44,11 @@ def program_groups(sources):
 
 
 def find_tool(name):
-    for candidate in (name, name + "-18", name + "-19", name + "-20", name + "-17"):
+    for candidate in (name + "-22", name):
         path = shutil.which(candidate)
         if path:
             return path
-    sys.exit(f"check-call-cycles: {name} not found (install the llvm package)")
+    sys.exit(f"check-call-cycles: {name} not found (the pinned conda:llvm-tools in mise.toml)")
 
 
 def is_project_file(path):
@@ -144,16 +140,6 @@ def find_cycles(bitcode_files, output_directory, program):
     return cycles
 
 
-def read_allowlist():
-    allowed = set()
-    with open(ALLOWLIST_PATH) as handle:
-        for line in handle:
-            line = line.split("#", 1)[0].strip()
-            if line:
-                allowed.add(line)
-    return allowed
-
-
 def main():
     build_directory = os.path.abspath(
         sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPOSITORY_ROOT, "build", "debug"))
@@ -167,27 +153,15 @@ def main():
             if cycle not in cycles:
                 cycles.append(cycle)
     files_of = defining_files(bitcode_files, find_tool("llvm-nm"))
-    allowed = read_allowlist()
 
-    failed = False
-    in_cycles = set()
     for cycle in cycles:
-        in_cycles.update(cycle)
-        is_allowed = all(name in allowed for name in cycle)
         sources = sorted({source for name in cycle for source in files_of.get(name, ())})
-        label = "allowed (temporary, D71)" if is_allowed else "error"
-        print(f"check-call-cycles: {label}: call cycle among these functions of {', '.join(sources)}: "
+        print(f"check-call-cycles: error: call cycle among these functions of {', '.join(sources)}: "
               f"{', '.join(cycle)}")
-        failed = failed or not is_allowed
-    for name in sorted(allowed - in_cycles):
-        print(f"check-call-cycles: error: {name} is in no call cycle any more; "
-              f"remove it from tools/call-cycles-allowlist.txt")
-        failed = True
-    if failed:
+    if cycles:
         print("check-call-cycles: project code must not recurse (D71)")
         return 1
-    print(f"check-call-cycles: {len(bitcode_files)} files, "
-          f"{len(cycles)} allowed cycles")
+    print(f"check-call-cycles: {len(bitcode_files)} files, no call cycles")
     return 0
 
 

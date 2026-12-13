@@ -28,8 +28,10 @@ add_library(sxml_mpdecimal STATIC
     libmpdec/transpose.c)
 # mpalloc.c reads the sxml_allocator type from include/sxml/memory.h; it
 # calls no sxml function, so libmpdec does not depend on the sxml library.
+# SYSTEM: sxml's warnings and clang-tidy leave vendored headers alone (D12).
+target_include_directories(sxml_mpdecimal SYSTEM
+    PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/libmpdec")
 target_include_directories(sxml_mpdecimal
-    PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/libmpdec"
     PRIVATE "${PROJECT_SOURCE_DIR}/include")
 # LIBMPDEC_SXML_BUILD makes mpdecimal.h define the build configuration
 # (CONFIG_64 or CONFIG_32, ANSI); NDEBUG keeps libmpdec's assert calls out

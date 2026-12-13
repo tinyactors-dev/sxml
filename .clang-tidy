@@ -1,4 +1,5 @@
-# Enforces docs/C_GUIDELINES.md. Every warning is an error in CI.
+# Enforces docs/C_GUIDELINES.md. Every warning is an error; every test run
+# checks it (cmake/SxmlLint.cmake).
 Checks: >
   -*,
   bugprone-*,

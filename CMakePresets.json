@@ -27,7 +27,8 @@
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_C_COMPILER": "clang",
-        "CMAKE_BUILD_TYPE": "Release"
+        "CMAKE_BUILD_TYPE": "Release",
+        "SXML_LINT": "OFF"
       }
     },
     {
@@ -35,6 +36,7 @@
       "displayName": "MSVC, Visual Studio generator (Windows)",
       "binaryDir": "${sourceDir}/build/${presetName}",
       "generator": "Visual Studio 17 2022",
+      "cacheVariables": { "SXML_LINT": "OFF" },
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
     },
     {
@@ -43,7 +45,8 @@
       "inherits": "base",
       "toolchainFile": "${sourceDir}/cmake/wasi-sdk.cmake",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "MinSizeRel"
+        "CMAKE_BUILD_TYPE": "MinSizeRel",
+        "SXML_LINT": "OFF"
       }
     },
     {
@@ -53,7 +56,8 @@
       "toolchainFile": "$env{ANDROID_NDK_HOME}/build/cmake/android.toolchain.cmake",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "MinSizeRel",
-        "ANDROID_PLATFORM": "android-24"
+        "ANDROID_PLATFORM": "android-24",
+        "SXML_LINT": "OFF"
       }
     },
     {
@@ -90,7 +94,8 @@
         "CMAKE_C_FLAGS": "-fsanitize=fuzzer-no-link",
         "SXML_ENABLE_SANITIZERS": "ON",
         "SXML_BUILD_FUZZERS": "ON",
-        "SXML_BUILD_APPS": "OFF"
+        "SXML_BUILD_APPS": "OFF",
+        "SXML_LINT": "OFF"
       }
     }
   ],
@@ -103,8 +108,7 @@
     { "name": "android-arm64-v8a", "configurePreset": "android-arm64-v8a" },
     { "name": "android-armeabi-v7a", "configurePreset": "android-armeabi-v7a" },
     { "name": "android-x86_64", "configurePreset": "android-x86_64" },
-    { "name": "android-x86", "configurePreset": "android-x86" },
-    { "name": "lint", "configurePreset": "debug", "targets": ["lint"] }
+    { "name": "android-x86", "configurePreset": "android-x86" }
   ],
   "testPresets": [
     {
