@@ -50,6 +50,13 @@ static void compare_output(const sxml_call_target *target, uint32_t callback, vo
     write->returned = SXML_STATUS_OK;
 }
 
+/* An upcall that answers nothing, as when the binding's callback threw. */
+static void ignore_callback(const sxml_call_target *target, uint32_t callback, void *frame) {
+    (void)target;
+    (void)callback;
+    (void)frame;
+}
+
 static void test_spike_path_runs_through_frames(sxml_test_state *state) {
     sxml_default_allocator_frame allocator = {0};
     SXML_TEST_REQUIRE(state, call_function(SXML_FUNCTION_DEFAULT_ALLOCATOR, &allocator));
@@ -126,6 +133,12 @@ static void test_spike_path_runs_through_frames(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, serialize.returned == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, !expected.differs && expected.write_count > 0 &&
                                 expected.matched_byte_count == expected.text.byte_count);
+
+    /* A callback the binding does not answer fails the call. */
+    sxml_call_target silent = {.upcall = ignore_callback};
+    serialize.output_stream = (sxml_output_stream){.state = &silent, .operations = operations};
+    SXML_TEST_REQUIRE(state, call_function(SXML_FUNCTION_SERIALIZE_SEQUENCE, &serialize));
+    SXML_TEST_EXPECT(state, serialize.returned != SXML_STATUS_OK);
 
     sxml_output_buffer_destroy_frame drop_buffer = {.output_buffer = buffer};
     SXML_TEST_EXPECT(state, call_function(SXML_FUNCTION_OUTPUT_BUFFER_DESTROY, &drop_buffer));

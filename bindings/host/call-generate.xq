@@ -22,7 +22,7 @@
    header of include/sxml/. The JVM's table is x86_64's, and generation
    fails where aarch64 differs.
 
-   --param=target=c-header | c-source | kotlin-layout | typescript-layout :)
+   --param=target=c-header | c-source | kotlin-core | typescript-core :)
 declare default element namespace "https://www.tinyactors.dev/ns/sxml/api";
 declare option Q{http://www.w3.org/2010/xslt-xquery-serialization}method "text";
 declare variable $target external;
@@ -126,7 +126,8 @@ declare function local:header() as xs:string {
     '};',
     '',
     '/* One callback: the arguments in parameter order, then the value the',
-    '   binding returns. */',
+    '   binding returns. A status starts as SXML_STATUS_INPUT_OUTPUT_FAILED,',
+    '   so a callback the binding does not answer fails. */',
     for $field in $callbacks
     let $returns := local:callback-returns($field)
     return (
@@ -211,7 +212,8 @@ declare function local:source() as xs:string {
       'static ' || local:declarator($returns, 'sxml_call_' || local:callback-name($field)) || '(' ||
         string-join($field/param ! local:declarator(@c-type, @name), ', ') || ') {',
       '    ' || local:callback-frame($field) || ' frame = {' ||
-        string-join($field/param ! ('.' || @name || ' = ' || @name), ', ') || '};',
+        string-join(($field/param ! ('.' || @name || ' = ' || @name),
+          if ($returns = 'sxml_status') then '.returned = SXML_STATUS_INPUT_OUTPUT_FAILED' else ()), ', ') || '};',
       '    const sxml_call_target *target = ' || $state/@name || ';',
       '    target->upcall(target, SXML_CALLBACK_' || upper-case(local:callback-name($field)) || ', &amp;frame);',
       if ($returns ne 'void') then '    return frame.returned;' else (),
@@ -244,6 +246,7 @@ declare function local:laid-out() as map(*)* {
   let $names := (
     $functions ! local:frame(.),
     $callbacks ! local:callback-frame(.),
+    'sxml_call_target',
     sort($core/(struct, counted, interface-operations)[empty(@seeded)]/@type ! string(.)))
   for $name in $names
   let $type := ($types[?name = $name])[1]
@@ -275,7 +278,100 @@ declare function local:function-constant($f as element(function)) as xs:string {
   upper-case(substring-after($f/@name, 'sxml_'))
 };
 
-declare function local:kotlin-layout() as xs:string {
+(: The fields of a laid-out type, as api.xml declares them: a frame's are its
+   function's or callback's parameters and returned value. Each is a map of
+   name and C type. :)
+declare function local:declared-fields($name as xs:string) as map(*)* {
+  let $function := $functions[local:frame(.) = $name]
+  let $callback := $callbacks[local:callback-frame(.) = $name]
+  return
+    if ($function) then (
+      $function/param ! map { 'name': string(@name), 'c-type': string(@c-type) },
+      if ($function/@returns ne 'void') then map { 'name': 'returned', 'c-type': string($function/@returns) } else ())
+    else if ($name = 'sxml_call_target') then
+      ('upcall', 'runtime', 'object') ! map { 'name': ., 'c-type': 'void *' }
+    else if ($callback) then (
+      $callback/param ! map { 'name': string(@name), 'c-type': string(@c-type) },
+      if (local:callback-returns($callback) ne 'void')
+      then map { 'name': 'returned', 'c-type': local:callback-returns($callback) } else ())
+    else $core/*[@type = $name][empty(@seeded)]/field ! map {
+      'name': string(@name), 'c-type': string(@c-type), 'opaque': @crossing = 'opaque-bits' }
+};
+
+(: How a binding reads a field of C type c-type: pointer, bool, u8, u16, u32,
+   u64, size, enum or struct (another laid-out type); opaque bits are not
+   read, only copied with the struct that holds them. :)
+declare function local:kind($c-type as xs:string, $laid-out as xs:string*) as xs:string {
+  let $type := normalize-space(replace($c-type, '^const ', ''))
+  return
+    if (ends-with($type, '*') or contains($type, '(*)')) then 'pointer'
+    else if ($type = '_Bool') then 'bool'
+    else if ($type = 'uint8_t') then 'u8'
+    else if ($type = 'uint16_t') then 'u16'
+    else if ($type = 'uint32_t') then 'u32'
+    else if ($type = 'uint64_t') then 'u64'
+    else if ($type = 'size_t') then 'size'
+    else if ($type = $core/enum-type/@type) then 'enum'
+    else if ($type = $laid-out) then 'struct'
+    else error(QName('', 'CALL'), 'no accessor for C type ' || $c-type)
+};
+
+(: Every laid-out type with its fields, kinds and layout on target. :)
+declare function local:accessors($target as xs:string) as map(*)* {
+  let $types := local:laid-out()
+  let $names := $types ! ?name
+  for $type in $types
+  let $layout := $type?layout($target)
+  return map {
+    'name': $type?name,
+    'size': $layout?size,
+    'align': $layout?align,
+    'function': $functions[local:frame(.) = $type?name],
+    'fields': array {
+      for $field in local:declared-fields($type?name)[not(?opaque)]
+      let $type-name := normalize-space(replace($field?c-type, '^const ', ''))
+      return map {
+        'name': $field?name,
+        'kind': local:kind($field?c-type, $names),
+        'type': $type-name,
+        'offset': $layout?offsets($field?name) } } }
+};
+
+declare function local:camel($name as xs:string) as xs:string {
+  let $words := tokenize($name, '_')
+  return string-join(($words[1], subsequence($words, 2) ! (upper-case(substring(., 1, 1)) || substring(., 2))))
+};
+
+declare variable $kotlin-keywords := ('as', 'break', 'class', 'continue', 'do', 'else', 'false', 'for',
+  'fun', 'if', 'in', 'interface', 'is', 'null', 'object', 'package', 'return', 'super', 'this',
+  'throw', 'true', 'try', 'typealias', 'typeof', 'val', 'var', 'when', 'while');
+
+declare function local:kotlin-property($name as xs:string) as xs:string {
+  let $camel := local:camel($name)
+  return if ($camel = $kotlin-keywords) then codepoints-to-string(96) || $camel || codepoints-to-string(96) else $camel
+};
+
+(: A Kotlin property over a field at offset of a struct. :)
+declare function local:kotlin-field($field as map(*)) as xs:string {
+  let $name := local:kotlin-property($field?name)
+  let $at := string($field?offset)
+  return switch ($field?kind)
+    case 'pointer' case 'u64' case 'size' return
+      '        var ' || $name || ': Long get() = getLong(' || $at || '); set(value) { putLong(' || $at || ', value) }'
+    case 'u32' case 'enum' return
+      '        var ' || $name || ': Int get() = getInt(' || $at || '); set(value) { putInt(' || $at || ', value) }'
+    case 'u16' return
+      '        var ' || $name || ': Int get() = getShort(' || $at || ').toInt() and 0xffff; set(value) { putShort(' || $at || ', value.toShort()) }'
+    case 'u8' return
+      '        var ' || $name || ': Int get() = getByte(' || $at || ').toInt() and 0xff; set(value) { putByte(' || $at || ', value.toByte()) }'
+    case 'bool' return
+      '        var ' || $name || ': Boolean get() = getByte(' || $at || ') != 0.toByte(); set(value) { putByte(' || $at || ', if (value) 1 else 0) }'
+    default return
+      '        val ' || $name || ': ' || local:pascal($field?type) || ' get() = ' || local:pascal($field?type) ||
+        '(coreBlock, coreOffset + ' || $at || ')'
+};
+
+declare function local:kotlin-core() as xs:string {
   string-join((
     '// Generated by bindings/host/call-generate.xq from bindings/host/api.xml',
     '// and clang' || codepoints-to-string(8217) || 's layouts (D342); do not edit.',
@@ -287,6 +383,18 @@ declare function local:kotlin-layout() as xs:string {
     return '    const val ' || local:function-constant($f) || ': Int = ' || ($i - 1),
     '}',
     '',
+    '/** The numbers of the callbacks an upcall answers. */',
+    'internal object CoreCallback {',
+    for $field at $i in $callbacks
+    return '    const val ' || upper-case(local:callback-name($field)) || ': Int = ' || ($i - 1),
+    '}',
+    '',
+    '/** The numbers of the operations tables sxml_call_operations gives. */',
+    'internal object CoreOperations {',
+    for $entry at $i in $operations
+    return '    const val ' || local:operations-constant($entry) || ': Int = ' || ($i - 1),
+    '}',
+    '',
     '/** The values of core' || codepoints-to-string(8217) || 's enums. */',
     'internal object CoreEnum {',
     for $enum in local:enums()
@@ -296,34 +404,72 @@ declare function local:kotlin-layout() as xs:string {
       '    }'),
     '}',
     '',
-    '/** Sizes and field offsets, in bytes, on 64-bit targets. */',
-    'internal object CoreLayout {',
-    for $type in local:laid-out()
-    let $layout := $type?layout?x86_64
+    '/**',
+    ' * The frames and structs a call fills, each a view of its fields in a',
+    ' * CoreBlock, laid out as on 64-bit targets.',
+    ' */',
+    'internal object Core {',
+    for $type in local:laid-out()[not(deep-equal(?layout?x86_64, ?layout?aarch64))]
+    return error(QName('', 'CALL'), $type?name || ' is laid out differently on aarch64'),
+    for $type in local:accessors('x86_64')
+    let $class := local:pascal($type?name)
     return (
-      if (not(deep-equal($layout, $type?layout?aarch64)))
-      then error(QName('', 'CALL'), $type?name || ' is laid out differently on aarch64')
-      else (),
-      '    object ' || local:pascal($type?name) || ' {',
-      (: Named after C's operators, so that no field's name collides. :)
-      '        const val SIZE_OF: Long = ' || $layout?size,
-      '        const val ALIGN_OF: Long = ' || $layout?align,
-      for $field in $type?fields?*[map:contains($layout?offsets, ?name)]
-      return '        const val ' || upper-case($field?name) || ': Long = ' || $layout?offsets($field?name),
-      '    }'),
+      '    /** ' || $type?name || '. */',
+      '    class ' || $class || '(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, ' ||
+        $type?size || (if (exists($type?function)) then ', CoreFunction.' || local:function-constant($type?function) else '') || ') {',
+      $type?fields?* ! local:kotlin-field(.),
+      '        companion object : CoreType<' || $class || '>(' || $type?size || ', ' || $type?align || ', ::' || $class || ')',
+      '    }',
+      ''),
     '}',
     ''), $nl)
 };
 
-declare function local:typescript-layout() as xs:string {
+(: A TypeScript accessor over a field at offset of a struct, in wasm32
+   memory: pointers and sizes are 32 bits. :)
+declare function local:typescript-field($field as map(*)) as xs:string* {
+  let $name := local:camel($field?name)
+  let $at := string($field?offset)
+  let $scalar := map {
+    'pointer': ('number', 'Uint32'), 'size': ('number', 'Uint32'), 'u32': ('number', 'Uint32'),
+    'enum': ('number', 'Int32'), 'u16': ('number', 'Uint16'), 'u8': ('number', 'Uint8'),
+    'u64': ('bigint', 'BigUint64') }
+  return
+    if ($field?kind = 'bool') then (
+      '  get ' || $name || '(): boolean { return this.view().getUint8(this.address + ' || $at || ') !== 0; }',
+      '  set ' || $name || '(value: boolean) { this.view().setUint8(this.address + ' || $at || ', value ? 1 : 0); }')
+    else if ($field?kind = 'struct') then
+      '  get ' || $name || '(): ' || local:pascal($field?type) || ' { return new ' || local:pascal($field?type) ||
+        '(this.memory, this.address + ' || $at || '); }'
+    else
+      let $type := $scalar($field?kind)
+      return (
+        '  get ' || $name || '(): ' || $type[1] || ' { return this.view().get' || $type[2] || '(this.address + ' || $at || ', true); }',
+        '  set ' || $name || '(value: ' || $type[1] || ') { this.view().set' || $type[2] || '(this.address + ' || $at || ', value, true); }')
+};
+
+declare function local:typescript-core() as xs:string {
   string-join((
     '// Generated by bindings/host/call-generate.xq from bindings/host/api.xml',
     '// and clang' || codepoints-to-string(8217) || 's layouts (D342); do not edit.',
+    'import { CoreStruct } from ' || codepoints-to-string(39) || './core.ts' || codepoints-to-string(39) || ';',
     '',
     '/** The numbers of the core functions sxml_call runs. */',
     'export const CORE_FUNCTION = {',
     for $f at $i in $functions
     return '  ' || local:function-constant($f) || ': ' || ($i - 1) || ',',
+    '} as const;',
+    '',
+    '/** The numbers of the callbacks an upcall answers. */',
+    'export const CORE_CALLBACK = {',
+    for $field at $i in $callbacks
+    return '  ' || upper-case(local:callback-name($field)) || ': ' || ($i - 1) || ',',
+    '} as const;',
+    '',
+    '/** The numbers of the operations tables sxml_call_operations gives. */',
+    'export const CORE_OPERATIONS = {',
+    for $entry at $i in $operations
+    return '  ' || local:operations-constant($entry) || ': ' || ($i - 1) || ',',
     '} as const;',
     '',
     '/** The values of core' || codepoints-to-string(8217) || 's enums. */',
@@ -335,29 +481,31 @@ declare function local:typescript-layout() as xs:string {
       '  },'),
     '} as const;',
     '',
-    '/** Sizes and field offsets, in bytes, in wasm32 memory. */',
-    'export const CORE_LAYOUT = {',
-    for $type in local:laid-out()
-    let $layout := $type?layout?wasm32
+    (: The frames and structs a call fills, as views of wasm32 memory. :)
+    for $type in local:accessors('wasm32')
+    let $class := local:pascal($type?name)
     return (
-      '  ' || $type?name || ': {',
-      '    size: ' || $layout?size || ',',
-      '    alignment: ' || $layout?align || ',',
-      '    offsets: {',
-      for $field in $type?fields?*[map:contains($layout?offsets, ?name)]
-      return '      ' || $field?name || ': ' || $layout?offsets($field?name) || ',',
-      '    },',
-      '  },'),
-    '} as const;',
+      '/** ' || $type?name || '. */',
+      'export class ' || $class || ' extends CoreStruct {',
+      '  static readonly sizeOf = ' || $type?size || ';',
+      '  static readonly alignOf = ' || $type?align || ';',
+      if (exists($type?function))
+      then '  static readonly coreFunction = CORE_FUNCTION.' || local:function-constant($type?function) || ';'
+      else (),
+      $type?fields?* ! local:typescript-field(.),
+      '}',
+      ''),
     ''), $nl)
 };
 
 switch ($target)
   case 'c-header' return local:header()
   case 'c-source' return local:source()
-  case 'kotlin-layout' return local:kotlin-layout()
-  case 'typescript-layout' return local:typescript-layout()
+  case 'kotlin-core' return local:kotlin-core()
+  case 'typescript-core' return local:typescript-core()
   default return error(QName('', 'CALL'), 'unknown target ' || $target)
+
+
 
 
 

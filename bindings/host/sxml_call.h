@@ -209,7 +209,8 @@ enum {
 };
 
 /* One callback: the arguments in parameter order, then the value the
-   binding returns. */
+   binding returns. A status starts as SXML_STATUS_INPUT_OUTPUT_FAILED,
+   so a callback the binding does not answer fails. */
 typedef struct sxml_allocator_operations_allocate_frame {
     void *state;
     sxml_allocation_request request;

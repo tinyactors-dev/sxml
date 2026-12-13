@@ -155,9 +155,9 @@ try {
   targets.push(
     { name: 'c-header', path: 'bindings/host/sxml_call.h', extra: [], script: callScript },
     { name: 'c-source', path: 'bindings/host/sxml_call.c', extra: [], script: callScript },
-    { name: 'kotlin-layout', path: 'bindings/kotlin/src/main/kotlin/dev/tinyactors/sxml/CoreLayout.kt',
+    { name: 'kotlin-core', path: 'bindings/kotlin/src/main/kotlin/dev/tinyactors/sxml/CoreTypes.kt',
       extra: ['--allow-file-access', layoutsParam], script: callScript },
-    { name: 'typescript-layout', path: 'bindings/javascript/src/core-layout.ts',
+    { name: 'typescript-core', path: 'bindings/javascript/src/core-types.ts',
       extra: ['--allow-file-access', layoutsParam], script: callScript },
   );
 

@@ -19,6 +19,14 @@ JNIEXPORT jlong JNICALL Java_dev_tinyactors_sxml_Native_coreAddress(JNIEnv *envi
 JNIEXPORT jobject JNICALL Java_dev_tinyactors_sxml_Native_coreView(JNIEnv *environment,
                                                                    jclass owner, jlong address,
                                                                    jlong byte_count);
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_coreTarget(JNIEnv *environment, jclass owner,
+                                                                  jlong target, jobject callbacks);
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_coreTargetRelease(JNIEnv *environment,
+                                                                         jclass owner,
+                                                                         jlong target);
+JNIEXPORT jlong JNICALL Java_dev_tinyactors_sxml_Native_coreOperations(JNIEnv *environment,
+                                                                       jclass owner,
+                                                                       jint operations);
 
 /* Runs core function number function on the frame at frame. Returns
    sxml_call's status; the function's own is in the frame. */
@@ -37,6 +45,70 @@ JNIEXPORT jlong JNICALL Java_dev_tinyactors_sxml_Native_coreAddress(JNIEnv *envi
                                                                     jclass owner, jobject buffer) {
     (void)owner;
     return (jlong)(intptr_t)(*environment)->GetDirectBufferAddress(environment, buffer);
+}
+
+/* Runs a callback core made through a target coreTarget filled: calls
+   answer(callback, frame) of the Kotlin object it holds, on the calling
+   thread's environment, found through the target's JVM. While a JVM
+   exception is pending it makes no JNI call; the callback then stays
+   unanswered and fails. */
+static void sxml_kotlin_upcall(const sxml_call_target *target, uint32_t callback, void *frame) {
+    JavaVM *machine = target->runtime;
+    JNIEnv *environment = NULL;
+    if ((*machine)->GetEnv(machine, (void **)&environment, JNI_VERSION_1_6) != JNI_OK ||
+        (*environment)->ExceptionCheck(environment)) {
+        return;
+    }
+    jobject callbacks = target->object;
+    jclass callbacks_class = (*environment)->GetObjectClass(environment, callbacks);
+    jmethodID answer = (*environment)->GetMethodID(environment, callbacks_class, "answer", "(IJ)V");
+    (*environment)->DeleteLocalRef(environment, callbacks_class);
+    if (answer != NULL) {
+        (*environment)->CallVoidMethod(environment, callbacks, answer, (jint)callback,
+                                       (jlong)(intptr_t)frame);
+    }
+}
+
+/* Fills the sxml_call_target at target: its upcall, this JVM and a global
+   reference to callbacks. */
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_coreTarget(JNIEnv *environment, jclass owner,
+                                                                  jlong target,
+                                                                  jobject callbacks) {
+    (void)owner;
+    sxml_call_target *filled = (sxml_call_target *)(intptr_t)target;
+    JavaVM *machine = NULL;
+    if ((*environment)->GetJavaVM(environment, &machine) != JNI_OK) {
+        return;
+    }
+    *filled = (sxml_call_target){.upcall = sxml_kotlin_upcall,
+                                 .runtime = machine,
+                                 .object = (*environment)->NewGlobalRef(environment, callbacks)};
+}
+
+/* Drops the global reference coreTarget took. */
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_coreTargetRelease(JNIEnv *environment,
+                                                                         jclass owner,
+                                                                         jlong target) {
+    (void)owner;
+    sxml_call_target *filled = (sxml_call_target *)(intptr_t)target;
+    if (filled->object != NULL) {
+        (*environment)->DeleteGlobalRef(environment, filled->object);
+        filled->object = NULL;
+    }
+}
+
+/* The address of the operations table numbered operations; 0 for a number
+   out of range. */
+JNIEXPORT jlong JNICALL Java_dev_tinyactors_sxml_Native_coreOperations(JNIEnv *environment,
+                                                                       jclass owner,
+                                                                       jint operations) {
+    (void)environment;
+    (void)owner;
+    const void *table = NULL;
+    if (operations < 0 || sxml_call_operations((uint32_t)operations, &table) != SXML_STATUS_OK) {
+        return 0;
+    }
+    return (jlong)(intptr_t)table;
 }
 
 /* A direct buffer over byte_count bytes at address, which Kotlin reads

@@ -426,6 +426,17 @@ internal object Native {
     /** A direct buffer over [byteCount] bytes core keeps valid at [address]. */
     @JvmStatic external fun coreView(address: Long, byteCount: Long): java.nio.ByteBuffer
 
+    /** Fills the sxml_call_target at [target] so that its callbacks run
+     *  [callbacks], which it holds by a global reference until
+     *  [coreTargetRelease]. */
+    @JvmStatic external fun coreTarget(target: Long, callbacks: CoreCallbacks)
+
+    /** Drops the reference [coreTarget] took. */
+    @JvmStatic external fun coreTargetRelease(target: Long)
+
+    /** The address of the operations table numbered [operations] (CoreOperations). */
+    @JvmStatic external fun coreOperations(operations: Int): Long
+
     @JvmStatic external fun processorCreate(request: ProcessorRequest)
 
     @JvmStatic external fun processorDestroy(request: ProcessorRequest)
