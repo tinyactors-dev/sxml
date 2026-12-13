@@ -57,6 +57,8 @@ declare function local:crossing($what as xs:string, $c-type as xs:string, $node 
       $what || ': crossing counted needs a counted value, not ' || $c-type
     else if ($crossing ne 'counted' and not($pointer) and $base = $core/counted/@type) then
       $what || ': a counted value crosses as counted, not ' || $crossing
+    else if ($crossing = 'union' and not(starts-with(normalize-space($c-type), 'union'))) then
+      $what || ': crossing union needs a union type, not ' || $c-type
     else if ($crossing = 'struct' and not($base = $core/(struct, interface-operations)/@type)) then
       $what || ': crossing struct needs a struct type, not ' || $c-type
     else if (empty($node/ancestor::*/@seeded) and $crossing = ('counted', 'handle', 'out') and empty($node/@ownership)) then
@@ -114,6 +116,12 @@ let $differences := (
             $what || ': a <result> is needed exactly when it returns a value' else (),
           for $p in $field/param return local:crossing($what || '(' || $p/@name || ')', $p/@c-type, $p),
           for $r in $field/result return local:crossing($what || ' result', string($signature?returns), $r)
+        ) else (),
+        (: A union states its members as a struct states its fields. :)
+        if ($field/@crossing = 'union') then (
+          local:compare($what || ' members', $field/member ! (@name || ': ' || @c-type),
+            $signature?members?* ! (?name || ': ' || ?type)),
+          for $m in $field/member return local:crossing($what || '.' || $m/@name, $m/@c-type, $m)
         ) else ()
       )
     ) else ()
@@ -124,6 +132,7 @@ return if (empty($differences)) then
   count($core/(* except function)) || ' types, ' || count($core/*[empty(@seeded)]) || ' reviewed)&#10;'
 else error(QName('', 'API'), 'api.xml <core> differs from include/sxml/:&#10;  ' ||
   string-join($differences, '&#10;  '))
+
 
 
 

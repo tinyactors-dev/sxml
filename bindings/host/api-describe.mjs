@@ -227,6 +227,22 @@ function describeField(field) {
   return signature ? { ...entry, ...signature } : entry;
 }
 
+// The fields of a record. A field of an unnamed union or struct type, as
+// sxml_atomic_datum's datum_details, lists that record's fields as its
+// members: Clang declares the record just before the field.
+function describeFields(record) {
+  const inner = record.inner ?? [];
+  return inner.flatMap((child, index) => {
+    if (child.kind !== 'FieldDecl') return [];
+    const field = describeField(child);
+    const previous = inner[index - 1];
+    if (/^(union|struct) \(unnamed/.test(field.type) && previous?.kind === 'RecordDecl') {
+      field.members = describeFields(previous);
+    }
+    return [field];
+  });
+}
+
 // Track current file across top-level declarations (Clang omits loc.file when unchanged).
 const lowerPrefix = prefix.toLowerCase();
 const upperPrefix = prefix.toUpperCase();
@@ -287,9 +303,7 @@ for (const node of headerDecls) {
   const record = recordOf(node);
   let entry;
   if (record && record.kind === 'RecordDecl') {
-    const fields = (record.inner ?? [])
-      .filter(child => child.kind === 'FieldDecl')
-      .map(describeField);
+    const fields = describeFields(record);
     entry = {
       name: node.name,
       kind: record.completeDefinition ? record.tagUsed : 'opaque',
@@ -313,9 +327,7 @@ for (const node of headerDecls) {
 const typedefNames = new Set([...nodesById.values()].filter(node => node.kind === 'TypedefDecl').map(node => node.name));
 for (const node of headerDecls) {
   if (node.kind !== 'RecordDecl' || !node.completeDefinition || typesMap.has(node.name) || !typedefNames.has(node.name)) continue;
-  const fields = (node.inner ?? [])
-    .filter(child => child.kind === 'FieldDecl')
-    .map(describeField);
+  const fields = describeFields(node);
   typesMap.set(node.name, { name: node.name, kind: node.tagUsed, fields });
 }
 const types = [...typesMap.values()].sort((a, b) => (a.name < b.name ? -1 : 1));
@@ -343,7 +355,10 @@ if (withLayouts) {
     `_Alignof(${entry.name})`,
     ...entry.fields
       .filter(field => field.name.length > 0)
-      .map(field => `offsetof(${entry.name}, ${field.name})`),
+      .flatMap(field => [
+        `offsetof(${entry.name}, ${field.name})`,
+        `sizeof(((${entry.name} *)0)->${field.name})`,
+      ]),
   ]);
   const perTarget = {};
   for (const [arch, target] of Object.entries(LAYOUTS)) {
@@ -354,15 +369,18 @@ if (withLayouts) {
     for (const arch of Object.keys(LAYOUTS)) {
       const vals = perTarget[arch];
       const offsets = {};
+      const sizes = {};
       for (const field of entry.fields) {
         if (field.name.length > 0) {
           offsets[field.name] = vals[`offsetof(${entry.name}, ${field.name})`];
+          sizes[field.name] = vals[`sizeof(((${entry.name} *)0)->${field.name})`];
         }
       }
       entry.layout[arch] = {
         size: vals[`sizeof(${entry.name})`],
         align: vals[`_Alignof(${entry.name})`],
         offsets,
+        sizes,
       };
     }
   }

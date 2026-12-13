@@ -3,43 +3,62 @@
 #ifndef SXML_CALL_H
 #define SXML_CALL_H
 
+#include "sxml/processor.h"
 #include "sxml/memory.h"
 #include "sxml/xdm.h"
+#include "sxml/types.h"
 #include "sxml/name.h"
 #include "sxml/serialize.h"
-#include "sxml/processor.h"
+#include "sxml/status.h"
+#include "sxml/string.h"
 #include "sxml/xpath.h"
 
 #include <stdint.h>
 
 /* The functions a binding calls through sxml_call, by number. */
 enum {
-    SXML_FUNCTION_ALLOCATOR_ALLOCATE = 0,
-    SXML_FUNCTION_ALLOCATOR_RELEASE = 1,
-    SXML_FUNCTION_COUNTING_ALLOCATOR_CREATE = 2,
-    SXML_FUNCTION_DEFAULT_ALLOCATOR = 3,
-    SXML_FUNCTION_ITEM_RELEASE = 4,
-    SXML_FUNCTION_NAME_POOL_INTERN_NAMESPACE_PREFIX = 5,
-    SXML_FUNCTION_NAME_POOL_INTERN_NAMESPACE_URI = 6,
-    SXML_FUNCTION_OUTPUT_BUFFER_AS_OUTPUT_STREAM = 7,
-    SXML_FUNCTION_OUTPUT_BUFFER_CREATE = 8,
-    SXML_FUNCTION_OUTPUT_BUFFER_DESTROY = 9,
-    SXML_FUNCTION_OUTPUT_BUFFER_GET_BYTES = 10,
-    SXML_FUNCTION_PROCESSOR_CREATE = 11,
-    SXML_FUNCTION_PROCESSOR_DESTROY = 12,
-    SXML_FUNCTION_PROCESSOR_GET_ITEM_HEAP = 13,
-    SXML_FUNCTION_PROCESSOR_GET_NAME_POOL = 14,
-    SXML_FUNCTION_PROCESSOR_PARSE_DOCUMENT = 15,
-    SXML_FUNCTION_SEQUENCE_FROM_ITEM = 16,
-    SXML_FUNCTION_SEQUENCE_RELEASE = 17,
-    SXML_FUNCTION_SERIALIZE_SEQUENCE = 18,
-    SXML_FUNCTION_XPATH_EXPRESSION_CREATE = 19,
-    SXML_FUNCTION_XPATH_EXPRESSION_DESTROY = 20,
-    SXML_FUNCTION_XPATH_EXPRESSION_EVALUATE = 21,
-    SXML_FUNCTION_COUNT = 22
+    SXML_FUNCTION_ALL_OPTIONAL_FEATURES = 0,
+    SXML_FUNCTION_ALLOCATOR_ALLOCATE = 1,
+    SXML_FUNCTION_ALLOCATOR_RELEASE = 2,
+    SXML_FUNCTION_ATOMIC_ITEM_MAKE = 3,
+    SXML_FUNCTION_BUILTIN_TYPE_IDENTIFIER = 4,
+    SXML_FUNCTION_COUNTING_ALLOCATOR_CREATE = 5,
+    SXML_FUNCTION_DEFAULT_ALLOCATOR = 6,
+    SXML_FUNCTION_ITEM_RELEASE = 7,
+    SXML_FUNCTION_NAME_POOL_GET_NAME_PARTS = 8,
+    SXML_FUNCTION_NAME_POOL_GET_NAMESPACE_URI = 9,
+    SXML_FUNCTION_NAME_POOL_INTERN_NAME = 10,
+    SXML_FUNCTION_NAME_POOL_INTERN_NAMESPACE_PREFIX = 11,
+    SXML_FUNCTION_NAME_POOL_INTERN_NAMESPACE_URI = 12,
+    SXML_FUNCTION_OPTIONAL_FEATURE_GET_NAME = 13,
+    SXML_FUNCTION_OPTIONAL_FEATURE_GET_NAMESPACE_BINDINGS = 14,
+    SXML_FUNCTION_OUTPUT_BUFFER_AS_OUTPUT_STREAM = 15,
+    SXML_FUNCTION_OUTPUT_BUFFER_CREATE = 16,
+    SXML_FUNCTION_OUTPUT_BUFFER_DESTROY = 17,
+    SXML_FUNCTION_OUTPUT_BUFFER_GET_BYTES = 18,
+    SXML_FUNCTION_PROCESSOR_CREATE = 19,
+    SXML_FUNCTION_PROCESSOR_DESTROY = 20,
+    SXML_FUNCTION_PROCESSOR_GET_ITEM_HEAP = 21,
+    SXML_FUNCTION_PROCESSOR_GET_NAME_POOL = 22,
+    SXML_FUNCTION_PROCESSOR_PARSE_DOCUMENT = 23,
+    SXML_FUNCTION_SEQUENCE_EMPTY = 24,
+    SXML_FUNCTION_SEQUENCE_FROM_ITEM = 25,
+    SXML_FUNCTION_SEQUENCE_RELEASE = 26,
+    SXML_FUNCTION_SERIALIZE_SEQUENCE = 27,
+    SXML_FUNCTION_STATUS_HAS_ERROR_RECORD = 28,
+    SXML_FUNCTION_STATUS_NAME = 29,
+    SXML_FUNCTION_STRING_FROM_UTF8 = 30,
+    SXML_FUNCTION_XPATH_EXPRESSION_CREATE = 31,
+    SXML_FUNCTION_XPATH_EXPRESSION_DESTROY = 32,
+    SXML_FUNCTION_XPATH_EXPRESSION_EVALUATE = 33,
+    SXML_FUNCTION_COUNT = 34
 };
 
 /* One call: the arguments in parameter order, then the returned value. */
+typedef struct sxml_all_optional_features_frame {
+    sxml_optional_feature_view returned;
+} sxml_all_optional_features_frame;
+
 typedef struct sxml_allocator_allocate_frame {
     sxml_allocator allocator;
     sxml_allocation_request request;
@@ -51,6 +70,18 @@ typedef struct sxml_allocator_release_frame {
     sxml_allocator allocator;
     void *memory;
 } sxml_allocator_release_frame;
+
+typedef struct sxml_atomic_item_make_frame {
+    sxml_item_heap *item_heap;
+    const sxml_atomic_item_request *request;
+    sxml_item *item;
+    sxml_status returned;
+} sxml_atomic_item_make_frame;
+
+typedef struct sxml_builtin_type_identifier_frame {
+    sxml_builtin_type builtin_type;
+    sxml_type_identifier returned;
+} sxml_builtin_type_identifier_frame;
 
 typedef struct sxml_counting_allocator_create_frame {
     sxml_allocator allocator;
@@ -67,6 +98,27 @@ typedef struct sxml_item_release_frame {
     sxml_item item;
 } sxml_item_release_frame;
 
+typedef struct sxml_name_pool_get_name_parts_frame {
+    const sxml_name_pool *name_pool;
+    sxml_name_identifier identifier;
+    sxml_name_parts *parts;
+    sxml_status returned;
+} sxml_name_pool_get_name_parts_frame;
+
+typedef struct sxml_name_pool_get_namespace_uri_frame {
+    const sxml_name_pool *name_pool;
+    sxml_namespace_uri_identifier identifier;
+    sxml_byte_view *namespace_uri;
+    sxml_status returned;
+} sxml_name_pool_get_namespace_uri_frame;
+
+typedef struct sxml_name_pool_intern_name_frame {
+    sxml_name_pool *name_pool;
+    const sxml_name_request *request;
+    sxml_name_identifier *identifier;
+    sxml_status returned;
+} sxml_name_pool_intern_name_frame;
+
 typedef struct sxml_name_pool_intern_namespace_prefix_frame {
     sxml_name_pool *name_pool;
     sxml_byte_view namespace_prefix;
@@ -80,6 +132,16 @@ typedef struct sxml_name_pool_intern_namespace_uri_frame {
     sxml_namespace_uri_identifier *identifier;
     sxml_status returned;
 } sxml_name_pool_intern_namespace_uri_frame;
+
+typedef struct sxml_optional_feature_get_name_frame {
+    sxml_optional_feature feature;
+    sxml_byte_view returned;
+} sxml_optional_feature_get_name_frame;
+
+typedef struct sxml_optional_feature_get_namespace_bindings_frame {
+    sxml_optional_feature feature;
+    sxml_optional_feature_namespace_binding_view returned;
+} sxml_optional_feature_get_namespace_bindings_frame;
 
 typedef struct sxml_output_buffer_as_output_stream_frame {
     sxml_output_buffer *output_buffer;
@@ -130,6 +192,10 @@ typedef struct sxml_processor_parse_document_frame {
     sxml_status returned;
 } sxml_processor_parse_document_frame;
 
+typedef struct sxml_sequence_empty_frame {
+    sxml_sequence returned;
+} sxml_sequence_empty_frame;
+
 typedef struct sxml_sequence_from_item_frame {
     sxml_item item;
     sxml_sequence returned;
@@ -145,6 +211,22 @@ typedef struct sxml_serialize_sequence_frame {
     sxml_output_stream output_stream;
     sxml_status returned;
 } sxml_serialize_sequence_frame;
+
+typedef struct sxml_status_has_error_record_frame {
+    sxml_status status;
+    _Bool returned;
+} sxml_status_has_error_record_frame;
+
+typedef struct sxml_status_name_frame {
+    sxml_status status;
+    sxml_byte_view returned;
+} sxml_status_name_frame;
+
+typedef struct sxml_string_from_utf8_frame {
+    sxml_byte_view utf8;
+    sxml_string *string;
+    sxml_status returned;
+} sxml_string_from_utf8_frame;
 
 typedef struct sxml_xpath_expression_create_frame {
     sxml_allocator allocator;

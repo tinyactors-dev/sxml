@@ -2,6 +2,11 @@
    (D342); do not edit. */
 #include "sxml_call.h"
 
+static void sxml_call_all_optional_features(void *memory) {
+    sxml_all_optional_features_frame *frame = memory;
+    frame->returned = sxml_all_optional_features();
+}
+
 static void sxml_call_allocator_allocate(void *memory) {
     sxml_allocator_allocate_frame *frame = memory;
     frame->returned = sxml_allocator_allocate(frame->allocator, frame->request, frame->memory);
@@ -10,6 +15,16 @@ static void sxml_call_allocator_allocate(void *memory) {
 static void sxml_call_allocator_release(void *memory) {
     sxml_allocator_release_frame *frame = memory;
     sxml_allocator_release(frame->allocator, frame->memory);
+}
+
+static void sxml_call_atomic_item_make(void *memory) {
+    sxml_atomic_item_make_frame *frame = memory;
+    frame->returned = sxml_atomic_item_make(frame->item_heap, frame->request, frame->item);
+}
+
+static void sxml_call_builtin_type_identifier(void *memory) {
+    sxml_builtin_type_identifier_frame *frame = memory;
+    frame->returned = sxml_builtin_type_identifier(frame->builtin_type);
 }
 
 static void sxml_call_counting_allocator_create(void *memory) {
@@ -27,6 +42,21 @@ static void sxml_call_item_release(void *memory) {
     sxml_item_release(frame->item);
 }
 
+static void sxml_call_name_pool_get_name_parts(void *memory) {
+    sxml_name_pool_get_name_parts_frame *frame = memory;
+    frame->returned = sxml_name_pool_get_name_parts(frame->name_pool, frame->identifier, frame->parts);
+}
+
+static void sxml_call_name_pool_get_namespace_uri(void *memory) {
+    sxml_name_pool_get_namespace_uri_frame *frame = memory;
+    frame->returned = sxml_name_pool_get_namespace_uri(frame->name_pool, frame->identifier, frame->namespace_uri);
+}
+
+static void sxml_call_name_pool_intern_name(void *memory) {
+    sxml_name_pool_intern_name_frame *frame = memory;
+    frame->returned = sxml_name_pool_intern_name(frame->name_pool, frame->request, frame->identifier);
+}
+
 static void sxml_call_name_pool_intern_namespace_prefix(void *memory) {
     sxml_name_pool_intern_namespace_prefix_frame *frame = memory;
     frame->returned = sxml_name_pool_intern_namespace_prefix(frame->name_pool, frame->namespace_prefix, frame->identifier);
@@ -35,6 +65,16 @@ static void sxml_call_name_pool_intern_namespace_prefix(void *memory) {
 static void sxml_call_name_pool_intern_namespace_uri(void *memory) {
     sxml_name_pool_intern_namespace_uri_frame *frame = memory;
     frame->returned = sxml_name_pool_intern_namespace_uri(frame->name_pool, frame->namespace_uri, frame->identifier);
+}
+
+static void sxml_call_optional_feature_get_name(void *memory) {
+    sxml_optional_feature_get_name_frame *frame = memory;
+    frame->returned = sxml_optional_feature_get_name(frame->feature);
+}
+
+static void sxml_call_optional_feature_get_namespace_bindings(void *memory) {
+    sxml_optional_feature_get_namespace_bindings_frame *frame = memory;
+    frame->returned = sxml_optional_feature_get_namespace_bindings(frame->feature);
 }
 
 static void sxml_call_output_buffer_as_output_stream(void *memory) {
@@ -82,6 +122,11 @@ static void sxml_call_processor_parse_document(void *memory) {
     frame->returned = sxml_processor_parse_document(frame->processor, frame->request, frame->document_node);
 }
 
+static void sxml_call_sequence_empty(void *memory) {
+    sxml_sequence_empty_frame *frame = memory;
+    frame->returned = sxml_sequence_empty();
+}
+
 static void sxml_call_sequence_from_item(void *memory) {
     sxml_sequence_from_item_frame *frame = memory;
     frame->returned = sxml_sequence_from_item(frame->item);
@@ -95,6 +140,21 @@ static void sxml_call_sequence_release(void *memory) {
 static void sxml_call_serialize_sequence(void *memory) {
     sxml_serialize_sequence_frame *frame = memory;
     frame->returned = sxml_serialize_sequence(frame->item_heap, frame->request, frame->output_stream);
+}
+
+static void sxml_call_status_has_error_record(void *memory) {
+    sxml_status_has_error_record_frame *frame = memory;
+    frame->returned = sxml_status_has_error_record(frame->status);
+}
+
+static void sxml_call_status_name(void *memory) {
+    sxml_status_name_frame *frame = memory;
+    frame->returned = sxml_status_name(frame->status);
+}
+
+static void sxml_call_string_from_utf8(void *memory) {
+    sxml_string_from_utf8_frame *frame = memory;
+    frame->returned = sxml_string_from_utf8(frame->utf8, frame->string);
 }
 
 static void sxml_call_xpath_expression_create(void *memory) {
@@ -115,13 +175,21 @@ static void sxml_call_xpath_expression_evaluate(void *memory) {
 typedef void (*sxml_call_function)(void *memory);
 
 static const sxml_call_function sxml_call_functions[SXML_FUNCTION_COUNT] = {
+    sxml_call_all_optional_features,
     sxml_call_allocator_allocate,
     sxml_call_allocator_release,
+    sxml_call_atomic_item_make,
+    sxml_call_builtin_type_identifier,
     sxml_call_counting_allocator_create,
     sxml_call_default_allocator,
     sxml_call_item_release,
+    sxml_call_name_pool_get_name_parts,
+    sxml_call_name_pool_get_namespace_uri,
+    sxml_call_name_pool_intern_name,
     sxml_call_name_pool_intern_namespace_prefix,
     sxml_call_name_pool_intern_namespace_uri,
+    sxml_call_optional_feature_get_name,
+    sxml_call_optional_feature_get_namespace_bindings,
     sxml_call_output_buffer_as_output_stream,
     sxml_call_output_buffer_create,
     sxml_call_output_buffer_destroy,
@@ -131,9 +199,13 @@ static const sxml_call_function sxml_call_functions[SXML_FUNCTION_COUNT] = {
     sxml_call_processor_get_item_heap,
     sxml_call_processor_get_name_pool,
     sxml_call_processor_parse_document,
+    sxml_call_sequence_empty,
     sxml_call_sequence_from_item,
     sxml_call_sequence_release,
     sxml_call_serialize_sequence,
+    sxml_call_status_has_error_record,
+    sxml_call_status_name,
+    sxml_call_string_from_utf8,
     sxml_call_xpath_expression_create,
     sxml_call_xpath_expression_destroy,
     sxml_call_xpath_expression_evaluate,

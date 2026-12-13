@@ -79,6 +79,10 @@ internal abstract class CoreStruct(
     protected fun putInt(at: Long, value: Int) { coreBlock.buffer.putInt(index(at), value) }
     protected fun getShort(at: Long): Short = coreBlock.buffer.getShort(index(at))
     protected fun putShort(at: Long, value: Short) { coreBlock.buffer.putShort(index(at), value) }
+    protected fun getFloat(at: Long): Float = coreBlock.buffer.getFloat(index(at))
+    protected fun putFloat(at: Long, value: Float) { coreBlock.buffer.putFloat(index(at), value) }
+    protected fun getDouble(at: Long): Double = coreBlock.buffer.getDouble(index(at))
+    protected fun putDouble(at: Long, value: Double) { coreBlock.buffer.putDouble(index(at), value) }
     protected fun getByte(at: Long): Byte = coreBlock.buffer.get(index(at))
     protected fun putByte(at: Long, value: Byte) { coreBlock.buffer.put(index(at), value) }
 

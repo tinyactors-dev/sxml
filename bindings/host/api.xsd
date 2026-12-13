@@ -538,7 +538,7 @@
         <xs:complexType>
           <xs:sequence>
       <xs:element name="param" type="core-param" minOccurs="0" maxOccurs="unbounded"/>
-      <xs:element name="result" type="core-result" minOccurs="0"/>
+      <xs:element name="result" type="core-result" minOccurs="0"/><xs:element name="member" type="core-param" minOccurs="0" maxOccurs="unbounded"><xs:annotation><xs:documentation>A member of a union field: every member starts at the field's offset, and the binding reads the one the struct's other fields select.</xs:documentation></xs:annotation></xs:element>
     </xs:sequence><xs:attribute name="name" type="c-name" use="required"/>
           <xs:attribute name="c-type" type="xs:string" use="required"/>
           <xs:attributeGroup ref="crossing"/>
@@ -546,7 +546,7 @@
       </xs:element>
     </xs:sequence>
     <xs:attributeGroup ref="core-declaration"/>
-  <xs:assert test="every $p in field/@present-if satisfies field[@name = $p]/@c-type = '_Bool'"/><xs:assert test="every $f in field[param or result] satisfies $f/@crossing = 'callback'"/></xs:complexType><xs:attributeGroup name="core-declaration">
+  <xs:assert test="every $p in field/@present-if satisfies field[@name = $p]/@c-type = '_Bool'"/><xs:assert test="every $f in field[param or result] satisfies $f/@crossing = 'callback'"/><xs:assert test="every $f in field satisfies (exists($f/member) = ($f/@crossing = 'union'))"/></xs:complexType><xs:attributeGroup name="core-declaration">
     <xs:attribute name="type" type="c-name" use="required"/>
     <xs:attribute name="header" use="required">
       <xs:annotation>
@@ -608,7 +608,7 @@
       <xs:enumeration value="callback"/>
       <xs:enumeration value="state"/>
       <xs:enumeration value="opaque-bits"/>
-      <xs:enumeration value="counted"/>
+      <xs:enumeration value="counted"/><xs:enumeration value="union"/>
     </xs:restriction>
   </xs:simpleType><xs:simpleType name="ownership">
     <xs:restriction base="xs:token">

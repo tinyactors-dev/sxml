@@ -4,28 +4,40 @@ package dev.tinyactors.sxml
 
 /** The numbers of the core functions sxml_call runs. */
 internal object CoreFunction {
-    const val ALLOCATOR_ALLOCATE: Int = 0
-    const val ALLOCATOR_RELEASE: Int = 1
-    const val COUNTING_ALLOCATOR_CREATE: Int = 2
-    const val DEFAULT_ALLOCATOR: Int = 3
-    const val ITEM_RELEASE: Int = 4
-    const val NAME_POOL_INTERN_NAMESPACE_PREFIX: Int = 5
-    const val NAME_POOL_INTERN_NAMESPACE_URI: Int = 6
-    const val OUTPUT_BUFFER_AS_OUTPUT_STREAM: Int = 7
-    const val OUTPUT_BUFFER_CREATE: Int = 8
-    const val OUTPUT_BUFFER_DESTROY: Int = 9
-    const val OUTPUT_BUFFER_GET_BYTES: Int = 10
-    const val PROCESSOR_CREATE: Int = 11
-    const val PROCESSOR_DESTROY: Int = 12
-    const val PROCESSOR_GET_ITEM_HEAP: Int = 13
-    const val PROCESSOR_GET_NAME_POOL: Int = 14
-    const val PROCESSOR_PARSE_DOCUMENT: Int = 15
-    const val SEQUENCE_FROM_ITEM: Int = 16
-    const val SEQUENCE_RELEASE: Int = 17
-    const val SERIALIZE_SEQUENCE: Int = 18
-    const val XPATH_EXPRESSION_CREATE: Int = 19
-    const val XPATH_EXPRESSION_DESTROY: Int = 20
-    const val XPATH_EXPRESSION_EVALUATE: Int = 21
+    const val ALL_OPTIONAL_FEATURES: Int = 0
+    const val ALLOCATOR_ALLOCATE: Int = 1
+    const val ALLOCATOR_RELEASE: Int = 2
+    const val ATOMIC_ITEM_MAKE: Int = 3
+    const val BUILTIN_TYPE_IDENTIFIER: Int = 4
+    const val COUNTING_ALLOCATOR_CREATE: Int = 5
+    const val DEFAULT_ALLOCATOR: Int = 6
+    const val ITEM_RELEASE: Int = 7
+    const val NAME_POOL_GET_NAME_PARTS: Int = 8
+    const val NAME_POOL_GET_NAMESPACE_URI: Int = 9
+    const val NAME_POOL_INTERN_NAME: Int = 10
+    const val NAME_POOL_INTERN_NAMESPACE_PREFIX: Int = 11
+    const val NAME_POOL_INTERN_NAMESPACE_URI: Int = 12
+    const val OPTIONAL_FEATURE_GET_NAME: Int = 13
+    const val OPTIONAL_FEATURE_GET_NAMESPACE_BINDINGS: Int = 14
+    const val OUTPUT_BUFFER_AS_OUTPUT_STREAM: Int = 15
+    const val OUTPUT_BUFFER_CREATE: Int = 16
+    const val OUTPUT_BUFFER_DESTROY: Int = 17
+    const val OUTPUT_BUFFER_GET_BYTES: Int = 18
+    const val PROCESSOR_CREATE: Int = 19
+    const val PROCESSOR_DESTROY: Int = 20
+    const val PROCESSOR_GET_ITEM_HEAP: Int = 21
+    const val PROCESSOR_GET_NAME_POOL: Int = 22
+    const val PROCESSOR_PARSE_DOCUMENT: Int = 23
+    const val SEQUENCE_EMPTY: Int = 24
+    const val SEQUENCE_FROM_ITEM: Int = 25
+    const val SEQUENCE_RELEASE: Int = 26
+    const val SERIALIZE_SEQUENCE: Int = 27
+    const val STATUS_HAS_ERROR_RECORD: Int = 28
+    const val STATUS_NAME: Int = 29
+    const val STRING_FROM_UTF8: Int = 30
+    const val XPATH_EXPRESSION_CREATE: Int = 31
+    const val XPATH_EXPRESSION_DESTROY: Int = 32
+    const val XPATH_EXPRESSION_EVALUATE: Int = 33
 }
 
 /** The numbers of the callbacks an upcall answers. */
@@ -160,6 +172,12 @@ internal object CoreEnum {
  * CoreBlock, laid out as on 64-bit targets.
  */
 internal object Core {
+    /** sxml_all_optional_features_frame. */
+    class AllOptionalFeaturesFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 16, CoreFunction.ALL_OPTIONAL_FEATURES) {
+        val returned: OptionalFeatureView get() = OptionalFeatureView(coreBlock, coreOffset + 0)
+        companion object : CoreType<AllOptionalFeaturesFrame>(16, 8, ::AllOptionalFeaturesFrame)
+    }
+
     /** sxml_allocator_allocate_frame. */
     class AllocatorAllocateFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 48, CoreFunction.ALLOCATOR_ALLOCATE) {
         val allocator: Allocator get() = Allocator(coreBlock, coreOffset + 0)
@@ -174,6 +192,22 @@ internal object Core {
         val allocator: Allocator get() = Allocator(coreBlock, coreOffset + 0)
         var memory: Long get() = getLong(16); set(value) { putLong(16, value) }
         companion object : CoreType<AllocatorReleaseFrame>(24, 8, ::AllocatorReleaseFrame)
+    }
+
+    /** sxml_atomic_item_make_frame. */
+    class AtomicItemMakeFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 32, CoreFunction.ATOMIC_ITEM_MAKE) {
+        var itemHeap: Long get() = getLong(0); set(value) { putLong(0, value) }
+        var request: Long get() = getLong(8); set(value) { putLong(8, value) }
+        var item: Long get() = getLong(16); set(value) { putLong(16, value) }
+        var returned: Int get() = getInt(24); set(value) { putInt(24, value) }
+        companion object : CoreType<AtomicItemMakeFrame>(32, 8, ::AtomicItemMakeFrame)
+    }
+
+    /** sxml_builtin_type_identifier_frame. */
+    class BuiltinTypeIdentifierFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 8, CoreFunction.BUILTIN_TYPE_IDENTIFIER) {
+        var builtinType: Int get() = getInt(0); set(value) { putInt(0, value) }
+        val returned: TypeIdentifier get() = TypeIdentifier(coreBlock, coreOffset + 4)
+        companion object : CoreType<BuiltinTypeIdentifierFrame>(8, 4, ::BuiltinTypeIdentifierFrame)
     }
 
     /** sxml_counting_allocator_create_frame. */
@@ -197,6 +231,33 @@ internal object Core {
         companion object : CoreType<ItemReleaseFrame>(16, 8, ::ItemReleaseFrame)
     }
 
+    /** sxml_name_pool_get_name_parts_frame. */
+    class NamePoolGetNamePartsFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 32, CoreFunction.NAME_POOL_GET_NAME_PARTS) {
+        var namePool: Long get() = getLong(0); set(value) { putLong(0, value) }
+        val identifier: NameIdentifier get() = NameIdentifier(coreBlock, coreOffset + 8)
+        var parts: Long get() = getLong(16); set(value) { putLong(16, value) }
+        var returned: Int get() = getInt(24); set(value) { putInt(24, value) }
+        companion object : CoreType<NamePoolGetNamePartsFrame>(32, 8, ::NamePoolGetNamePartsFrame)
+    }
+
+    /** sxml_name_pool_get_namespace_uri_frame. */
+    class NamePoolGetNamespaceUriFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 32, CoreFunction.NAME_POOL_GET_NAMESPACE_URI) {
+        var namePool: Long get() = getLong(0); set(value) { putLong(0, value) }
+        val identifier: NamespaceUriIdentifier get() = NamespaceUriIdentifier(coreBlock, coreOffset + 8)
+        var namespaceUri: Long get() = getLong(16); set(value) { putLong(16, value) }
+        var returned: Int get() = getInt(24); set(value) { putInt(24, value) }
+        companion object : CoreType<NamePoolGetNamespaceUriFrame>(32, 8, ::NamePoolGetNamespaceUriFrame)
+    }
+
+    /** sxml_name_pool_intern_name_frame. */
+    class NamePoolInternNameFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 32, CoreFunction.NAME_POOL_INTERN_NAME) {
+        var namePool: Long get() = getLong(0); set(value) { putLong(0, value) }
+        var request: Long get() = getLong(8); set(value) { putLong(8, value) }
+        var identifier: Long get() = getLong(16); set(value) { putLong(16, value) }
+        var returned: Int get() = getInt(24); set(value) { putInt(24, value) }
+        companion object : CoreType<NamePoolInternNameFrame>(32, 8, ::NamePoolInternNameFrame)
+    }
+
     /** sxml_name_pool_intern_namespace_prefix_frame. */
     class NamePoolInternNamespacePrefixFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 40, CoreFunction.NAME_POOL_INTERN_NAMESPACE_PREFIX) {
         var namePool: Long get() = getLong(0); set(value) { putLong(0, value) }
@@ -213,6 +274,20 @@ internal object Core {
         var identifier: Long get() = getLong(24); set(value) { putLong(24, value) }
         var returned: Int get() = getInt(32); set(value) { putInt(32, value) }
         companion object : CoreType<NamePoolInternNamespaceUriFrame>(40, 8, ::NamePoolInternNamespaceUriFrame)
+    }
+
+    /** sxml_optional_feature_get_name_frame. */
+    class OptionalFeatureGetNameFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 24, CoreFunction.OPTIONAL_FEATURE_GET_NAME) {
+        val feature: OptionalFeature get() = OptionalFeature(coreBlock, coreOffset + 0)
+        val returned: ByteView get() = ByteView(coreBlock, coreOffset + 8)
+        companion object : CoreType<OptionalFeatureGetNameFrame>(24, 8, ::OptionalFeatureGetNameFrame)
+    }
+
+    /** sxml_optional_feature_get_namespace_bindings_frame. */
+    class OptionalFeatureGetNamespaceBindingsFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 24, CoreFunction.OPTIONAL_FEATURE_GET_NAMESPACE_BINDINGS) {
+        val feature: OptionalFeature get() = OptionalFeature(coreBlock, coreOffset + 0)
+        val returned: OptionalFeatureNamespaceBindingView get() = OptionalFeatureNamespaceBindingView(coreBlock, coreOffset + 8)
+        companion object : CoreType<OptionalFeatureGetNamespaceBindingsFrame>(24, 8, ::OptionalFeatureGetNamespaceBindingsFrame)
     }
 
     /** sxml_output_buffer_as_output_stream_frame. */
@@ -282,6 +357,12 @@ internal object Core {
         companion object : CoreType<ProcessorParseDocumentFrame>(32, 8, ::ProcessorParseDocumentFrame)
     }
 
+    /** sxml_sequence_empty_frame. */
+    class SequenceEmptyFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 16, CoreFunction.SEQUENCE_EMPTY) {
+        val returned: Sequence get() = Sequence(coreBlock, coreOffset + 0)
+        companion object : CoreType<SequenceEmptyFrame>(16, 8, ::SequenceEmptyFrame)
+    }
+
     /** sxml_sequence_from_item_frame. */
     class SequenceFromItemFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 32, CoreFunction.SEQUENCE_FROM_ITEM) {
         val item: Item get() = Item(coreBlock, coreOffset + 0)
@@ -302,6 +383,28 @@ internal object Core {
         val outputStream: OutputStream get() = OutputStream(coreBlock, coreOffset + 16)
         var returned: Int get() = getInt(32); set(value) { putInt(32, value) }
         companion object : CoreType<SerializeSequenceFrame>(40, 8, ::SerializeSequenceFrame)
+    }
+
+    /** sxml_status_has_error_record_frame. */
+    class StatusHasErrorRecordFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 8, CoreFunction.STATUS_HAS_ERROR_RECORD) {
+        var status: Int get() = getInt(0); set(value) { putInt(0, value) }
+        var returned: Boolean get() = getByte(4) != 0.toByte(); set(value) { putByte(4, if (value) 1 else 0) }
+        companion object : CoreType<StatusHasErrorRecordFrame>(8, 4, ::StatusHasErrorRecordFrame)
+    }
+
+    /** sxml_status_name_frame. */
+    class StatusNameFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 24, CoreFunction.STATUS_NAME) {
+        var status: Int get() = getInt(0); set(value) { putInt(0, value) }
+        val returned: ByteView get() = ByteView(coreBlock, coreOffset + 8)
+        companion object : CoreType<StatusNameFrame>(24, 8, ::StatusNameFrame)
+    }
+
+    /** sxml_string_from_utf8_frame. */
+    class StringFromUtf8Frame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 32, CoreFunction.STRING_FROM_UTF8) {
+        val utf8: ByteView get() = ByteView(coreBlock, coreOffset + 0)
+        var string: Long get() = getLong(16); set(value) { putLong(16, value) }
+        var returned: Int get() = getInt(24); set(value) { putInt(24, value) }
+        companion object : CoreType<StringFromUtf8Frame>(32, 8, ::StringFromUtf8Frame)
     }
 
     /** sxml_xpath_expression_create_frame. */
@@ -513,6 +616,20 @@ internal object Core {
         companion object : CoreType<AllocatorOperations>(16, 8, ::AllocatorOperations)
     }
 
+    /** sxml_atomic_datum. */
+    class AtomicDatum(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 40) {
+        var datumKind: Int get() = getInt(0); set(value) { putInt(0, value) }
+        val datumDetails: AtomicDatumDatumDetails get() = AtomicDatumDatumDetails(coreBlock, coreOffset + 8)
+        companion object : CoreType<AtomicDatum>(40, 8, ::AtomicDatum)
+    }
+
+    /** sxml_atomic_item_request. */
+    class AtomicItemRequest(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 48) {
+        val type: TypeIdentifier get() = TypeIdentifier(coreBlock, coreOffset + 0)
+        val datum: AtomicDatum get() = AtomicDatum(coreBlock, coreOffset + 8)
+        companion object : CoreType<AtomicItemRequest>(48, 8, ::AtomicItemRequest)
+    }
+
     /** sxml_available_document. */
     class AvailableDocument(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 32) {
         val documentUri: ByteView get() = ByteView(coreBlock, coreOffset + 0)
@@ -582,6 +699,20 @@ internal object Core {
         companion object : CoreType<CountingAllocatorConfiguration>(24, 8, ::CountingAllocatorConfiguration)
     }
 
+    /** sxml_date_time. */
+    class DateTime(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 24) {
+        var year: Long get() = getLong(0); set(value) { putLong(0, value) }
+        var month: Int get() = getByte(8).toInt() and 0xff; set(value) { putByte(8, value.toByte()) }
+        var day: Int get() = getByte(9).toInt() and 0xff; set(value) { putByte(9, value.toByte()) }
+        var hour: Int get() = getByte(10).toInt() and 0xff; set(value) { putByte(10, value.toByte()) }
+        var minute: Int get() = getByte(11).toInt() and 0xff; set(value) { putByte(11, value.toByte()) }
+        var second: Int get() = getByte(12).toInt() and 0xff; set(value) { putByte(12, value.toByte()) }
+        var nanosecond: Int get() = getInt(16); set(value) { putInt(16, value) }
+        var hasTimezone: Boolean get() = getByte(20) != 0.toByte(); set(value) { putByte(20, if (value) 1 else 0) }
+        var timezoneOffsetMinutes: Int get() = getShort(22).toInt(); set(value) { putShort(22, value.toShort()) }
+        companion object : CoreType<DateTime>(24, 8, ::DateTime)
+    }
+
     /** sxml_decimal_format. */
     class DecimalFormat(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 24) {
         val formatName: NameIdentifier get() = NameIdentifier(coreBlock, coreOffset + 0)
@@ -615,6 +746,14 @@ internal object Core {
         val description: ByteView get() = ByteView(coreBlock, coreOffset + 0)
         val location: SourceLocation get() = SourceLocation(coreBlock, coreOffset + 16)
         companion object : CoreType<Diagnostic>(48, 8, ::Diagnostic)
+    }
+
+    /** sxml_duration. */
+    class Duration(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 24) {
+        var months: Long get() = getLong(0); set(value) { putLong(0, value) }
+        var seconds: Long get() = getLong(8); set(value) { putLong(8, value) }
+        var nanoseconds: Int get() = getInt(16); set(value) { putInt(16, value) }
+        companion object : CoreType<Duration>(24, 8, ::Duration)
     }
 
     /** sxml_dynamic_context_configuration. */
@@ -787,6 +926,20 @@ internal object Core {
         companion object : CoreType<NameIdentifier>(4, 4, ::NameIdentifier)
     }
 
+    /** sxml_name_parts. */
+    class NameParts(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 24) {
+        val namespaceUri: NamespaceUriIdentifier get() = NamespaceUriIdentifier(coreBlock, coreOffset + 0)
+        val localName: ByteView get() = ByteView(coreBlock, coreOffset + 8)
+        companion object : CoreType<NameParts>(24, 8, ::NameParts)
+    }
+
+    /** sxml_name_request. */
+    class NameRequest(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 24) {
+        val namespaceUri: NamespaceUriIdentifier get() = NamespaceUriIdentifier(coreBlock, coreOffset + 0)
+        val localName: ByteView get() = ByteView(coreBlock, coreOffset + 8)
+        companion object : CoreType<NameRequest>(24, 8, ::NameRequest)
+    }
+
     /** sxml_namespace_binding. */
     class NamespaceBinding(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 8) {
         val namespacePrefix: NamespacePrefixIdentifier get() = NamespacePrefixIdentifier(coreBlock, coreOffset + 0)
@@ -817,6 +970,20 @@ internal object Core {
     class OptionalFeature(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 8) {
         var definition: Long get() = getLong(0); set(value) { putLong(0, value) }
         companion object : CoreType<OptionalFeature>(8, 8, ::OptionalFeature)
+    }
+
+    /** sxml_optional_feature_namespace_binding. */
+    class OptionalFeatureNamespaceBinding(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 32) {
+        val namespacePrefix: ByteView get() = ByteView(coreBlock, coreOffset + 0)
+        val namespaceUri: ByteView get() = ByteView(coreBlock, coreOffset + 16)
+        companion object : CoreType<OptionalFeatureNamespaceBinding>(32, 8, ::OptionalFeatureNamespaceBinding)
+    }
+
+    /** sxml_optional_feature_namespace_binding_view. */
+    class OptionalFeatureNamespaceBindingView(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 16) {
+        var bindings: Long get() = getLong(0); set(value) { putLong(0, value) }
+        var bindingCount: Long get() = getLong(8); set(value) { putLong(8, value) }
+        companion object : CoreType<OptionalFeatureNamespaceBindingView>(16, 8, ::OptionalFeatureNamespaceBindingView)
     }
 
     /** sxml_optional_feature_view. */
@@ -875,6 +1042,13 @@ internal object Core {
         var maximumEvaluationDepth: Int get() = getInt(60); set(value) { putInt(60, value) }
         var maximumEvaluationStepCount: Long get() = getLong(64); set(value) { putLong(64, value) }
         companion object : CoreType<ProcessorLimits>(72, 8, ::ProcessorLimits)
+    }
+
+    /** sxml_qname_datum. */
+    class QnameDatum(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 8) {
+        val expandedName: NameIdentifier get() = NameIdentifier(coreBlock, coreOffset + 0)
+        val namespacePrefix: NamespacePrefixIdentifier get() = NamespacePrefixIdentifier(coreBlock, coreOffset + 4)
+        companion object : CoreType<QnameDatum>(8, 4, ::QnameDatum)
     }
 
     /** sxml_resource_resolver. */
@@ -1002,6 +1176,14 @@ internal object Core {
         companion object : CoreType<StaticContextConfiguration>(120, 8, ::StaticContextConfiguration)
     }
 
+    /** sxml_string. */
+    class String(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 32) {
+        val utf8: ByteView get() = ByteView(coreBlock, coreOffset + 0)
+        var codepointCount: Long get() = getLong(16); set(value) { putLong(16, value) }
+        var isAscii: Boolean get() = getByte(24) != 0.toByte(); set(value) { putByte(24, if (value) 1 else 0) }
+        companion object : CoreType<String>(32, 8, ::String)
+    }
+
     /** sxml_trace_sink. */
     class TraceSink(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 16) {
         var state: Long get() = getLong(0); set(value) { putLong(0, value) }
@@ -1106,6 +1288,21 @@ internal object Core {
         val staticContext: StaticContextConfiguration get() = StaticContextConfiguration(coreBlock, coreOffset + 40)
         var errorRecord: Long get() = getLong(160); set(value) { putLong(160, value) }
         companion object : CoreType<XpathExpressionConfiguration>(168, 8, ::XpathExpressionConfiguration)
+    }
+
+    /** sxml_atomic_datum_datum_details. */
+    class AtomicDatumDatumDetails(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 32) {
+        var boolean: Boolean get() = getByte(0) != 0.toByte(); set(value) { putByte(0, if (value) 1 else 0) }
+        var integer: Long get() = getLong(0); set(value) { putLong(0, value) }
+        val decimalText: ByteView get() = ByteView(coreBlock, coreOffset + 0)
+        var floatNumber: Float get() = getFloat(0); set(value) { putFloat(0, value) }
+        var doubleNumber: Double get() = getDouble(0); set(value) { putDouble(0, value) }
+        val string: String get() = String(coreBlock, coreOffset + 0)
+        val qname: QnameDatum get() = QnameDatum(coreBlock, coreOffset + 0)
+        val dateTime: DateTime get() = DateTime(coreBlock, coreOffset + 0)
+        val duration: Duration get() = Duration(coreBlock, coreOffset + 0)
+        val binary: ByteView get() = ByteView(coreBlock, coreOffset + 0)
+        companion object : CoreType<AtomicDatumDatumDetails>(32, 8, ::AtomicDatumDatumDetails)
     }
 
 }

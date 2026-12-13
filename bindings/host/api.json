@@ -2246,6 +2246,10 @@
         "offsets": {
           "name": 0,
           "value": 32
+        },
+        "sizes": {
+          "name": 32,
+          "value": 8
         }
       },
       "aarch64": {
@@ -2254,6 +2258,10 @@
         "offsets": {
           "name": 0,
           "value": 32
+        },
+        "sizes": {
+          "name": 32,
+          "value": 8
         }
       },
       "wasm32": {
@@ -2262,6 +2270,10 @@
         "offsets": {
           "name": 0,
           "value": 16
+        },
+        "sizes": {
+          "name": 16,
+          "value": 4
         }
       }
     },
@@ -2272,6 +2284,10 @@
         "offsets": {
           "bindings": 0,
           "binding_count": 8
+        },
+        "sizes": {
+          "bindings": 8,
+          "binding_count": 8
         }
       },
       "aarch64": {
@@ -2280,6 +2296,10 @@
         "offsets": {
           "bindings": 0,
           "binding_count": 8
+        },
+        "sizes": {
+          "bindings": 8,
+          "binding_count": 8
         }
       },
       "wasm32": {
@@ -2287,6 +2307,10 @@
         "align": 4,
         "offsets": {
           "bindings": 0,
+          "binding_count": 4
+        },
+        "sizes": {
+          "bindings": 4,
           "binding_count": 4
         }
       }
@@ -2304,6 +2328,16 @@
           "encoding": 68,
           "byte_count": 72,
           "is_loaded": 76
+        },
+        "sizes": {
+          "path": 16,
+          "uri": 16,
+          "media_type": 16,
+          "phase": 16,
+          "kind": 4,
+          "encoding": 4,
+          "byte_count": 4,
+          "is_loaded": 4
         }
       },
       "aarch64": {
@@ -2318,6 +2352,16 @@
           "encoding": 68,
           "byte_count": 72,
           "is_loaded": 76
+        },
+        "sizes": {
+          "path": 16,
+          "uri": 16,
+          "media_type": 16,
+          "phase": 16,
+          "kind": 4,
+          "encoding": 4,
+          "byte_count": 4,
+          "is_loaded": 4
         }
       },
       "wasm32": {
@@ -2332,6 +2376,16 @@
           "encoding": 36,
           "byte_count": 40,
           "is_loaded": 44
+        },
+        "sizes": {
+          "path": 8,
+          "uri": 8,
+          "media_type": 8,
+          "phase": 8,
+          "kind": 4,
+          "encoding": 4,
+          "byte_count": 4,
+          "is_loaded": 4
         }
       }
     },
@@ -2348,6 +2402,16 @@
           "format_version": 56,
           "entry_count": 60,
           "is_compressed": 64
+        },
+        "sizes": {
+          "name": 16,
+          "base_uri": 16,
+          "entrypoint_uri": 16,
+          "entrypoint_language": 4,
+          "required_optional_features_mask": 4,
+          "format_version": 4,
+          "entry_count": 4,
+          "is_compressed": 4
         }
       },
       "aarch64": {
@@ -2362,6 +2426,16 @@
           "format_version": 56,
           "entry_count": 60,
           "is_compressed": 64
+        },
+        "sizes": {
+          "name": 16,
+          "base_uri": 16,
+          "entrypoint_uri": 16,
+          "entrypoint_language": 4,
+          "required_optional_features_mask": 4,
+          "format_version": 4,
+          "entry_count": 4,
+          "is_compressed": 4
         }
       },
       "wasm32": {
@@ -2376,6 +2450,16 @@
           "format_version": 32,
           "entry_count": 36,
           "is_compressed": 40
+        },
+        "sizes": {
+          "name": 8,
+          "base_uri": 8,
+          "entrypoint_uri": 8,
+          "entrypoint_language": 4,
+          "required_optional_features_mask": 4,
+          "format_version": 4,
+          "entry_count": 4,
+          "is_compressed": 4
         }
       }
     },
@@ -2386,6 +2470,10 @@
         "offsets": {
           "inspect_only": 0,
           "maximum_uncompressed_byte_count": 4
+        },
+        "sizes": {
+          "inspect_only": 4,
+          "maximum_uncompressed_byte_count": 4
         }
       },
       "aarch64": {
@@ -2394,6 +2482,10 @@
         "offsets": {
           "inspect_only": 0,
           "maximum_uncompressed_byte_count": 4
+        },
+        "sizes": {
+          "inspect_only": 4,
+          "maximum_uncompressed_byte_count": 4
         }
       },
       "wasm32": {
@@ -2401,6 +2493,10 @@
         "align": 4,
         "offsets": {
           "inspect_only": 0,
+          "maximum_uncompressed_byte_count": 4
+        },
+        "sizes": {
+          "inspect_only": 4,
           "maximum_uncompressed_byte_count": 4
         }
       }
@@ -2414,6 +2510,12 @@
           "entry_uri": 8,
           "context_value": 24,
           "variables": 32
+        },
+        "sizes": {
+          "bundle": 8,
+          "entry_uri": 16,
+          "context_value": 8,
+          "variables": 16
         }
       },
       "aarch64": {
@@ -2424,6 +2526,12 @@
           "entry_uri": 8,
           "context_value": 24,
           "variables": 32
+        },
+        "sizes": {
+          "bundle": 8,
+          "entry_uri": 16,
+          "context_value": 8,
+          "variables": 16
         }
       },
       "wasm32": {
@@ -2434,6 +2542,12 @@
           "entry_uri": 4,
           "context_value": 12,
           "variables": 16
+        },
+        "sizes": {
+          "bundle": 4,
+          "entry_uri": 8,
+          "context_value": 4,
+          "variables": 8
         }
       }
     },
@@ -2449,6 +2563,15 @@
           "kind": 64,
           "encoding": 68,
           "content": 72
+        },
+        "sizes": {
+          "path": 16,
+          "uri": 16,
+          "media_type": 16,
+          "phase": 16,
+          "kind": 4,
+          "encoding": 4,
+          "content": 16
         }
       },
       "aarch64": {
@@ -2462,6 +2585,15 @@
           "kind": 64,
           "encoding": 68,
           "content": 72
+        },
+        "sizes": {
+          "path": 16,
+          "uri": 16,
+          "media_type": 16,
+          "phase": 16,
+          "kind": 4,
+          "encoding": 4,
+          "content": 16
         }
       },
       "wasm32": {
@@ -2475,6 +2607,15 @@
           "kind": 32,
           "encoding": 36,
           "content": 40
+        },
+        "sizes": {
+          "path": 8,
+          "uri": 8,
+          "media_type": 8,
+          "phase": 8,
+          "kind": 4,
+          "encoding": 4,
+          "content": 8
         }
       }
     },
@@ -2490,6 +2631,15 @@
           "entrypoint_language": 56,
           "entries": 64,
           "entry_count": 72
+        },
+        "sizes": {
+          "compression": 4,
+          "name": 16,
+          "base_uri": 16,
+          "entrypoint_uri": 16,
+          "entrypoint_language": 4,
+          "entries": 8,
+          "entry_count": 8
         }
       },
       "aarch64": {
@@ -2503,6 +2653,15 @@
           "entrypoint_language": 56,
           "entries": 64,
           "entry_count": 72
+        },
+        "sizes": {
+          "compression": 4,
+          "name": 16,
+          "base_uri": 16,
+          "entrypoint_uri": 16,
+          "entrypoint_language": 4,
+          "entries": 8,
+          "entry_count": 8
         }
       },
       "wasm32": {
@@ -2516,6 +2675,15 @@
           "entrypoint_language": 28,
           "entries": 32,
           "entry_count": 36
+        },
+        "sizes": {
+          "compression": 4,
+          "name": 8,
+          "base_uri": 8,
+          "entrypoint_uri": 8,
+          "entrypoint_language": 4,
+          "entries": 4,
+          "entry_count": 4
         }
       }
     },
@@ -2527,6 +2695,11 @@
           "state": 0,
           "read": 8,
           "release": 16
+        },
+        "sizes": {
+          "state": 8,
+          "read": 8,
+          "release": 8
         }
       },
       "aarch64": {
@@ -2536,6 +2709,11 @@
           "state": 0,
           "read": 8,
           "release": 16
+        },
+        "sizes": {
+          "state": 8,
+          "read": 8,
+          "release": 8
         }
       },
       "wasm32": {
@@ -2545,6 +2723,11 @@
           "state": 0,
           "read": 4,
           "release": 8
+        },
+        "sizes": {
+          "state": 4,
+          "read": 4,
+          "release": 4
         }
       }
     },
@@ -2559,6 +2742,14 @@
           "namespace_count": 40,
           "variables": 48,
           "variable_count": 56
+        },
+        "sizes": {
+          "expression_text": 16,
+          "static_base_uri": 16,
+          "namespaces": 8,
+          "namespace_count": 8,
+          "variables": 8,
+          "variable_count": 8
         }
       },
       "aarch64": {
@@ -2571,6 +2762,14 @@
           "namespace_count": 40,
           "variables": 48,
           "variable_count": 56
+        },
+        "sizes": {
+          "expression_text": 16,
+          "static_base_uri": 16,
+          "namespaces": 8,
+          "namespace_count": 8,
+          "variables": 8,
+          "variable_count": 8
         }
       },
       "wasm32": {
@@ -2583,6 +2782,14 @@
           "namespace_count": 20,
           "variables": 24,
           "variable_count": 28
+        },
+        "sizes": {
+          "expression_text": 8,
+          "static_base_uri": 8,
+          "namespaces": 4,
+          "namespace_count": 4,
+          "variables": 4,
+          "variable_count": 4
         }
       }
     },
@@ -2595,6 +2802,12 @@
           "omit_source_locations": 4,
           "omit_constants": 8,
           "function_index": 12
+        },
+        "sizes": {
+          "format": 4,
+          "omit_source_locations": 4,
+          "omit_constants": 4,
+          "function_index": 4
         }
       },
       "aarch64": {
@@ -2605,6 +2818,12 @@
           "omit_source_locations": 4,
           "omit_constants": 8,
           "function_index": 12
+        },
+        "sizes": {
+          "format": 4,
+          "omit_source_locations": 4,
+          "omit_constants": 4,
+          "function_index": 4
         }
       },
       "wasm32": {
@@ -2615,6 +2834,12 @@
           "omit_source_locations": 4,
           "omit_constants": 8,
           "function_index": 12
+        },
+        "sizes": {
+          "format": 4,
+          "omit_source_locations": 4,
+          "omit_constants": 4,
+          "function_index": 4
         }
       }
     },
@@ -2632,6 +2857,17 @@
           "source_name": 88,
           "line_number": 104,
           "column_number": 108
+        },
+        "sizes": {
+          "status": 4,
+          "status_name": 16,
+          "code_namespace_uri": 16,
+          "code_local_name": 16,
+          "code_namespace_prefix": 16,
+          "description": 16,
+          "source_name": 16,
+          "line_number": 4,
+          "column_number": 4
         }
       },
       "aarch64": {
@@ -2647,6 +2883,17 @@
           "source_name": 88,
           "line_number": 104,
           "column_number": 108
+        },
+        "sizes": {
+          "status": 4,
+          "status_name": 16,
+          "code_namespace_uri": 16,
+          "code_local_name": 16,
+          "code_namespace_prefix": 16,
+          "description": 16,
+          "source_name": 16,
+          "line_number": 4,
+          "column_number": 4
         }
       },
       "wasm32": {
@@ -2662,6 +2909,17 @@
           "source_name": 44,
           "line_number": 52,
           "column_number": 56
+        },
+        "sizes": {
+          "status": 4,
+          "status_name": 8,
+          "code_namespace_uri": 8,
+          "code_local_name": 8,
+          "code_namespace_prefix": 8,
+          "description": 8,
+          "source_name": 8,
+          "line_number": 4,
+          "column_number": 4
         }
       }
     },
@@ -2673,6 +2931,11 @@
           "context_value": 0,
           "variable_values": 8,
           "variable_value_count": 16
+        },
+        "sizes": {
+          "context_value": 8,
+          "variable_values": 8,
+          "variable_value_count": 8
         }
       },
       "aarch64": {
@@ -2682,6 +2945,11 @@
           "context_value": 0,
           "variable_values": 8,
           "variable_value_count": 16
+        },
+        "sizes": {
+          "context_value": 8,
+          "variable_values": 8,
+          "variable_value_count": 8
         }
       },
       "wasm32": {
@@ -2691,6 +2959,11 @@
           "context_value": 0,
           "variable_values": 4,
           "variable_value_count": 8
+        },
+        "sizes": {
+          "context_value": 4,
+          "variable_values": 4,
+          "variable_value_count": 4
         }
       }
     },
@@ -2709,6 +2982,18 @@
           "uses_utc_time": 100,
           "self_contained_names": 104,
           "self_contained_name_count": 112
+        },
+        "sizes": {
+          "node": 8,
+          "options": 72,
+          "includes_cookie": 4,
+          "includes_options": 4,
+          "is_canonical": 4,
+          "includes_schema_identifier": 4,
+          "omits_options_document": 4,
+          "uses_utc_time": 4,
+          "self_contained_names": 8,
+          "self_contained_name_count": 4
         }
       },
       "aarch64": {
@@ -2725,6 +3010,18 @@
           "uses_utc_time": 100,
           "self_contained_names": 104,
           "self_contained_name_count": 112
+        },
+        "sizes": {
+          "node": 8,
+          "options": 72,
+          "includes_cookie": 4,
+          "includes_options": 4,
+          "is_canonical": 4,
+          "includes_schema_identifier": 4,
+          "omits_options_document": 4,
+          "uses_utc_time": 4,
+          "self_contained_names": 8,
+          "self_contained_name_count": 4
         }
       },
       "wasm32": {
@@ -2741,6 +3038,18 @@
           "uses_utc_time": 88,
           "self_contained_names": 92,
           "self_contained_name_count": 96
+        },
+        "sizes": {
+          "node": 4,
+          "options": 64,
+          "includes_cookie": 4,
+          "includes_options": 4,
+          "is_canonical": 4,
+          "includes_schema_identifier": 4,
+          "omits_options_document": 4,
+          "uses_utc_time": 4,
+          "self_contained_names": 4,
+          "self_contained_name_count": 4
         }
       }
     },
@@ -2765,6 +3074,24 @@
           "has_value_partition_capacity": 52,
           "value_partition_capacity": 56,
           "schema": 64
+        },
+        "sizes": {
+          "alignment": 4,
+          "preserves_comments": 4,
+          "preserves_processing_instructions": 4,
+          "preserves_dtd": 4,
+          "preserves_prefixes": 4,
+          "preserves_lexical_values": 4,
+          "is_fragment": 4,
+          "is_strict": 4,
+          "allows_self_contained": 4,
+          "has_block_size": 4,
+          "block_size": 4,
+          "has_value_max_length": 4,
+          "value_max_length": 4,
+          "has_value_partition_capacity": 4,
+          "value_partition_capacity": 4,
+          "schema": 8
         }
       },
       "aarch64": {
@@ -2787,6 +3114,24 @@
           "has_value_partition_capacity": 52,
           "value_partition_capacity": 56,
           "schema": 64
+        },
+        "sizes": {
+          "alignment": 4,
+          "preserves_comments": 4,
+          "preserves_processing_instructions": 4,
+          "preserves_dtd": 4,
+          "preserves_prefixes": 4,
+          "preserves_lexical_values": 4,
+          "is_fragment": 4,
+          "is_strict": 4,
+          "allows_self_contained": 4,
+          "has_block_size": 4,
+          "block_size": 4,
+          "has_value_max_length": 4,
+          "value_max_length": 4,
+          "has_value_partition_capacity": 4,
+          "value_partition_capacity": 4,
+          "schema": 8
         }
       },
       "wasm32": {
@@ -2809,6 +3154,24 @@
           "has_value_partition_capacity": 52,
           "value_partition_capacity": 56,
           "schema": 60
+        },
+        "sizes": {
+          "alignment": 4,
+          "preserves_comments": 4,
+          "preserves_processing_instructions": 4,
+          "preserves_dtd": 4,
+          "preserves_prefixes": 4,
+          "preserves_lexical_values": 4,
+          "is_fragment": 4,
+          "is_strict": 4,
+          "allows_self_contained": 4,
+          "has_block_size": 4,
+          "block_size": 4,
+          "has_value_max_length": 4,
+          "value_max_length": 4,
+          "has_value_partition_capacity": 4,
+          "value_partition_capacity": 4,
+          "schema": 4
         }
       }
     },
@@ -2820,6 +3183,11 @@
           "input": 0,
           "document_uri": 16,
           "options": 32
+        },
+        "sizes": {
+          "input": 16,
+          "document_uri": 16,
+          "options": 72
         }
       },
       "aarch64": {
@@ -2829,6 +3197,11 @@
           "input": 0,
           "document_uri": 16,
           "options": 32
+        },
+        "sizes": {
+          "input": 16,
+          "document_uri": 16,
+          "options": 72
         }
       },
       "wasm32": {
@@ -2838,6 +3211,11 @@
           "input": 0,
           "document_uri": 8,
           "options": 16
+        },
+        "sizes": {
+          "input": 8,
+          "document_uri": 8,
+          "options": 64
         }
       }
     },
@@ -2848,6 +3226,10 @@
         "offsets": {
           "variables": 0,
           "variable_count": 8
+        },
+        "sizes": {
+          "variables": 8,
+          "variable_count": 8
         }
       },
       "aarch64": {
@@ -2856,6 +3238,10 @@
         "offsets": {
           "variables": 0,
           "variable_count": 8
+        },
+        "sizes": {
+          "variables": 8,
+          "variable_count": 8
         }
       },
       "wasm32": {
@@ -2863,6 +3249,10 @@
         "align": 4,
         "offsets": {
           "variables": 0,
+          "variable_count": 4
+        },
+        "sizes": {
+          "variables": 4,
           "variable_count": 4
         }
       }
@@ -2874,6 +3264,10 @@
         "offsets": {
           "namespace_uri": 0,
           "local_name": 16
+        },
+        "sizes": {
+          "namespace_uri": 16,
+          "local_name": 16
         }
       },
       "aarch64": {
@@ -2882,6 +3276,10 @@
         "offsets": {
           "namespace_uri": 0,
           "local_name": 16
+        },
+        "sizes": {
+          "namespace_uri": 16,
+          "local_name": 16
         }
       },
       "wasm32": {
@@ -2889,6 +3287,10 @@
         "align": 4,
         "offsets": {
           "namespace_uri": 0,
+          "local_name": 8
+        },
+        "sizes": {
+          "namespace_uri": 8,
           "local_name": 8
         }
       }
@@ -2900,6 +3302,10 @@
         "offsets": {
           "namespace_prefix": 0,
           "namespace_uri": 16
+        },
+        "sizes": {
+          "namespace_prefix": 16,
+          "namespace_uri": 16
         }
       },
       "aarch64": {
@@ -2908,6 +3314,10 @@
         "offsets": {
           "namespace_prefix": 0,
           "namespace_uri": 16
+        },
+        "sizes": {
+          "namespace_prefix": 16,
+          "namespace_uri": 16
         }
       },
       "wasm32": {
@@ -2915,6 +3325,10 @@
         "align": 4,
         "offsets": {
           "namespace_prefix": 0,
+          "namespace_uri": 8
+        },
+        "sizes": {
+          "namespace_prefix": 8,
           "namespace_uri": 8
         }
       }
@@ -2926,6 +3340,10 @@
         "offsets": {
           "writer": 0,
           "chunk_byte_count": 16
+        },
+        "sizes": {
+          "writer": 16,
+          "chunk_byte_count": 4
         }
       },
       "aarch64": {
@@ -2934,6 +3352,10 @@
         "offsets": {
           "writer": 0,
           "chunk_byte_count": 16
+        },
+        "sizes": {
+          "writer": 16,
+          "chunk_byte_count": 4
         }
       },
       "wasm32": {
@@ -2942,6 +3364,10 @@
         "offsets": {
           "writer": 0,
           "chunk_byte_count": 8
+        },
+        "sizes": {
+          "writer": 8,
+          "chunk_byte_count": 4
         }
       }
     },
@@ -2953,6 +3379,11 @@
           "output_event_kind": 0,
           "bytes": 8,
           "is_abandoned": 24
+        },
+        "sizes": {
+          "output_event_kind": 4,
+          "bytes": 16,
+          "is_abandoned": 4
         }
       },
       "aarch64": {
@@ -2962,6 +3393,11 @@
           "output_event_kind": 0,
           "bytes": 8,
           "is_abandoned": 24
+        },
+        "sizes": {
+          "output_event_kind": 4,
+          "bytes": 16,
+          "is_abandoned": 4
         }
       },
       "wasm32": {
@@ -2971,6 +3407,11 @@
           "output_event_kind": 0,
           "bytes": 4,
           "is_abandoned": 12
+        },
+        "sizes": {
+          "output_event_kind": 4,
+          "bytes": 8,
+          "is_abandoned": 4
         }
       }
     },
@@ -2981,6 +3422,10 @@
         "offsets": {
           "state": 0,
           "write": 8
+        },
+        "sizes": {
+          "state": 8,
+          "write": 8
         }
       },
       "aarch64": {
@@ -2989,6 +3434,10 @@
         "offsets": {
           "state": 0,
           "write": 8
+        },
+        "sizes": {
+          "state": 8,
+          "write": 8
         }
       },
       "wasm32": {
@@ -2996,6 +3445,10 @@
         "align": 4,
         "offsets": {
           "state": 0,
+          "write": 4
+        },
+        "sizes": {
+          "state": 4,
           "write": 4
         }
       }
@@ -3007,6 +3460,10 @@
         "offsets": {
           "input": 0,
           "document_uri": 16
+        },
+        "sizes": {
+          "input": 16,
+          "document_uri": 16
         }
       },
       "aarch64": {
@@ -3015,6 +3472,10 @@
         "offsets": {
           "input": 0,
           "document_uri": 16
+        },
+        "sizes": {
+          "input": 16,
+          "document_uri": 16
         }
       },
       "wasm32": {
@@ -3022,6 +3483,10 @@
         "align": 4,
         "offsets": {
           "input": 0,
+          "document_uri": 8
+        },
+        "sizes": {
+          "input": 8,
           "document_uri": 8
         }
       }
@@ -3037,6 +3502,14 @@
           "source_code_languages": 24,
           "maximum_evaluation_step_count": 40,
           "source_location_policy": 48
+        },
+        "sizes": {
+          "failing_allocation_number": 4,
+          "feature_mask": 4,
+          "resolver": 16,
+          "source_code_languages": 16,
+          "maximum_evaluation_step_count": 8,
+          "source_location_policy": 4
         }
       },
       "aarch64": {
@@ -3049,6 +3522,14 @@
           "source_code_languages": 24,
           "maximum_evaluation_step_count": 40,
           "source_location_policy": 48
+        },
+        "sizes": {
+          "failing_allocation_number": 4,
+          "feature_mask": 4,
+          "resolver": 16,
+          "source_code_languages": 16,
+          "maximum_evaluation_step_count": 8,
+          "source_location_policy": 4
         }
       },
       "wasm32": {
@@ -3061,6 +3542,14 @@
           "source_code_languages": 16,
           "maximum_evaluation_step_count": 24,
           "source_location_policy": 32
+        },
+        "sizes": {
+          "failing_allocation_number": 4,
+          "feature_mask": 4,
+          "resolver": 8,
+          "source_code_languages": 8,
+          "maximum_evaluation_step_count": 8,
+          "source_location_policy": 4
         }
       }
     },
@@ -3078,6 +3567,17 @@
           "native_table_fingerprint_high": 24,
           "features_fingerprint_low": 28,
           "features_fingerprint_high": 32
+        },
+        "sizes": {
+          "language": 4,
+          "code_format": 4,
+          "format_version": 4,
+          "required_optional_features_mask": 4,
+          "payload_byte_count": 4,
+          "native_table_fingerprint_low": 4,
+          "native_table_fingerprint_high": 4,
+          "features_fingerprint_low": 4,
+          "features_fingerprint_high": 4
         }
       },
       "aarch64": {
@@ -3093,6 +3593,17 @@
           "native_table_fingerprint_high": 24,
           "features_fingerprint_low": 28,
           "features_fingerprint_high": 32
+        },
+        "sizes": {
+          "language": 4,
+          "code_format": 4,
+          "format_version": 4,
+          "required_optional_features_mask": 4,
+          "payload_byte_count": 4,
+          "native_table_fingerprint_low": 4,
+          "native_table_fingerprint_high": 4,
+          "features_fingerprint_low": 4,
+          "features_fingerprint_high": 4
         }
       },
       "wasm32": {
@@ -3108,6 +3619,17 @@
           "native_table_fingerprint_high": 24,
           "features_fingerprint_low": 28,
           "features_fingerprint_high": 32
+        },
+        "sizes": {
+          "language": 4,
+          "code_format": 4,
+          "format_version": 4,
+          "required_optional_features_mask": 4,
+          "payload_byte_count": 4,
+          "native_table_fingerprint_low": 4,
+          "native_table_fingerprint_high": 4,
+          "features_fingerprint_low": 4,
+          "features_fingerprint_high": 4
         }
       }
     },
@@ -3120,6 +3642,12 @@
           "static_base_uri": 16,
           "namespaces": 32,
           "namespace_count": 40
+        },
+        "sizes": {
+          "query_text": 16,
+          "static_base_uri": 16,
+          "namespaces": 8,
+          "namespace_count": 8
         }
       },
       "aarch64": {
@@ -3130,6 +3658,12 @@
           "static_base_uri": 16,
           "namespaces": 32,
           "namespace_count": 40
+        },
+        "sizes": {
+          "query_text": 16,
+          "static_base_uri": 16,
+          "namespaces": 8,
+          "namespace_count": 8
         }
       },
       "wasm32": {
@@ -3140,6 +3674,12 @@
           "static_base_uri": 8,
           "namespaces": 16,
           "namespace_count": 20
+        },
+        "sizes": {
+          "query_text": 8,
+          "static_base_uri": 8,
+          "namespaces": 4,
+          "namespace_count": 4
         }
       }
     },
@@ -3152,6 +3692,12 @@
           "variables": 8,
           "accepts_put_documents": 24,
           "side_results": 32
+        },
+        "sizes": {
+          "context_value": 8,
+          "variables": 16,
+          "accepts_put_documents": 4,
+          "side_results": 16
         }
       },
       "aarch64": {
@@ -3162,6 +3708,12 @@
           "variables": 8,
           "accepts_put_documents": 24,
           "side_results": 32
+        },
+        "sizes": {
+          "context_value": 8,
+          "variables": 16,
+          "accepts_put_documents": 4,
+          "side_results": 16
         }
       },
       "wasm32": {
@@ -3172,6 +3724,12 @@
           "variables": 4,
           "accepts_put_documents": 12,
           "side_results": 16
+        },
+        "sizes": {
+          "context_value": 4,
+          "variables": 8,
+          "accepts_put_documents": 4,
+          "side_results": 8
         }
       }
     },
@@ -3184,6 +3742,12 @@
           "buffer": 8,
           "byte_count": 24,
           "is_end": 28
+        },
+        "sizes": {
+          "reader_identifier": 4,
+          "buffer": 16,
+          "byte_count": 4,
+          "is_end": 4
         }
       },
       "aarch64": {
@@ -3194,6 +3758,12 @@
           "buffer": 8,
           "byte_count": 24,
           "is_end": 28
+        },
+        "sizes": {
+          "reader_identifier": 4,
+          "buffer": 16,
+          "byte_count": 4,
+          "is_end": 4
         }
       },
       "wasm32": {
@@ -3204,6 +3774,12 @@
           "buffer": 4,
           "byte_count": 12,
           "is_end": 16
+        },
+        "sizes": {
+          "reader_identifier": 4,
+          "buffer": 8,
+          "byte_count": 4,
+          "is_end": 4
         }
       }
     },
@@ -3214,6 +3790,10 @@
         "offsets": {
           "state": 0,
           "resolve": 8
+        },
+        "sizes": {
+          "state": 8,
+          "resolve": 8
         }
       },
       "aarch64": {
@@ -3222,6 +3802,10 @@
         "offsets": {
           "state": 0,
           "resolve": 8
+        },
+        "sizes": {
+          "state": 8,
+          "resolve": 8
         }
       },
       "wasm32": {
@@ -3229,6 +3813,10 @@
         "align": 4,
         "offsets": {
           "state": 0,
+          "resolve": 4
+        },
+        "sizes": {
+          "state": 4,
           "resolve": 4
         }
       }
@@ -3241,6 +3829,11 @@
           "resource_form": 0,
           "content": 8,
           "reader_identifier": 24
+        },
+        "sizes": {
+          "resource_form": 4,
+          "content": 16,
+          "reader_identifier": 4
         }
       },
       "aarch64": {
@@ -3250,6 +3843,11 @@
           "resource_form": 0,
           "content": 8,
           "reader_identifier": 24
+        },
+        "sizes": {
+          "resource_form": 4,
+          "content": 16,
+          "reader_identifier": 4
         }
       },
       "wasm32": {
@@ -3259,6 +3857,11 @@
           "resource_form": 0,
           "content": 4,
           "reader_identifier": 12
+        },
+        "sizes": {
+          "resource_form": 4,
+          "content": 8,
+          "reader_identifier": 4
         }
       }
     },
@@ -3271,6 +3874,12 @@
           "uri_reference": 8,
           "absolute_uri": 24,
           "processor": 40
+        },
+        "sizes": {
+          "resource_kind": 4,
+          "uri_reference": 16,
+          "absolute_uri": 16,
+          "processor": 8
         }
       },
       "aarch64": {
@@ -3281,6 +3890,12 @@
           "uri_reference": 8,
           "absolute_uri": 24,
           "processor": 40
+        },
+        "sizes": {
+          "resource_kind": 4,
+          "uri_reference": 16,
+          "absolute_uri": 16,
+          "processor": 8
         }
       },
       "wasm32": {
@@ -3291,6 +3906,12 @@
           "uri_reference": 4,
           "absolute_uri": 12,
           "processor": 20
+        },
+        "sizes": {
+          "resource_kind": 4,
+          "uri_reference": 8,
+          "absolute_uri": 8,
+          "processor": 4
         }
       }
     },
@@ -3303,6 +3924,12 @@
           "document_count": 8,
           "base_uri": 16,
           "side_results": 32
+        },
+        "sizes": {
+          "documents": 8,
+          "document_count": 8,
+          "base_uri": 16,
+          "side_results": 16
         }
       },
       "aarch64": {
@@ -3313,6 +3940,12 @@
           "document_count": 8,
           "base_uri": 16,
           "side_results": 32
+        },
+        "sizes": {
+          "documents": 8,
+          "document_count": 8,
+          "base_uri": 16,
+          "side_results": 16
         }
       },
       "wasm32": {
@@ -3323,6 +3956,12 @@
           "document_count": 4,
           "base_uri": 8,
           "side_results": 16
+        },
+        "sizes": {
+          "documents": 4,
+          "document_count": 4,
+          "base_uri": 8,
+          "side_results": 8
         }
       }
     },
@@ -3333,6 +3972,10 @@
         "offsets": {
           "text": 0,
           "uri": 16
+        },
+        "sizes": {
+          "text": 16,
+          "uri": 16
         }
       },
       "aarch64": {
@@ -3341,6 +3984,10 @@
         "offsets": {
           "text": 0,
           "uri": 16
+        },
+        "sizes": {
+          "text": 16,
+          "uri": 16
         }
       },
       "wasm32": {
@@ -3348,6 +3995,10 @@
         "align": 4,
         "offsets": {
           "text": 0,
+          "uri": 8
+        },
+        "sizes": {
+          "text": 8,
           "uri": 8
         }
       }
@@ -3364,6 +4015,15 @@
           "parameters": 64,
           "parameter_count": 72,
           "side_results": 80
+        },
+        "sizes": {
+          "text": 16,
+          "uri": 16,
+          "base_uri": 16,
+          "phase": 16,
+          "parameters": 8,
+          "parameter_count": 8,
+          "side_results": 16
         }
       },
       "aarch64": {
@@ -3377,6 +4037,15 @@
           "parameters": 64,
           "parameter_count": 72,
           "side_results": 80
+        },
+        "sizes": {
+          "text": 16,
+          "uri": 16,
+          "base_uri": 16,
+          "phase": 16,
+          "parameters": 8,
+          "parameter_count": 8,
+          "side_results": 16
         }
       },
       "wasm32": {
@@ -3390,6 +4059,15 @@
           "parameters": 32,
           "parameter_count": 36,
           "side_results": 40
+        },
+        "sizes": {
+          "text": 8,
+          "uri": 8,
+          "base_uri": 8,
+          "phase": 8,
+          "parameters": 4,
+          "parameter_count": 4,
+          "side_results": 8
         }
       }
     },
@@ -3403,6 +4081,13 @@
           "schematron_edition": 32,
           "query_binding": 48,
           "phase": 64
+        },
+        "sizes": {
+          "title": 16,
+          "schema_version": 16,
+          "schematron_edition": 16,
+          "query_binding": 16,
+          "phase": 16
         }
       },
       "aarch64": {
@@ -3414,6 +4099,13 @@
           "schematron_edition": 32,
           "query_binding": 48,
           "phase": 64
+        },
+        "sizes": {
+          "title": 16,
+          "schema_version": 16,
+          "schematron_edition": 16,
+          "query_binding": 16,
+          "phase": 16
         }
       },
       "wasm32": {
@@ -3425,6 +4117,13 @@
           "schematron_edition": 16,
           "query_binding": 24,
           "phase": 32
+        },
+        "sizes": {
+          "title": 8,
+          "schema_version": 8,
+          "schematron_edition": 8,
+          "query_binding": 8,
+          "phase": 8
         }
       }
     },
@@ -3435,6 +4134,10 @@
         "offsets": {
           "name": 0,
           "value": 16
+        },
+        "sizes": {
+          "name": 16,
+          "value": 16
         }
       },
       "aarch64": {
@@ -3443,6 +4146,10 @@
         "offsets": {
           "name": 0,
           "value": 16
+        },
+        "sizes": {
+          "name": 16,
+          "value": 16
         }
       },
       "wasm32": {
@@ -3450,6 +4157,10 @@
         "align": 4,
         "offsets": {
           "name": 0,
+          "value": 8
+        },
+        "sizes": {
+          "name": 8,
           "value": 8
         }
       }
@@ -3464,6 +4175,13 @@
           "document_uri": 24,
           "reports_fired_rules": 40,
           "writes_svrl": 44
+        },
+        "sizes": {
+          "node": 8,
+          "text": 16,
+          "document_uri": 16,
+          "reports_fired_rules": 4,
+          "writes_svrl": 4
         }
       },
       "aarch64": {
@@ -3475,6 +4193,13 @@
           "document_uri": 24,
           "reports_fired_rules": 40,
           "writes_svrl": 44
+        },
+        "sizes": {
+          "node": 8,
+          "text": 16,
+          "document_uri": 16,
+          "reports_fired_rules": 4,
+          "writes_svrl": 4
         }
       },
       "wasm32": {
@@ -3486,6 +4211,13 @@
           "document_uri": 12,
           "reports_fired_rules": 20,
           "writes_svrl": 24
+        },
+        "sizes": {
+          "node": 4,
+          "text": 8,
+          "document_uri": 8,
+          "reports_fired_rules": 4,
+          "writes_svrl": 4
         }
       }
     },
@@ -3496,6 +4228,10 @@
         "offsets": {
           "value": 0,
           "options": 8
+        },
+        "sizes": {
+          "value": 8,
+          "options": 8
         }
       },
       "aarch64": {
@@ -3504,6 +4240,10 @@
         "offsets": {
           "value": 0,
           "options": 8
+        },
+        "sizes": {
+          "value": 8,
+          "options": 8
         }
       },
       "wasm32": {
@@ -3511,6 +4251,10 @@
         "align": 4,
         "offsets": {
           "value": 0,
+          "options": 4
+        },
+        "sizes": {
+          "value": 4,
           "options": 4
         }
       }
@@ -3529,6 +4273,17 @@
           "line_number": 72,
           "column_number": 76,
           "is_terminating": 80
+        },
+        "sizes": {
+          "side_result_kind": 4,
+          "uri": 16,
+          "text": 16,
+          "code": 16,
+          "first_value": 8,
+          "second_value": 8,
+          "line_number": 4,
+          "column_number": 4,
+          "is_terminating": 4
         }
       },
       "aarch64": {
@@ -3544,6 +4299,17 @@
           "line_number": 72,
           "column_number": 76,
           "is_terminating": 80
+        },
+        "sizes": {
+          "side_result_kind": 4,
+          "uri": 16,
+          "text": 16,
+          "code": 16,
+          "first_value": 8,
+          "second_value": 8,
+          "line_number": 4,
+          "column_number": 4,
+          "is_terminating": 4
         }
       },
       "wasm32": {
@@ -3559,6 +4325,17 @@
           "line_number": 36,
           "column_number": 40,
           "is_terminating": 44
+        },
+        "sizes": {
+          "side_result_kind": 4,
+          "uri": 8,
+          "text": 8,
+          "code": 8,
+          "first_value": 4,
+          "second_value": 4,
+          "line_number": 4,
+          "column_number": 4,
+          "is_terminating": 4
         }
       }
     },
@@ -3569,6 +4346,10 @@
         "offsets": {
           "side_results": 0,
           "side_result_count": 8
+        },
+        "sizes": {
+          "side_results": 8,
+          "side_result_count": 8
         }
       },
       "aarch64": {
@@ -3577,6 +4358,10 @@
         "offsets": {
           "side_results": 0,
           "side_result_count": 8
+        },
+        "sizes": {
+          "side_results": 8,
+          "side_result_count": 8
         }
       },
       "wasm32": {
@@ -3584,6 +4369,10 @@
         "align": 4,
         "offsets": {
           "side_results": 0,
+          "side_result_count": 4
+        },
+        "sizes": {
+          "side_results": 4,
           "side_result_count": 4
         }
       }
@@ -3596,6 +4385,11 @@
           "stylesheet_text": 0,
           "static_base_uri": 16,
           "static_parameters": 32
+        },
+        "sizes": {
+          "stylesheet_text": 16,
+          "static_base_uri": 16,
+          "static_parameters": 16
         }
       },
       "aarch64": {
@@ -3605,6 +4399,11 @@
           "stylesheet_text": 0,
           "static_base_uri": 16,
           "static_parameters": 32
+        },
+        "sizes": {
+          "stylesheet_text": 16,
+          "static_base_uri": 16,
+          "static_parameters": 16
         }
       },
       "wasm32": {
@@ -3614,6 +4413,11 @@
           "stylesheet_text": 0,
           "static_base_uri": 8,
           "static_parameters": 16
+        },
+        "sizes": {
+          "stylesheet_text": 8,
+          "static_base_uri": 8,
+          "static_parameters": 8
         }
       }
     },
@@ -3640,6 +4444,26 @@
           "selects_unnamed_mode": 212,
           "side_results": 216,
           "streamed_source_uri": 232
+        },
+        "sizes": {
+          "global_context_item": 8,
+          "initial_match_selection": 8,
+          "stylesheet_parameters": 16,
+          "template_parameters": 16,
+          "tunnel_parameters": 16,
+          "function_arguments": 8,
+          "function_argument_count": 8,
+          "base_output_uri": 16,
+          "serialization_options": 8,
+          "initial_mode": 32,
+          "initial_template": 32,
+          "initial_function": 32,
+          "invocation_kind": 4,
+          "result_delivery": 4,
+          "result_document_delivery": 4,
+          "selects_unnamed_mode": 4,
+          "side_results": 16,
+          "streamed_source_uri": 16
         }
       },
       "aarch64": {
@@ -3664,6 +4488,26 @@
           "selects_unnamed_mode": 212,
           "side_results": 216,
           "streamed_source_uri": 232
+        },
+        "sizes": {
+          "global_context_item": 8,
+          "initial_match_selection": 8,
+          "stylesheet_parameters": 16,
+          "template_parameters": 16,
+          "tunnel_parameters": 16,
+          "function_arguments": 8,
+          "function_argument_count": 8,
+          "base_output_uri": 16,
+          "serialization_options": 8,
+          "initial_mode": 32,
+          "initial_template": 32,
+          "initial_function": 32,
+          "invocation_kind": 4,
+          "result_delivery": 4,
+          "result_document_delivery": 4,
+          "selects_unnamed_mode": 4,
+          "side_results": 16,
+          "streamed_source_uri": 16
         }
       },
       "wasm32": {
@@ -3688,6 +4532,26 @@
           "selects_unnamed_mode": 112,
           "side_results": 116,
           "streamed_source_uri": 124
+        },
+        "sizes": {
+          "global_context_item": 4,
+          "initial_match_selection": 4,
+          "stylesheet_parameters": 8,
+          "template_parameters": 8,
+          "tunnel_parameters": 8,
+          "function_arguments": 4,
+          "function_argument_count": 4,
+          "base_output_uri": 8,
+          "serialization_options": 4,
+          "initial_mode": 16,
+          "initial_template": 16,
+          "initial_function": 16,
+          "invocation_kind": 4,
+          "result_delivery": 4,
+          "result_document_delivery": 4,
+          "selects_unnamed_mode": 4,
+          "side_results": 8,
+          "streamed_source_uri": 8
         }
       }
     },
@@ -3703,6 +4567,15 @@
           "governing_type": 48,
           "validity": 80,
           "side_results": 88
+        },
+        "sizes": {
+          "node": 8,
+          "text": 16,
+          "document_uri": 16,
+          "validation_mode": 4,
+          "governing_type": 32,
+          "validity": 4,
+          "side_results": 16
         }
       },
       "aarch64": {
@@ -3716,6 +4589,15 @@
           "governing_type": 48,
           "validity": 80,
           "side_results": 88
+        },
+        "sizes": {
+          "node": 8,
+          "text": 16,
+          "document_uri": 16,
+          "validation_mode": 4,
+          "governing_type": 32,
+          "validity": 4,
+          "side_results": 16
         }
       },
       "wasm32": {
@@ -3729,6 +4611,15 @@
           "governing_type": 24,
           "validity": 40,
           "side_results": 44
+        },
+        "sizes": {
+          "node": 4,
+          "text": 8,
+          "document_uri": 8,
+          "validation_mode": 4,
+          "governing_type": 16,
+          "validity": 4,
+          "side_results": 8
         }
       }
     },
@@ -3739,6 +4630,10 @@
         "offsets": {
           "namespace_uri": 0,
           "local_name": 16
+        },
+        "sizes": {
+          "namespace_uri": 16,
+          "local_name": 16
         }
       },
       "aarch64": {
@@ -3747,6 +4642,10 @@
         "offsets": {
           "namespace_uri": 0,
           "local_name": 16
+        },
+        "sizes": {
+          "namespace_uri": 16,
+          "local_name": 16
         }
       },
       "wasm32": {
@@ -3754,6 +4653,10 @@
         "align": 4,
         "offsets": {
           "namespace_uri": 0,
+          "local_name": 8
+        },
+        "sizes": {
+          "namespace_uri": 8,
           "local_name": 8
         }
       }

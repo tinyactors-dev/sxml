@@ -298,9 +298,10 @@ declare function local:declared-fields($name as xs:string) as map(*)* {
       'name': string(@name), 'c-type': string(@c-type), 'opaque': @crossing = 'opaque-bits' }
 };
 
-(: How a binding reads a field of C type c-type: pointer, bool, u8, u16, u32,
-   u64, size, enum or struct (another laid-out type); opaque bits are not
-   read, only copied with the struct that holds them. :)
+(: How a binding reads a field of C type c-type: pointer, bool, u8 to u64,
+   i8 to i64, f32, f64, size, enum, struct (another laid-out type) or union
+   (an accessor of its members); opaque bits are not read, only copied with
+   the struct that holds them. :)
 declare function local:kind($c-type as xs:string, $laid-out as xs:string*) as xs:string {
   let $type := normalize-space(replace($c-type, '^const ', ''))
   return
@@ -310,6 +311,13 @@ declare function local:kind($c-type as xs:string, $laid-out as xs:string*) as xs
     else if ($type = 'uint16_t') then 'u16'
     else if ($type = 'uint32_t') then 'u32'
     else if ($type = 'uint64_t') then 'u64'
+    else if ($type = 'int8_t') then 'i8'
+    else if ($type = 'int16_t') then 'i16'
+    else if ($type = 'int32_t') then 'i32'
+    else if ($type = 'int64_t') then 'i64'
+    else if ($type = 'float') then 'f32'
+    else if ($type = 'double') then 'f64'
+    else if (starts-with($type, 'union')) then 'union'
     else if ($type = 'size_t') then 'size'
     else if ($type = $core/enum-type/@type) then 'enum'
     else if ($type = $laid-out) then 'struct'
@@ -333,8 +341,28 @@ declare function local:accessors($target as xs:string) as map(*)* {
       return map {
         'name': $field?name,
         'kind': local:kind($field?c-type, $names),
-        'type': $type-name,
+        'type': if (starts-with($type-name, 'union')) then $type?name || '_' || $field?name else $type-name,
         'offset': $layout?offsets($field?name) } } }
+};
+
+(: The union fields of reviewed structs, each an accessor of its members,
+   which all start at the field's offset: sxml_atomic_datum_datum_details. :)
+declare function local:unions($target as xs:string) as map(*)* {
+  let $types := local:laid-out()
+  let $names := $types ! ?name
+  for $type in $types
+  for $field in $core/*[@type = $type?name][empty(@seeded)]/field[@crossing = 'union']
+  return map {
+    'name': $type?name || '_' || $field/@name,
+    'size': $type?layout($target)?sizes(string($field/@name)),
+    'align': $type?layout($target)?align,
+    'fields': array {
+      for $member in $field/member
+      return map {
+        'name': string($member/@name),
+        'kind': local:kind($member/@c-type, $names),
+        'type': normalize-space(replace($member/@c-type, '^const ', '')),
+        'offset': 0 } } }
 };
 
 declare function local:camel($name as xs:string) as xs:string {
@@ -358,8 +386,18 @@ declare function local:kotlin-field($field as map(*)) as xs:string {
   return switch ($field?kind)
     case 'pointer' case 'u64' case 'size' return
       '        var ' || $name || ': Long get() = getLong(' || $at || '); set(value) { putLong(' || $at || ', value) }'
-    case 'u32' case 'enum' return
+    case 'u32' case 'enum' case 'i32' return
       '        var ' || $name || ': Int get() = getInt(' || $at || '); set(value) { putInt(' || $at || ', value) }'
+    case 'i64' return
+      '        var ' || $name || ': Long get() = getLong(' || $at || '); set(value) { putLong(' || $at || ', value) }'
+    case 'i16' return
+      '        var ' || $name || ': Int get() = getShort(' || $at || ').toInt(); set(value) { putShort(' || $at || ', value.toShort()) }'
+    case 'i8' return
+      '        var ' || $name || ': Int get() = getByte(' || $at || ').toInt(); set(value) { putByte(' || $at || ', value.toByte()) }'
+    case 'f32' return
+      '        var ' || $name || ': Float get() = getFloat(' || $at || '); set(value) { putFloat(' || $at || ', value) }'
+    case 'f64' return
+      '        var ' || $name || ': Double get() = getDouble(' || $at || '); set(value) { putDouble(' || $at || ', value) }'
     case 'u16' return
       '        var ' || $name || ': Int get() = getShort(' || $at || ').toInt() and 0xffff; set(value) { putShort(' || $at || ', value.toShort()) }'
     case 'u8' return
@@ -411,7 +449,7 @@ declare function local:kotlin-core() as xs:string {
     'internal object Core {',
     for $type in local:laid-out()[not(deep-equal(?layout?x86_64, ?layout?aarch64))]
     return error(QName('', 'CALL'), $type?name || ' is laid out differently on aarch64'),
-    for $type in local:accessors('x86_64')
+    for $type in (local:accessors('x86_64'), local:unions('x86_64'))
     let $class := local:pascal($type?name)
     return (
       '    /** ' || $type?name || '. */',
@@ -433,12 +471,14 @@ declare function local:typescript-field($field as map(*)) as xs:string* {
   let $scalar := map {
     'pointer': ('number', 'Uint32'), 'size': ('number', 'Uint32'), 'u32': ('number', 'Uint32'),
     'enum': ('number', 'Int32'), 'u16': ('number', 'Uint16'), 'u8': ('number', 'Uint8'),
-    'u64': ('bigint', 'BigUint64') }
+    'u64': ('bigint', 'BigUint64'), 'i64': ('bigint', 'BigInt64'), 'i32': ('number', 'Int32'),
+    'i16': ('number', 'Int16'), 'i8': ('number', 'Int8'), 'f32': ('number', 'Float32'),
+    'f64': ('number', 'Float64') }
   return
     if ($field?kind = 'bool') then (
       '  get ' || $name || '(): boolean { return this.view().getUint8(this.address + ' || $at || ') !== 0; }',
       '  set ' || $name || '(value: boolean) { this.view().setUint8(this.address + ' || $at || ', value ? 1 : 0); }')
-    else if ($field?kind = 'struct') then
+    else if ($field?kind = ('struct', 'union')) then
       '  get ' || $name || '(): ' || local:pascal($field?type) || ' { return new ' || local:pascal($field?type) ||
         '(this.memory, this.address + ' || $at || '); }'
     else
@@ -482,7 +522,7 @@ declare function local:typescript-core() as xs:string {
     '} as const;',
     '',
     (: The frames and structs a call fills, as views of wasm32 memory. :)
-    for $type in local:accessors('wasm32')
+    for $type in (local:accessors('wasm32'), local:unions('wasm32'))
     let $class := local:pascal($type?name)
     return (
       '/** ' || $type?name || '. */',
@@ -504,6 +544,7 @@ switch ($target)
   case 'kotlin-core' return local:kotlin-core()
   case 'typescript-core' return local:typescript-core()
   default return error(QName('', 'CALL'), 'unknown target ' || $target)
+
 
 
 
