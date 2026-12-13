@@ -7,7 +7,7 @@
 //   - bindings/swift/Sources/Sxml/Generated.swift
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -95,6 +95,24 @@ try {
     'bindings/host/api-lint.xq',
   ]);
   process.stdout.write(lintOut);
+
+  // 3b. Lint api.xml's <core> against every header of include/sxml/.
+  const coreDescribed = readdirSync(join(repoRoot, 'include/sxml'))
+    .filter(name => name.endsWith('.h'))
+    .sort()
+    .map(name => {
+      const outPath = join(work, `core-${name}.json`);
+      writeFileSync(outPath, run(process.execPath, [describeScript, `include/sxml/${name}`, 'sxml_', 'include']), 'utf8');
+      return outPath;
+    });
+  process.stdout.write(run(sxmlBin, [
+    'xquery',
+    '--context-item=bindings/host/api.xml',
+    `--param=described=${coreDescribed.join(' ')}`,
+    '--method=text',
+    '--allow-file-access',
+    'bindings/host/api-core-lint.xq',
+  ]));
 
   // 4. Generate and check/update target artifacts.
   const targets = [

@@ -49,7 +49,7 @@
         <xs:element ref="headers"/>
         <xs:element ref="objects"/>
         <xs:element ref="types"/>
-        <xs:element ref="operations"/>
+        <xs:element ref="operations"/><xs:element ref="core"/>
         <xs:element ref="surface"/>
         <xs:element ref="scenarios"/>
       </xs:sequence>
@@ -63,7 +63,7 @@
       <xs:assert test="count(scenarios/scenario/@id) = count(distinct-values(scenarios/scenario/@id))"/>
       <xs:assert test="every $c in .//h:code[matches(., '^sxml_host_\w+$')] satisfies $c = (types/*/@name, operations/operation/@name)"/>
       <xs:assert test="every $s in operations/operation/details/status/@code satisfies $s = types/enum[@name = 'sxml_status']/constant/@name"/>
-    </xs:complexType>
+    <xs:assert test="every $o in core/*/@object satisfies $o = objects/object/@name"/><xs:assert test="every $r in core/(handle, counted)/(@release, @retain) satisfies $r = core/function/@name"/><xs:assert test="every $u in core//@until ! tokenize(.) satisfies $u = core/function/@name"/><xs:assert test="every $k in core//@kept-by satisfies $k = (core/function/@name, core/handle/@type)"/><xs:assert test="every $r in core/function/@receiver satisfies $r = core/(handle, counted)/@type"/><xs:assert test="count(core/function/@name) = count(distinct-values(core/function/@name))"/><xs:assert test="count(core/*[not(self::function)]/@type) = count(distinct-values(core/*[not(self::function)]/@type))"/></xs:complexType>
   </xs:element>
   <xs:element name="headers">
     <xs:complexType>
@@ -428,4 +428,145 @@
       </xs:sequence>
     </xs:complexType>
   </xs:element>
-</xs:schema>
+<xs:element name="core">
+    <xs:annotation>
+      <xs:documentation>Every declaration of include/sxml/ and how each value crosses into a binding. The generator emits glue by crossing, never by function.</xs:documentation>
+    </xs:annotation>
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="handle" minOccurs="0" maxOccurs="unbounded">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element ref="omit" minOccurs="0"/>
+            </xs:sequence>
+            <xs:attributeGroup ref="core-declaration"/>
+            <xs:attribute name="object" type="xs:token"/>
+            <xs:attribute name="release" type="c-name"/>
+            <xs:attribute name="retain" type="c-name"/>
+            <xs:attribute name="needs" type="c-name"/>
+            <xs:attribute name="borrowed-from" type="c-name"/>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="counted" minOccurs="0" maxOccurs="unbounded">
+          <xs:annotation>
+            <xs:documentation>A value passed by copy whose copies share what it holds, kept alive by retain and ended by release.</xs:documentation>
+          </xs:annotation>
+          <xs:complexType>
+            <xs:complexContent>
+              <xs:extension base="core-struct">
+                <xs:attribute name="object" type="xs:token"/>
+                <xs:attribute name="retain" type="c-name" use="required"/>
+                <xs:attribute name="release" type="c-name" use="required"/>
+              </xs:extension>
+            </xs:complexContent>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="enum-type" minOccurs="0" maxOccurs="unbounded">
+          <xs:complexType>
+            <xs:attributeGroup ref="core-declaration"/>
+          </xs:complexType>
+        </xs:element>
+        <xs:choice minOccurs="0" maxOccurs="unbounded">
+          <xs:element name="struct" type="core-struct"/>
+          <xs:element name="interface-operations" type="core-struct"/>
+        </xs:choice>
+        <xs:element name="function" minOccurs="0" maxOccurs="unbounded">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element ref="omit" minOccurs="0"/>
+              <xs:element name="param" minOccurs="0" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:attribute name="name" type="c-name" use="required"/>
+                  <xs:attribute name="c-type" type="xs:string" use="required"/>
+                  <xs:attributeGroup ref="crossing"/>
+                </xs:complexType>
+              </xs:element>
+              <xs:element name="result" minOccurs="0">
+                <xs:complexType>
+                  <xs:attributeGroup ref="crossing"/>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+            <xs:attribute name="name" type="c-name" use="required"/>
+            <xs:attribute name="header" type="xs:token" use="required"/>
+            <xs:attribute name="returns" type="xs:string" use="required"/>
+            <xs:attribute name="receiver" type="c-name"/>
+            <xs:attribute name="object" type="xs:token"/>
+            <xs:attribute name="group" type="operation-group" use="required"/>
+            <xs:attribute name="seeded" type="seed"/>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element><xs:element name="omit">
+    <xs:annotation>
+      <xs:documentation>A declaration no binding exposes, and why.</xs:documentation>
+    </xs:annotation>
+    <xs:complexType>
+      <xs:attribute name="reason" type="xs:string" use="required"/>
+    </xs:complexType>
+  </xs:element><xs:complexType name="core-struct">
+    <xs:sequence>
+      <xs:element ref="omit" minOccurs="0"/>
+      <xs:element name="field" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="name" type="c-name" use="required"/>
+          <xs:attribute name="c-type" type="xs:string" use="required"/>
+          <xs:attributeGroup ref="crossing"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+    <xs:attributeGroup ref="core-declaration"/>
+  </xs:complexType><xs:attributeGroup name="core-declaration">
+    <xs:attribute name="type" type="c-name" use="required"/>
+    <xs:attribute name="header" use="required">
+      <xs:annotation>
+        <xs:documentation>Every header that declares the type, the defining one among them.</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:list itemType="xs:token"/>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="seeded" type="seed"/>
+  </xs:attributeGroup><xs:attributeGroup name="crossing">
+    <xs:attribute name="crossing" type="crossing" use="required"/>
+    <xs:attribute name="ownership" type="ownership"/>
+    <xs:attribute name="lifetime" type="lifetime"/>
+    <xs:attribute name="until">
+      <xs:annotation>
+        <xs:documentation>The functions whose call ends a view.</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:list itemType="c-name"/>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="kept-by" type="c-name">
+      <xs:annotation>
+        <xs:documentation>The handle or function that keeps a borrowed value past the call.</xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
+  </xs:attributeGroup><xs:simpleType name="crossing">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="copy"/>
+      <xs:enumeration value="in"/>
+      <xs:enumeration value="out"/>
+      <xs:enumeration value="handle"/>
+      <xs:enumeration value="struct"/>
+      <xs:enumeration value="view"/>
+      <xs:enumeration value="callback"/>
+      <xs:enumeration value="state"/>
+      <xs:enumeration value="opaque-bits"/>
+      <xs:enumeration value="counted"/>
+    </xs:restriction>
+  </xs:simpleType><xs:simpleType name="ownership">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="owned"/>
+      <xs:enumeration value="borrowed"/>
+      <xs:enumeration value="filled"/>
+      <xs:enumeration value="transferred"/>
+    </xs:restriction>
+  </xs:simpleType><xs:simpleType name="seed">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="clang"/>
+    </xs:restriction>
+  </xs:simpleType></xs:schema>

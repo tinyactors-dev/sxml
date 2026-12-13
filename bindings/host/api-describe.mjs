@@ -233,6 +233,16 @@ for (const node of headerDecls) {
   }
   typesMap.set(node.name, entry);
 }
+// A struct this header defines for a typedef another header declares, as
+// xdm.h defines status.h's sxml_sequence.
+const typedefNames = new Set([...nodesById.values()].filter(node => node.kind === 'TypedefDecl').map(node => node.name));
+for (const node of headerDecls) {
+  if (node.kind !== 'RecordDecl' || !node.completeDefinition || typesMap.has(node.name) || !typedefNames.has(node.name)) continue;
+  const fields = (node.inner ?? [])
+    .filter(child => child.kind === 'FieldDecl')
+    .map(field => ({ name: field.name ?? '', type: portableType(field.type?.qualType ?? '') }));
+  typesMap.set(node.name, { name: node.name, kind: node.tagUsed, fields });
+}
 const types = [...typesMap.values()].sort((a, b) => (a.name < b.name ? -1 : 1));
 
 // Also collect enum constants from any enum defined in this header whose name starts with upperPrefix.
