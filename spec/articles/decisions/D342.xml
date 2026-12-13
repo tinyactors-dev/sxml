@@ -1,0 +1,32 @@
+<decision id="D342" status="accepted">
+  <title>Bindings call core through generated glue; the host shim goes (owner)</title>
+  <summary>Each binding calls sxml's public C API directly: Swift through its C importer, Kotlin and JavaScript through glue generated from api.xml by type, with trampolines for callbacks. The host shim goes; logic every caller repeats moves into core. Replaces <ref kind="decision" to="D238"/>'s shim and <ref kind="decision" to="D341"/>'s never-glue item; <ref kind="decision" to="D341"/>'s surface and scenarios stand.</summary>
+  <body>
+    <p><recorded date="2026-12-13"/>, after <ref kind="decision" to="D238"/>, <ref kind="decision" to="D341"/>.</p>
+    <p>Recorded 2026-12-13 on the owner's word: "Everything the core exposes, a host binding can do. The C&lt;&gt;JNI interface is genuinely different from the C&lt;&gt;Swift interface because of different native objects. Are Kotlin objects just flyweights over the JNI handles? Why are function calls a problem? We can use trampolines. Oh, so much boring boilerplate? Dude we have codegen!", and "we can freely modify api.xml to contain whatever information is needed."</p>
+    <p>This replaces the host shim of <ref kind="decision" to="D238"/> and <ref kind="decision" to="D341"/>'s item "Generated: tables and checks, never glue". <ref kind="decision" to="D341"/>'s surface, scenarios, synchronous streaming and parked async layer stand.</p>
+    <list>
+      <item>
+        <p><strong>Bindings call core.</strong> Each binding calls the public API of <code>include/sxml/</code> directly. The host shim (<code>bindings/host/sxml_host.c</code> and its siblings) goes away once every binding has moved; until then the two exist side by side, one path at a time.</p>
+      </item>
+      <item>
+        <p><strong>Per binding, the glue its platform needs, generated.</strong> Swift needs none: its C importer reads the headers. Kotlin gets generated JNI C and <code>external</code> declarations: Kotlin objects are flyweights over handles, and a native function takes and returns numbers and byte arrays. JavaScript gets generated WebAssembly exports, struct accessors from the wasm32 layouts <code>api.json</code> already carries, and callbacks through the module's function table. Callbacks cross through one generated trampoline per core callback type (resolver, output stream, byte reader, trace sink, ...).</p>
+      </item>
+      <item>
+        <p><strong>api.xml describes core, not the shim.</strong> It holds whatever a generator needs: each function's parameters, which handles a call takes over or borrows, how long each view lives, which structs a binding fills and which core fills. <code>api-lint.xq</code> checks it against the headers, as it checks names today. The headers stay hand-written (tinyactors' boundary.md: every consumer of a C header is C or Clang-imported Swift).</p>
+      </item>
+      <item>
+        <p><strong>The generator works by type, not by function.</strong> It maps each C type to a crossing (a handle, a view, a struct, a callback) once per binding; a function's glue follows from its parameters' types. tinyactors' ADR 0024 rejected full FFI codegen because its meta-code outweighed what it emitted several times over; a generator here that needs a template per function has failed this decision. Generated files are checked in with a staleness check, so no downstream build needs sxml.</p>
+      </item>
+      <item>
+        <p><strong>Logic every caller repeats moves into core.</strong> Bundle runs and the optional features' namespace prefixes, which the shim and the CLI each implement, become core API (frozen headers change, <ref kind="decision" to="D99"/>, on the owner's word here). The rest moves into each binding's hand-written idiomatic layer.</p>
+      </item>
+      <item>
+        <p><strong>Parity stays checked.</strong> The surface check and the shared scenarios of <ref kind="decision" to="D341"/> run unchanged in every binding, so the idiomatic layers cannot drift.</p>
+      </item>
+      <item>
+        <p><strong>First a spike:</strong> one path (a processor with a resolver; parse, compile, evaluate, serialize) in all three bindings through generated glue, with its scenarios passing, before anything else moves. It measures the generator's size against what it emits, and the cost of more crossings per operation.</p>
+      </item>
+    </list>
+  </body>
+</decision>

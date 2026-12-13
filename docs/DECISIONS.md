@@ -19443,11 +19443,12 @@ is about getting the bindings' structure right."
   binding, and in C against the host shim, so a failure C shares is the shim's
   and one it does not is the binding's (tinyscript's ADR 0024 in the tinyactors
   repository does the same).
-- **Generated: tables and checks, never glue.** `api-generate.xq` writes the
-  enums and constants of each binding and `api.json`. The calls into the shim
-  (Swift's direct calls, the Kotlin JNI glue, the JavaScript exports) and each
-  binding's idiomatic layer stay hand-written: generating them would rebuild a
-  generator tinyactors deleted (its ADR 0009), and could not stop drift in the
+- **Generated: tables and checks, never glue** (replaced by D342: bindings call
+  core through generated glue). `api-generate.xq` writes the enums and
+  constants of each binding and `api.json`. The calls into the shim (Swift's
+  direct calls, the Kotlin JNI glue, the JavaScript exports) and each binding's
+  idiomatic layer stay hand-written: generating them would rebuild a generator
+  tinyactors deleted (its ADR 0009), and could not stop drift in the
   hand-written layers, which the check and the scenarios do.
 - **Streaming, synchronous, in every binding** (D294's JavaScript API is the
   golden one): a resolver may answer an XML document with a `ChunkSource`, read
@@ -19465,6 +19466,63 @@ is about getting the bindings' structure right."
   the serializer's stack and `fn:doc`'s whole read live in one C call and are
   not resumable yet. It changes the frozen headers (D99), so it waits for the
   owner.
+
+### D342. Bindings call core through generated glue; the host shim goes (owner)
+
+**Summary**: Each binding calls sxml's public C API directly: Swift through its
+C importer, Kotlin and JavaScript through glue generated from api.xml by type,
+with trampolines for callbacks. The host shim goes; logic every caller repeats
+moves into core. Replaces D238's shim and D341's never-glue item; D341's
+surface and scenarios stand.
+
+Recorded 2026-12-13, after D238, D341.
+
+Recorded 2026-12-13 on the owner's word: "Everything the core exposes, a host
+binding can do. The C<>JNI interface is genuinely different from the C<>Swift
+interface because of different native objects. Are Kotlin objects just
+flyweights over the JNI handles? Why are function calls a problem? We can use
+trampolines. Oh, so much boring boilerplate? Dude we have codegen!", and "we
+can freely modify api.xml to contain whatever information is needed."
+
+This replaces the host shim of D238 and D341's item "Generated: tables and
+checks, never glue". D341's surface, scenarios, synchronous streaming and
+parked async layer stand.
+
+- **Bindings call core.** Each binding calls the public API of `include/sxml/`
+  directly. The host shim (`bindings/host/sxml_host.c` and its siblings) goes
+  away once every binding has moved; until then the two exist side by side, one
+  path at a time.
+- **Per binding, the glue its platform needs, generated.** Swift needs none:
+  its C importer reads the headers. Kotlin gets generated JNI C and `external`
+  declarations: Kotlin objects are flyweights over handles, and a native
+  function takes and returns numbers and byte arrays. JavaScript gets generated
+  WebAssembly exports, struct accessors from the wasm32 layouts `api.json`
+  already carries, and callbacks through the module's function table. Callbacks
+  cross through one generated trampoline per core callback type (resolver,
+  output stream, byte reader, trace sink, ...).
+- **api.xml describes core, not the shim.** It holds whatever a generator
+  needs: each function's parameters, which handles a call takes over or
+  borrows, how long each view lives, which structs a binding fills and which
+  core fills. `api-lint.xq` checks it against the headers, as it checks names
+  today. The headers stay hand-written (tinyactors' boundary.md: every consumer
+  of a C header is C or Clang-imported Swift).
+- **The generator works by type, not by function.** It maps each C type to a
+  crossing (a handle, a view, a struct, a callback) once per binding; a
+  function's glue follows from its parameters' types. tinyactors' ADR 0024
+  rejected full FFI codegen because its meta-code outweighed what it emitted
+  several times over; a generator here that needs a template per function has
+  failed this decision. Generated files are checked in with a staleness check,
+  so no downstream build needs sxml.
+- **Logic every caller repeats moves into core.** Bundle runs and the optional
+  features' namespace prefixes, which the shim and the CLI each implement,
+  become core API (frozen headers change, D99, on the owner's word here). The
+  rest moves into each binding's hand-written idiomatic layer.
+- **Parity stays checked.** The surface check and the shared scenarios of D341
+  run unchanged in every binding, so the idiomatic layers cannot drift.
+- **First a spike:** one path (a processor with a resolver; parse, compile,
+  evaluate, serialize) in all three bindings through generated glue, with its
+  scenarios passing, before anything else moves. It measures the generator's
+  size against what it emits, and the cost of more crossings per operation.
 
 ## Proposed
 
