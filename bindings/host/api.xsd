@@ -50,11 +50,14 @@
         <xs:element ref="objects"/>
         <xs:element ref="types"/>
         <xs:element ref="operations"/>
+        <xs:element ref="surface"/>
         <xs:element ref="scenarios"/>
       </xs:sequence>
       <xs:assert test="count((types/*, operations/operation)/@name) = count(distinct-values((types/*, operations/operation)/@name))"/>
       <xs:assert test="every $o in objects/object satisfies ($o/@type = types/opaque/@name and (every $op in ($o/@opens, $o/@closes) ! tokenize(.) satisfies $op = operations/operation/@name))"/>
       <xs:assert test="every $r in operations/operation/@receiver satisfies $r = objects/object/@name"/>
+      <xs:assert test="every $o in surface/class/@object satisfies $o = objects/object/@name"/>
+      <xs:assert test="every $o in objects/object satisfies $o/@name = surface/class/@object"/>
       <xs:assert test="every $h in (operations/operation/@header, types/*/@header) satisfies $h = headers/header/@path"/>
       <xs:assert test="every $e in types/record/field/@enum satisfies $e = types/enum/@name"/>
       <xs:assert test="count(scenarios/scenario/@id) = count(distinct-values(scenarios/scenario/@id))"/>
@@ -247,6 +250,66 @@
       <xs:attribute name="tier" type="tier" use="required"/>
       <xs:attribute name="group" type="operation-group"/>
       <xs:attribute name="receiver" type="xs:NCName"/>
+    </xs:complexType>
+  </xs:element>
+  <!-- The bindings' surface (D341): each class and protocol of the
+       language packages, each member and option by its JavaScript name.
+       swift-name and kotlin-name give a binding's own name where its idiom
+       differs; js-absent, swift-absent and kotlin-absent say why a binding
+       has no such member. bindings/host/check-surface.mjs compares it with
+       each binding's public API as its compiler sees it. -->
+  <xs:attributeGroup name="binding-names">
+    <xs:attribute name="name" type="xs:NCName" use="required"/>
+    <xs:attribute name="swift-name" type="xs:token"/>
+    <xs:attribute name="kotlin-name" type="xs:token"/>
+    <xs:attribute name="js-absent" type="text"/>
+    <xs:attribute name="swift-absent" type="text"/>
+    <xs:attribute name="kotlin-absent" type="text"/>
+  </xs:attributeGroup>
+  <xs:complexType name="option">
+    <xs:attributeGroup ref="binding-names"/>
+  </xs:complexType>
+  <xs:element name="surface">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="class" maxOccurs="unbounded">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="constructor" minOccurs="0">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="option" type="option" maxOccurs="unbounded"/>
+                  </xs:sequence>
+                  <xs:attribute name="js-options" type="xs:NCName" use="required"/>
+                </xs:complexType>
+              </xs:element>
+              <xs:element name="member" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="option" type="option" minOccurs="0" maxOccurs="unbounded"/>
+                  </xs:sequence>
+                  <xs:attributeGroup ref="binding-names"/>
+                  <xs:attribute name="js-options" type="xs:NCName"/>
+                  <xs:assert test="empty(option) or exists(@js-options)"/>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+            <xs:attributeGroup ref="binding-names"/>
+            <xs:attribute name="object" type="xs:NCName"/>
+            <xs:assert test="count(member/@name) = count(distinct-values(member/@name))"/>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="protocol" maxOccurs="unbounded">
+          <xs:complexType>
+            <xs:complexContent>
+              <xs:extension base="rich-text">
+                <xs:attributeGroup ref="binding-names"/>
+                <xs:assert test="normalize-space(.)"/>
+              </xs:extension>
+            </xs:complexContent>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
     </xs:complexType>
   </xs:element>
   <xs:element name="scenarios">

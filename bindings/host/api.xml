@@ -783,6 +783,145 @@
       <api:param name="request" type="const sxml_host_bundle_write_request *" direction="in">Manifest metadata, compression mode, and entries to write.</api:param>
     </api:operation>
   </operations>
+  <surface xmlns="https://www.tinyactors.dev/ns/sxml/api">
+    <class name="Sxml">
+      <member name="version"/>
+      <member name="features"/>
+      <member name="createProcessor" swift-absent="Processor(...) makes a processor: the package needs no loading" kotlin-absent="Processor(...) makes a processor: the package needs no loading"/>
+      <member name="loadCodeLanguage" swift-absent="run-time source code languages need the shim's configuration to carry them (D288)" kotlin-absent="run-time source code languages need the shim's configuration to carry them (D288)"/>
+      <member name="inspectProgram"/>
+      <member name="inspectBundle"/>
+      <member name="openBundle"/>
+    </class>
+    <class name="Processor" object="processor">
+      <constructor js-options="ProcessorOptions">
+        <option name="resolver"/>
+        <option name="features"/>
+        <option name="codeLanguages" swift-absent="run-time source code languages need the shim's configuration to carry them (D288)" kotlin-absent="run-time source code languages need the shim's configuration to carry them (D288)"/>
+        <option name="collationData" js-absent="the module's LoadOptions.collationData serves every processor"/>
+        <option name="outputChunkByteCount"/>
+        <option name="maximumEvaluationStepCount" swift-name="stepLimit" kotlin-name="stepLimit"/>
+        <option name="locations"/>
+        <option name="failingAllocationNumber"/>
+      </constructor>
+      <member name="parse"/>
+      <member name="compile"/>
+      <member name="evaluate"/>
+      <member name="compileQuery"/>
+      <member name="compileStylesheet"/>
+      <member name="compileSchema"/>
+      <member name="compileSchematron"/>
+      <member name="compileSchematronFromUri" swift-name="compileSchematron" js-absent="compileSchematron takes a SchemaDocument that has only a URI"/>
+      <member name="inspectProgram"/>
+      <member name="inspectBundle" swift-absent="a bundle belongs to no processor: Sxml.inspectBundle" kotlin-absent="a bundle belongs to no processor: Sxml.inspectBundle"/>
+      <member name="openBundle" swift-absent="a bundle belongs to no processor: Sxml.openBundle" kotlin-absent="a bundle belongs to no processor: Sxml.openBundle"/>
+      <member name="mountBundle"/>
+      <member name="runBundle"/>
+      <member name="writeBundle"/>
+      <member name="loadExpression"/>
+      <member name="loadQuery"/>
+      <member name="loadStylesheet"/>
+      <member name="loadSchematron"/>
+      <member name="value"/>
+      <member name="serialize"/>
+      <member name="serializeTo" swift-name="serialize"/>
+      <member name="encodeExi"/>
+      <member name="parseExi"/>
+      <member name="liveAllocationCount"/>
+      <member name="dispose" kotlin-name="close" swift-absent="ARC releases it after its last value"/>
+    </class>
+    <class name="Value" object="value">
+      <member name="processor"/>
+      <member name="serialize"/>
+      <member name="serializeTo" swift-name="serialize"/>
+      <member name="toString" swift-name="description"/>
+      <member name="dispose" kotlin-name="close" swift-absent="ARC releases it"/>
+    </class>
+    <class name="XPathExpression" object="expression">
+      <member name="processor"/>
+      <member name="variables"/>
+      <member name="evaluate"/>
+      <member name="save"/>
+      <member name="saveTo" swift-name="save"/>
+      <member name="disassemble"/>
+      <member name="disassembleTo" swift-name="disassemble"/>
+      <member name="inspectBytecode"/>
+      <member name="dispose" kotlin-name="close" swift-absent="ARC releases it"/>
+    </class>
+    <class name="XQuery" object="query">
+      <member name="processor"/>
+      <member name="isUpdating"/>
+      <member name="evaluate"/>
+      <member name="serialize"/>
+      <member name="serializeTo" swift-name="serialize"/>
+      <member name="run"/>
+      <member name="runTo" swift-name="run"/>
+      <member name="save"/>
+      <member name="saveTo" swift-name="save"/>
+      <member name="disassemble"/>
+      <member name="disassembleTo" swift-name="disassemble"/>
+      <member name="inspectBytecode"/>
+      <member name="dispose" kotlin-name="close" swift-absent="ARC releases it"/>
+    </class>
+    <class name="Stylesheet" object="stylesheet">
+      <member name="processor"/>
+      <member name="transform" js-options="TransformOptions">
+        <option name="source"/>
+        <option name="initialMatchSelection"/>
+        <option name="initialMode"/>
+        <option name="initialTemplate"/>
+        <option name="initialFunction"/>
+        <option name="args" swift-name="arguments"/>
+        <option name="parameters"/>
+        <option name="templateParameters"/>
+        <option name="tunnelParameters"/>
+        <option name="baseOutputUri" swift-name="baseOutputURI"/>
+        <option name="delivery"/>
+        <option name="resultDocumentDelivery"/>
+        <option name="serialization"/>
+        <option name="messages"/>
+        <option name="output"/>
+        <option name="resultDocumentOutput"/>
+        <option name="streamedSource"/>
+      </member>
+      <member name="save"/>
+      <member name="saveTo" swift-name="save"/>
+      <member name="disassemble"/>
+      <member name="disassembleTo" swift-name="disassemble"/>
+      <member name="inspectBytecode"/>
+      <member name="dispose" kotlin-name="close" swift-absent="ARC releases it"/>
+    </class>
+    <class name="Schema" object="schema">
+      <member name="processor"/>
+      <member name="validate"/>
+      <member name="dispose" kotlin-name="close" swift-absent="ARC releases it"/>
+    </class>
+    <class name="Schematron" object="schematron">
+      <member name="processor"/>
+      <member name="title"/>
+      <member name="schemaVersion"/>
+      <member name="schematronEdition"/>
+      <member name="queryBinding"/>
+      <member name="phase"/>
+      <member name="warnings"/>
+      <member name="validate"/>
+      <member name="save"/>
+      <member name="saveTo" swift-name="save"/>
+      <member name="disassemble"/>
+      <member name="disassembleTo" swift-name="disassemble"/>
+      <member name="inspectBytecode"/>
+      <member name="dispose" kotlin-name="close" swift-absent="ARC releases it"/>
+    </class>
+    <class name="Bundle" swift-name="SxmlBundle" object="bundle">
+      <member name="info"/>
+      <member name="entries"/>
+      <member name="findUri" swift-name="findURI"/>
+      <member name="readEntry"/>
+      <member name="dispose" kotlin-name="close" swift-absent="ARC releases it"/>
+    </class>
+    <protocol name="ChunkSource" kotlin-name="Resource.Chunks">A resolver's answer for an XML document: its bytes a part at a time, read as the document is parsed. A document XSLT streams is never whole in memory; <h:code xmlns:h="http://www.w3.org/1999/xhtml">fn:doc</h:code> reads it whole first. JavaScript: an <h:code xmlns:h="http://www.w3.org/1999/xhtml">Iterable</h:code> of chunks; Swift: a sequence of chunks or an <h:code xmlns:h="http://www.w3.org/1999/xhtml">InputStream</h:code>; Kotlin: a <h:code xmlns:h="http://www.w3.org/1999/xhtml">Sequence</h:code> of chunks or an <h:code xmlns:h="http://www.w3.org/1999/xhtml">InputStream</h:code>.</protocol>
+    <protocol name="OutputSink">Receives serialized output a chunk at a time during the call that serializes: each chunk, then close when the output is complete, or abort when the call fails or a result document is abandoned. A sink must not use the processor. JavaScript: a function or an object; Swift: a protocol with <h:code xmlns:h="http://www.w3.org/1999/xhtml">.chunks </h:code> and <h:code xmlns:h="http://www.w3.org/1999/xhtml">.stream(_:)</h:code>; Kotlin: a <h:code xmlns:h="http://www.w3.org/1999/xhtml">fun interface</h:code>, and <h:code xmlns:h="http://www.w3.org/1999/xhtml">OutputStream.asOutputSink()</h:code>.</protocol>
+  </surface>
   <scenarios xmlns="https://www.tinyactors.dev/ns/sxml/api">
     <scenario id="xpath-select-text">
       <summary>Evaluate an XPath 4.0 path expression against a parsed document.</summary>

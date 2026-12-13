@@ -156,6 +156,24 @@ function collectDeclaration(lines, startIndex) {
   }
 }
 
+/** The parameters of one line, split at the commas outside brackets. */
+function splitTopLevel(line) {
+  const parts = []
+  let depth = 0
+  let start = 0
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]
+    if ('<([{'.includes(ch)) depth++
+    else if ('>)]}'.includes(ch) && line[i - 1] !== '-') depth--
+    else if (ch === ',' && depth === 0) {
+      parts.push(line.slice(start, i).trim())
+      start = i + 1
+    }
+  }
+  parts.push(line.slice(start).trim())
+  return parts.filter(Boolean)
+}
+
 /**
  * Extract public primary-constructor `val`/`var` properties (with any KDoc)
  * and return a clean class signature without `internal constructor(...)` noise.
@@ -222,8 +240,10 @@ function parseClassHeader(className, headerLines, startLine, relPath) {
       }
       if (t === '' || t.startsWith('//') || t.startsWith('@')) continue
       // Only extract public `val` / `var` properties (skip `internal`/`private` and bare constructor params).
-      if (!/^(?:internal|private|protected)\b/.test(t)) {
-        const m = t.match(/^(?:(?:public|override)\s+)*(val|var)\s+([A-Za-z_]\w*)\s*:\s*([^=,]+?)(?:\s*=\s*([^,]+?))?,?$/)
+      // A line may hold several parameters (`(val processor: Processor, handle: Long)`).
+      for (const parameter of splitTopLevel(t)) {
+        if (/^(?:internal|private|protected)\b/.test(parameter)) continue
+        const m = parameter.match(/^(?:(?:public|override)\s+)*(val|var)\s+([A-Za-z_]\w*)\s*:\s*([^=]+?)(?:\s*=\s*(.+?))?$/)
         if (m) {
           const [, mut, propName, propType, defaultVal] = m
           const sig = `${mut} ${propName}: ${propType.trim()}${defaultVal ? ' = ' + defaultVal.trim() : ''}`
