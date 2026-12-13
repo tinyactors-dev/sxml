@@ -1,0 +1,28 @@
+<decision id="D341" status="accepted">
+  <title>Binding parity: one surface in api.xml, checked against each binding; streaming synchronous first (owner)</title>
+  <summary>The bindings' concepts are declared once, in the surface of <code>bindings/host/api.xml</code>, with each binding's own names where its idiom differs, and a check compares every binding's public API with it; shared scenarios test their behaviour in C and in every binding. Streaming ships synchronously in all three bindings; the asynchronous layer, a core run that pauses and resumes, is parked.</summary>
+  <body>
+    <p><recorded date="2026-12-13"/>, after <ref kind="decision" to="D238"/>, <ref kind="decision" to="D294"/>, <ref kind="decision" to="D340"/>.</p>
+    <p>Recorded 2026-12-13 on the owner's word: "the important part is the conceptual parity (e.g. Processor should show up everywhere, stream processing as well), while leveraging platform conventions", and "build out the synchronous bindings with the generators here and park the async layer for later [...] My main worry is about getting the bindings' structure right."</p>
+    <list>
+      <item>
+        <p><strong>One concept, three idioms.</strong> The surface of <code>bindings/host/api.xml</code> lists the classes of the bindings (<code>Sxml</code>, <code>Processor</code>, <code>Value</code>, <code>XPathExpression</code>, <code>XQuery</code>, <code>Stylesheet</code>, <code>Schema</code>, <code>Schematron</code>, <code>Bundle</code>) and the two streaming protocols (<code>ChunkSource</code>, <code>OutputSink</code>), each member by its JavaScript name. A binding whose idiom names a member otherwise says so there: Swift's <code>serialize(_:to:)</code> for <code>serializeTo</code>, Kotlin's <code>close</code> and Swift's ARC for <code>dispose</code>. A member that one binding lacks is a deviation with its reason. Nothing else may differ.</p>
+      </item>
+      <item>
+        <p><strong>Checked against the bindings' own compilers.</strong> <code>check-api.mjs</code> (the ctest <code>host_api_check</code>) reads each binding's public API with the extractors the reference pages use (TypeScript's checker, Swift's symbol graph, the Kotlin sources) and fails on a public member the surface does not list, and on a listed member a binding lacks.</p>
+      </item>
+      <item>
+        <p><strong>Behaviour by shared scenarios.</strong> The scenarios of <code>api.xml</code> run in every binding, and in C against the host shim, so a failure C shares is the shim's and one it does not is the binding's (tinyscript's ADR 0024 in the tinyactors repository does the same).</p>
+      </item>
+      <item>
+        <p><strong>Generated: tables and checks, never glue.</strong> <code>api-generate.xq</code> writes the enums of each binding, <code>api.json</code> and the C scenario tables. The calls into the shim (Swift's direct calls, the Kotlin JNI glue, the JavaScript exports) and each binding's idiomatic layer stay hand-written: generating them would rebuild a generator tinyactors deleted (its ADR 0009), and could not stop drift in the hand-written layers, which the check and the scenarios do.</p>
+      </item>
+      <item>
+        <p><strong>Streaming, synchronous, in every binding</strong> (<ref kind="decision" to="D294"/>'s JavaScript API is the golden one): a resolver may answer an XML document with a <code>ChunkSource</code>, read as it is parsed (Swift: a <code>Sequence</code> of <code>[UInt8]</code> or an <code>InputStream</code>; Kotlin: a <code>Sequence&lt;ByteArray&gt;</code> or an <code>InputStream</code>); an <code>OutputSink</code> receives serialized output a chunk at a time (Swift: a protocol, a closure or an <code>OutputStream</code>; Kotlin: a <code>fun interface</code> or an <code>OutputStream</code>); <code>serializeTo</code>, <code>runTo</code>, and the transform's <code>output</code>, <code>resultDocumentOutput</code> and <code>streamedSource</code>; the processor's <code>outputChunkByteCount</code>.</p>
+      </item>
+      <item>
+        <p><strong>The asynchronous layer is parked.</strong> A core run that pauses at a read and resumes would let async sources and sinks feed sxml without threads (JavaScript async iterators, Swift <code>AsyncSequence</code>, Kotlin <code>Flow</code>). What is known: the incremental parse reads only at segment boundaries, and before it changes any state; the evaluator is one machine loop that refuses nesting; the serializer's stack and <code>fn:doc</code>'s whole read live in one C call and are not resumable yet. It changes the frozen headers (<ref kind="decision" to="D99"/>), so it waits for the owner.</p>
+      </item>
+    </list>
+  </body>
+</decision>

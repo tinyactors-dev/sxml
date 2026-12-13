@@ -19409,6 +19409,63 @@ Recorded 2026-12-13 on the owner's word: "The bindings are not paused anymore."
 - This decision lifts only the pause. It does not reorder D255's other
   priorities.
 
+### D341. Binding parity: one surface in api.xml, checked against each binding; streaming synchronous first (owner)
+
+**Summary**: The bindings' concepts are declared once, in the surface of
+`bindings/host/api.xml`, with each binding's own names where its idiom differs,
+and a check compares every binding's public API with it; shared scenarios test
+their behaviour in C and in every binding. Streaming ships synchronously in all
+three bindings; the asynchronous layer, a core run that pauses and resumes, is
+parked.
+
+Recorded 2026-12-13, after D238, D294, D340.
+
+Recorded 2026-12-13 on the owner's word: "the important part is the conceptual
+parity (e.g. Processor should show up everywhere, stream processing as well),
+while leveraging platform conventions", and "build out the synchronous bindings
+with the generators here and park the async layer for later [...] My main worry
+is about getting the bindings' structure right."
+
+- **One concept, three idioms.** The surface of `bindings/host/api.xml` lists
+  the classes of the bindings (`Sxml`, `Processor`, `Value`, `XPathExpression`,
+  `XQuery`, `Stylesheet`, `Schema`, `Schematron`, `Bundle`) and the two
+  streaming protocols (`ChunkSource`, `OutputSink`), each member by its
+  JavaScript name. A binding whose idiom names a member otherwise says so
+  there: Swift's `serialize(_:to:)` for `serializeTo`, Kotlin's `close` and
+  Swift's ARC for `dispose`. A member that one binding lacks is a deviation
+  with its reason. Nothing else may differ.
+- **Checked against the bindings' own compilers.** `check-api.mjs` (the ctest
+  `host_api_check`) reads each binding's public API with the extractors the
+  reference pages use (TypeScript's checker, Swift's symbol graph, the Kotlin
+  sources) and fails on a public member the surface does not list, and on a
+  listed member a binding lacks.
+- **Behaviour by shared scenarios.** The scenarios of `api.xml` run in every
+  binding, and in C against the host shim, so a failure C shares is the shim's
+  and one it does not is the binding's (tinyscript's ADR 0024 in the tinyactors
+  repository does the same).
+- **Generated: tables and checks, never glue.** `api-generate.xq` writes the
+  enums of each binding, `api.json` and the C scenario tables. The calls into
+  the shim (Swift's direct calls, the Kotlin JNI glue, the JavaScript exports)
+  and each binding's idiomatic layer stay hand-written: generating them would
+  rebuild a generator tinyactors deleted (its ADR 0009), and could not stop
+  drift in the hand-written layers, which the check and the scenarios do.
+- **Streaming, synchronous, in every binding** (D294's JavaScript API is the
+  golden one): a resolver may answer an XML document with a `ChunkSource`, read
+  as it is parsed (Swift: a `Sequence` of `[UInt8]` or an `InputStream`;
+  Kotlin: a `Sequence<ByteArray>` or an `InputStream`); an `OutputSink`
+  receives serialized output a chunk at a time (Swift: a protocol, a closure or
+  an `OutputStream`; Kotlin: a `fun interface` or an `OutputStream`);
+  `serializeTo`, `runTo`, and the transform's `output`, `resultDocumentOutput`
+  and `streamedSource`; the processor's `outputChunkByteCount`.
+- **The asynchronous layer is parked.** A core run that pauses at a read and
+  resumes would let async sources and sinks feed sxml without threads
+  (JavaScript async iterators, Swift `AsyncSequence`, Kotlin `Flow`). What is
+  known: the incremental parse reads only at segment boundaries, and before it
+  changes any state; the evaluator is one machine loop that refuses nesting;
+  the serializer's stack and `fn:doc`'s whole read live in one C call and are
+  not resumable yet. It changes the frozen headers (D99), so it waits for the
+  owner.
+
 ## Proposed
 
 - **Cheaper atomic string cells** (D322, perf-11; for a later perf packet
