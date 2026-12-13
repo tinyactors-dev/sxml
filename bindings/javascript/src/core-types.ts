@@ -179,7 +179,7 @@ export const CORE_OPERATIONS = {
 
 /** The values of core’s enums. */
 export const CORE_ENUM = {
-  sxml_builtin_type: {
+  BuiltinType: {
     TYPE_NONE: 0,
     TYPE_XS_ANY_TYPE: 1,
     TYPE_XS_UNTYPED: 2,
@@ -253,16 +253,16 @@ export const CORE_ENUM = {
     TYPE_BUILTIN_COUNT: 70,
     TYPE_FIRST_REGISTERED: 512,
   },
-  sxml_bundle_compression: {
+  BundleCompression: {
     NONE: 0,
     GZIP: 1,
   },
-  sxml_bundle_entry_encoding: {
+  BundleEntryEncoding: {
     RAW: 0,
     SXMLC: 1,
     EXI: 2,
   },
-  sxml_bundle_entry_kind: {
+  BundleEntryKind: {
     NONE: 0,
     XPATH: 1,
     XQUERY: 2,
@@ -278,13 +278,13 @@ export const CORE_ENUM = {
     COLLATION_DATA: 12,
     LOCALE_DATA: 13,
   },
-  sxml_character_encoding: {
+  CharacterEncoding: {
     UTF_8: 0,
     UTF_16: 1,
     US_ASCII: 2,
     ISO_8859_1: 3,
   },
-  sxml_datum_kind: {
+  DatumKind: {
     BOOLEAN: 0,
     INTEGER: 1,
     DECIMAL: 2,
@@ -296,7 +296,7 @@ export const CORE_ENUM = {
     DURATION: 8,
     BINARY: 9,
   },
-  sxml_decimal_format_property_kind: {
+  DecimalFormatPropertyKind: {
     DECIMAL_FORMAT_PROPERTY_DECIMAL_SEPARATOR: 0,
     DECIMAL_FORMAT_PROPERTY_GROUPING_SEPARATOR: 1,
     DECIMAL_FORMAT_PROPERTY_EXPONENT_SEPARATOR: 2,
@@ -309,34 +309,34 @@ export const CORE_ENUM = {
     DECIMAL_FORMAT_PROPERTY_NAN: 9,
     DECIMAL_FORMAT_PROPERTY_MINUS_SIGN: 10,
   },
-  sxml_duplicate_attribute_policy: {
+  DuplicateAttributePolicy: {
     REJECT: 0,
     REPLACE: 1,
   },
-  sxml_exi_alignment: {
+  ExiAlignment: {
     BIT_PACKED: 0,
     BYTE_ALIGNMENT: 1,
     PRE_COMPRESSION: 2,
     COMPRESSION: 3,
   },
-  sxml_exi_schema_identifier_kind: {
+  ExiSchemaIdentifierKind: {
     EXI_SCHEMA_IDENTIFIER_ABSENT: 0,
     EXI_SCHEMA_IDENTIFIER_NONE: 1,
     EXI_SCHEMA_IDENTIFIER_BUILT_IN_TYPES: 2,
     EXI_SCHEMA_IDENTIFIER_TEXT: 3,
   },
-  sxml_json_node_output_method: {
+  JsonNodeOutputMethod: {
     XML: 0,
     XHTML: 1,
     HTML: 2,
     TEXT: 3,
   },
-  sxml_line_ending: {
+  LineEnding: {
     LINE_FEED: 0,
     CARRIAGE_RETURN_LINE_FEED: 1,
     CARRIAGE_RETURN: 2,
   },
-  sxml_node_kind: {
+  NodeKind: {
     DOCUMENT: 0,
     ELEMENT: 1,
     ATTRIBUTE: 2,
@@ -346,7 +346,7 @@ export const CORE_ENUM = {
     NAMESPACE: 6,
     ANY: 7,
   },
-  sxml_normalization_form: {
+  NormalizationForm: {
     NONE: 0,
     NFC: 1,
     NFD: 2,
@@ -354,31 +354,31 @@ export const CORE_ENUM = {
     NFKD: 4,
     FULLY_NORMALIZED: 5,
   },
-  sxml_occurrence: {
+  Occurrence: {
     ZERO: 1,
     EXACTLY_ONE: 2,
     ZERO_OR_ONE: 3,
     ONE_OR_MORE: 6,
     ZERO_OR_MORE: 7,
   },
-  sxml_program_code_format: {
+  ProgramCodeFormat: {
     NONE: 0,
     IR: 1,
     BYTECODE: 2,
   },
-  sxml_program_disassembly_format: {
+  ProgramDisassemblyFormat: {
     TEXT: 0,
     JSON: 1,
     XML: 2,
   },
-  sxml_program_language: {
+  ProgramLanguage: {
     NONE: 0,
     XPATH: 1,
     XQUERY: 2,
     XSLT: 3,
     SCHEMATRON: 4,
   },
-  sxml_resource_form: {
+  ResourceForm: {
     NONE: 0,
     BYTES: 1,
     DOCUMENT_NODE: 2,
@@ -386,7 +386,7 @@ export const CORE_ENUM = {
     BYTE_READER: 4,
     COLLECTION_MEMBERS: 5,
   },
-  sxml_resource_kind: {
+  ResourceKind: {
     XML_DOCUMENT: 0,
     TEXT: 1,
     BINARY: 2,
@@ -404,27 +404,27 @@ export const CORE_ENUM = {
     FULL_TEXT_THESAURUS: 14,
     EXI_SCHEMA: 15,
   },
-  sxml_schema_document_source: {
+  SchemaDocumentSource: {
     TEXT: 0,
     RESOLVED: 1,
     NODE: 2,
   },
-  sxml_schematron_document_source: {
+  SchematronDocumentSource: {
     TEXT: 0,
     RESOLVED: 1,
     NODE: 2,
   },
-  sxml_schematron_report_kind: {
+  SchematronReportKind: {
     FAILED_ASSERT: 0,
     SUCCESSFUL_REPORT: 1,
     FIRED_RULE: 2,
   },
-  sxml_serialization_flag: {
+  SerializationFlag: {
     DEFAULT: 0,
     NO: 1,
     YES: 2,
   },
-  sxml_serialization_method: {
+  SerializationMethod: {
     ADAPTIVE: 0,
     XML: 1,
     XHTML: 2,
@@ -434,17 +434,17 @@ export const CORE_ENUM = {
     CSV: 6,
     EXI: 7,
   },
-  sxml_source_location_policy: {
+  SourceLocationPolicy: {
     AUTOMATIC: 0,
     ALWAYS: 1,
     NEVER: 2,
   },
-  sxml_standalone: {
+  Standalone: {
     OMIT: 0,
     YES: 1,
     NO: 2,
   },
-  sxml_status: {
+  Status: {
     OK: 0,
     INVALID_ARGUMENT: 1,
     INSUFFICIENT_MEMORY: 2,
@@ -463,31 +463,31 @@ export const CORE_ENUM = {
     DYNAMIC_ERROR: 15,
     TYPE_ERROR: 16,
   },
-  sxml_trace_event_kind: {
+  TraceEventKind: {
     TRACE: 0,
     MESSAGE: 1,
     XSLT_MESSAGE: 2,
   },
-  sxml_validation_mode: {
+  ValidationMode: {
     STRICT: 0,
     LAX: 1,
   },
-  sxml_validity: {
+  Validity: {
     VALID: 0,
     INVALID: 1,
     NOT_KNOWN: 2,
   },
-  sxml_xslt_invocation_kind: {
+  XsltInvocationKind: {
     APPLY_TEMPLATES: 0,
     CALL_TEMPLATE: 1,
     CALL_FUNCTION: 2,
   },
-  sxml_xslt_principal_module_source: {
+  XsltPrincipalModuleSource: {
     TEXT: 0,
     RESOLVED_MODULE: 1,
     RESOLVED_PACKAGE: 2,
   },
-  sxml_xslt_result_delivery: {
+  XsltResultDelivery: {
     DEFAULT: 0,
     RAW: 1,
     TREE: 2,
@@ -500,7 +500,7 @@ export class AllOptionalFeaturesFrame extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.ALL_OPTIONAL_FEATURES;
-  get returned(): OptionalFeatureView { return new OptionalFeatureView(this.memory, this.address + 0); }
+  get returned(): OptionalFeatureView { return new OptionalFeatureView(this.coreMemory, this.coreAddress + 0); }
 }
 
 /** sxml_allocator_allocate_frame. */
@@ -508,12 +508,12 @@ export class AllocatorAllocateFrame extends CoreStruct {
   static readonly sizeOf = 24;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.ALLOCATOR_ALLOCATE;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get request(): AllocationRequest { return new AllocationRequest(this.memory, this.address + 8); }
-  get memory(): number { return this.view().getUint32(this.address + 16, true); }
-  set memory(value: number) { this.view().setUint32(this.address + 16, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 20, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 20, value, true); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get request(): AllocationRequest { return new AllocationRequest(this.coreMemory, this.coreAddress + 8); }
+  get memory(): number { return this.coreView().getUint32(this.coreAddress + 16, true); }
+  set memory(value: number) { this.coreView().setUint32(this.coreAddress + 16, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 20, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 20, value, true); }
 }
 
 /** sxml_allocator_release_frame. */
@@ -521,9 +521,9 @@ export class AllocatorReleaseFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.ALLOCATOR_RELEASE;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get memory(): number { return this.view().getUint32(this.address + 8, true); }
-  set memory(value: number) { this.view().setUint32(this.address + 8, value, true); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get memory(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set memory(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_arena_tree_as_tree_builder_frame. */
@@ -531,9 +531,9 @@ export class ArenaTreeAsTreeBuilderFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.ARENA_TREE_AS_TREE_BUILDER;
-  get arenaTree(): number { return this.view().getUint32(this.address + 0, true); }
-  set arenaTree(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get returned(): TreeBuilder { return new TreeBuilder(this.memory, this.address + 4); }
+  get arenaTree(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set arenaTree(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get returned(): TreeBuilder { return new TreeBuilder(this.coreMemory, this.coreAddress + 4); }
 }
 
 /** sxml_arena_tree_create_frame. */
@@ -541,13 +541,13 @@ export class ArenaTreeCreateFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.ARENA_TREE_CREATE;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get configuration(): number { return this.view().getUint32(this.address + 8, true); }
-  set configuration(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get arenaTree(): number { return this.view().getUint32(this.address + 12, true); }
-  set arenaTree(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get configuration(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set configuration(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get arenaTree(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set arenaTree(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_arena_tree_destroy_frame. */
@@ -555,8 +555,8 @@ export class ArenaTreeDestroyFrame extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.ARENA_TREE_DESTROY;
-  get arenaTree(): number { return this.view().getUint32(this.address + 0, true); }
-  set arenaTree(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get arenaTree(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set arenaTree(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_arena_tree_finish_frame. */
@@ -564,12 +564,12 @@ export class ArenaTreeFinishFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.ARENA_TREE_FINISH;
-  get arenaTree(): number { return this.view().getUint32(this.address + 0, true); }
-  set arenaTree(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get tree(): number { return this.view().getUint32(this.address + 4, true); }
-  set tree(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 8, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 8, value, true); }
+  get arenaTree(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set arenaTree(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get tree(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set tree(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 8, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_atomic_item_get_datum_frame. */
@@ -577,11 +577,11 @@ export class AtomicItemGetDatumFrame extends CoreStruct {
   static readonly sizeOf = 24;
   static readonly alignOf = 8;
   static readonly coreFunction = CORE_FUNCTION.ATOMIC_ITEM_GET_DATUM;
-  get item(): Item { return new Item(this.memory, this.address + 0); }
-  get datum(): number { return this.view().getUint32(this.address + 16, true); }
-  set datum(value: number) { this.view().setUint32(this.address + 16, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 20, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 20, value, true); }
+  get item(): Item { return new Item(this.coreMemory, this.coreAddress + 0); }
+  get datum(): number { return this.coreView().getUint32(this.coreAddress + 16, true); }
+  set datum(value: number) { this.coreView().setUint32(this.coreAddress + 16, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 20, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 20, value, true); }
 }
 
 /** sxml_atomic_item_make_frame. */
@@ -589,14 +589,14 @@ export class AtomicItemMakeFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.ATOMIC_ITEM_MAKE;
-  get itemHeap(): number { return this.view().getUint32(this.address + 0, true); }
-  set itemHeap(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get request(): number { return this.view().getUint32(this.address + 4, true); }
-  set request(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get item(): number { return this.view().getUint32(this.address + 8, true); }
-  set item(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get itemHeap(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set itemHeap(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get item(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set item(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_builtin_type_identifier_frame. */
@@ -604,9 +604,9 @@ export class BuiltinTypeIdentifierFrame extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.BUILTIN_TYPE_IDENTIFIER;
-  get builtinType(): number { return this.view().getInt32(this.address + 0, true); }
-  set builtinType(value: number) { this.view().setInt32(this.address + 0, value, true); }
-  get returned(): TypeIdentifier { return new TypeIdentifier(this.memory, this.address + 4); }
+  get builtinType(): number { return this.coreView().getInt32(this.coreAddress + 0, true); }
+  set builtinType(value: number) { this.coreView().setInt32(this.coreAddress + 0, value, true); }
+  get returned(): TypeIdentifier { return new TypeIdentifier(this.coreMemory, this.coreAddress + 4); }
 }
 
 /** sxml_bundle_destroy_frame. */
@@ -614,8 +614,8 @@ export class BundleDestroyFrame extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.BUNDLE_DESTROY;
-  get bundle(): number { return this.view().getUint32(this.address + 0, true); }
-  set bundle(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get bundle(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set bundle(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_bundle_entry_count_frame. */
@@ -623,10 +623,10 @@ export class BundleEntryCountFrame extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.BUNDLE_ENTRY_COUNT;
-  get bundle(): number { return this.view().getUint32(this.address + 0, true); }
-  set bundle(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get returned(): number { return this.view().getUint32(this.address + 4, true); }
-  set returned(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get bundle(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set bundle(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get returned(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set returned(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_bundle_find_uri_frame. */
@@ -634,13 +634,13 @@ export class BundleFindUriFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.BUNDLE_FIND_URI;
-  get bundle(): number { return this.view().getUint32(this.address + 0, true); }
-  set bundle(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get uri(): ByteView { return new ByteView(this.memory, this.address + 4); }
-  get entryIndex(): number { return this.view().getUint32(this.address + 12, true); }
-  set entryIndex(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get bundle(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set bundle(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get uri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 4); }
+  get entryIndex(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set entryIndex(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_bundle_get_entry_frame. */
@@ -648,14 +648,14 @@ export class BundleGetEntryFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.BUNDLE_GET_ENTRY;
-  get bundle(): number { return this.view().getUint32(this.address + 0, true); }
-  set bundle(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get entryIndex(): number { return this.view().getUint32(this.address + 4, true); }
-  set entryIndex(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get entry(): number { return this.view().getUint32(this.address + 8, true); }
-  set entry(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get bundle(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set bundle(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get entryIndex(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set entryIndex(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get entry(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set entry(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_bundle_get_info_frame. */
@@ -663,12 +663,12 @@ export class BundleGetInfoFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.BUNDLE_GET_INFO;
-  get bundle(): number { return this.view().getUint32(this.address + 0, true); }
-  set bundle(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get info(): number { return this.view().getUint32(this.address + 4, true); }
-  set info(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 8, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 8, value, true); }
+  get bundle(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set bundle(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get info(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set info(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 8, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_bundle_inspect_frame. */
@@ -676,12 +676,12 @@ export class BundleInspectFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.BUNDLE_INSPECT;
-  get request(): number { return this.view().getUint32(this.address + 0, true); }
-  set request(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get bundle(): number { return this.view().getUint32(this.address + 4, true); }
-  set bundle(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 8, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 8, value, true); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get bundle(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set bundle(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 8, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_bundle_open_frame. */
@@ -689,12 +689,12 @@ export class BundleOpenFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.BUNDLE_OPEN;
-  get request(): number { return this.view().getUint32(this.address + 0, true); }
-  set request(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get bundle(): number { return this.view().getUint32(this.address + 4, true); }
-  set bundle(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 8, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 8, value, true); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get bundle(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set bundle(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 8, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_bundle_program_create_frame. */
@@ -702,13 +702,13 @@ export class BundleProgramCreateFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.BUNDLE_PROGRAM_CREATE;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get request(): number { return this.view().getUint32(this.address + 8, true); }
-  set request(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get program(): number { return this.view().getUint32(this.address + 12, true); }
-  set program(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get program(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set program(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_bundle_program_destroy_frame. */
@@ -716,8 +716,8 @@ export class BundleProgramDestroyFrame extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.BUNDLE_PROGRAM_DESTROY;
-  get program(): number { return this.view().getUint32(this.address + 0, true); }
-  set program(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get program(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set program(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_bundle_read_entry_frame. */
@@ -725,14 +725,14 @@ export class BundleReadEntryFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.BUNDLE_READ_ENTRY;
-  get bundle(): number { return this.view().getUint32(this.address + 0, true); }
-  set bundle(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get entryIndex(): number { return this.view().getUint32(this.address + 4, true); }
-  set entryIndex(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get bytes(): number { return this.view().getUint32(this.address + 8, true); }
-  set bytes(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get bundle(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set bundle(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get entryIndex(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set entryIndex(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get bytes(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set bytes(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_bundle_resolver_as_resource_resolver_frame. */
@@ -740,9 +740,9 @@ export class BundleResolverAsResourceResolverFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.BUNDLE_RESOLVER_AS_RESOURCE_RESOLVER;
-  get resolver(): number { return this.view().getUint32(this.address + 0, true); }
-  set resolver(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get returned(): ResourceResolver { return new ResourceResolver(this.memory, this.address + 4); }
+  get resolver(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set resolver(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get returned(): ResourceResolver { return new ResourceResolver(this.coreMemory, this.coreAddress + 4); }
 }
 
 /** sxml_bundle_resolver_create_frame. */
@@ -750,12 +750,12 @@ export class BundleResolverCreateFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.BUNDLE_RESOLVER_CREATE;
-  get configuration(): number { return this.view().getUint32(this.address + 0, true); }
-  set configuration(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get resolver(): number { return this.view().getUint32(this.address + 4, true); }
-  set resolver(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 8, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 8, value, true); }
+  get configuration(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set configuration(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get resolver(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set resolver(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 8, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_bundle_resolver_destroy_frame. */
@@ -763,8 +763,8 @@ export class BundleResolverDestroyFrame extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.BUNDLE_RESOLVER_DESTROY;
-  get resolver(): number { return this.view().getUint32(this.address + 0, true); }
-  set resolver(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get resolver(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set resolver(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_bundle_write_frame. */
@@ -772,10 +772,10 @@ export class BundleWriteFrame extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.BUNDLE_WRITE;
-  get request(): number { return this.view().getUint32(this.address + 0, true); }
-  set request(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 4, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 4, value, true); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 4, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_counting_allocator_as_allocator_frame. */
@@ -783,9 +783,9 @@ export class CountingAllocatorAsAllocatorFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.COUNTING_ALLOCATOR_AS_ALLOCATOR;
-  get countingAllocator(): number { return this.view().getUint32(this.address + 0, true); }
-  set countingAllocator(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get returned(): Allocator { return new Allocator(this.memory, this.address + 4); }
+  get countingAllocator(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set countingAllocator(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get returned(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 4); }
 }
 
 /** sxml_counting_allocator_create_frame. */
@@ -793,13 +793,13 @@ export class CountingAllocatorCreateFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.COUNTING_ALLOCATOR_CREATE;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get configuration(): number { return this.view().getUint32(this.address + 8, true); }
-  set configuration(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get countingAllocator(): number { return this.view().getUint32(this.address + 12, true); }
-  set countingAllocator(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get configuration(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set configuration(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get countingAllocator(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set countingAllocator(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_counting_allocator_destroy_frame. */
@@ -807,8 +807,8 @@ export class CountingAllocatorDestroyFrame extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.COUNTING_ALLOCATOR_DESTROY;
-  get countingAllocator(): number { return this.view().getUint32(this.address + 0, true); }
-  set countingAllocator(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get countingAllocator(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set countingAllocator(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_counting_allocator_read_counts_frame. */
@@ -816,9 +816,9 @@ export class CountingAllocatorReadCountsFrame extends CoreStruct {
   static readonly sizeOf = 48;
   static readonly alignOf = 8;
   static readonly coreFunction = CORE_FUNCTION.COUNTING_ALLOCATOR_READ_COUNTS;
-  get countingAllocator(): number { return this.view().getUint32(this.address + 0, true); }
-  set countingAllocator(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get returned(): AllocationCounts { return new AllocationCounts(this.memory, this.address + 8); }
+  get countingAllocator(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set countingAllocator(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get returned(): AllocationCounts { return new AllocationCounts(this.coreMemory, this.coreAddress + 8); }
 }
 
 /** sxml_default_allocator_frame. */
@@ -826,7 +826,7 @@ export class DefaultAllocatorFrame extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.DEFAULT_ALLOCATOR;
-  get returned(): Allocator { return new Allocator(this.memory, this.address + 0); }
+  get returned(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
 }
 
 /** sxml_exi_encoder_create_frame. */
@@ -834,13 +834,13 @@ export class ExiEncoderCreateFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.EXI_ENCODER_CREATE;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get configuration(): number { return this.view().getUint32(this.address + 8, true); }
-  set configuration(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get encoder(): number { return this.view().getUint32(this.address + 12, true); }
-  set encoder(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get configuration(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set configuration(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get encoder(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set encoder(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_exi_encoder_destroy_frame. */
@@ -848,8 +848,8 @@ export class ExiEncoderDestroyFrame extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.EXI_ENCODER_DESTROY;
-  get encoder(): number { return this.view().getUint32(this.address + 0, true); }
-  set encoder(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get encoder(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set encoder(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_exi_encoder_encode_frame. */
@@ -857,13 +857,13 @@ export class ExiEncoderEncodeFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.EXI_ENCODER_ENCODE;
-  get encoder(): number { return this.view().getUint32(this.address + 0, true); }
-  set encoder(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get request(): number { return this.view().getUint32(this.address + 4, true); }
-  set request(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get outputStream(): OutputStream { return new OutputStream(this.memory, this.address + 8); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get encoder(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set encoder(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get outputStream(): OutputStream { return new OutputStream(this.coreMemory, this.coreAddress + 8); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_item_get_node_frame. */
@@ -871,11 +871,11 @@ export class ItemGetNodeFrame extends CoreStruct {
   static readonly sizeOf = 24;
   static readonly alignOf = 8;
   static readonly coreFunction = CORE_FUNCTION.ITEM_GET_NODE;
-  get item(): Item { return new Item(this.memory, this.address + 0); }
-  get node(): number { return this.view().getUint32(this.address + 16, true); }
-  set node(value: number) { this.view().setUint32(this.address + 16, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 20, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 20, value, true); }
+  get item(): Item { return new Item(this.coreMemory, this.coreAddress + 0); }
+  get node(): number { return this.coreView().getUint32(this.coreAddress + 16, true); }
+  set node(value: number) { this.coreView().setUint32(this.coreAddress + 16, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 20, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 20, value, true); }
 }
 
 /** sxml_item_heap_clear_raised_error_frame. */
@@ -883,8 +883,8 @@ export class ItemHeapClearRaisedErrorFrame extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.ITEM_HEAP_CLEAR_RAISED_ERROR;
-  get itemHeap(): number { return this.view().getUint32(this.address + 0, true); }
-  set itemHeap(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get itemHeap(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set itemHeap(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_item_release_frame. */
@@ -892,7 +892,7 @@ export class ItemReleaseFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 8;
   static readonly coreFunction = CORE_FUNCTION.ITEM_RELEASE;
-  get item(): Item { return new Item(this.memory, this.address + 0); }
+  get item(): Item { return new Item(this.coreMemory, this.coreAddress + 0); }
 }
 
 /** sxml_name_pool_get_name_parts_frame. */
@@ -900,13 +900,13 @@ export class NamePoolGetNamePartsFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.NAME_POOL_GET_NAME_PARTS;
-  get namePool(): number { return this.view().getUint32(this.address + 0, true); }
-  set namePool(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get identifier(): NameIdentifier { return new NameIdentifier(this.memory, this.address + 4); }
-  get parts(): number { return this.view().getUint32(this.address + 8, true); }
-  set parts(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get namePool(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set namePool(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get identifier(): NameIdentifier { return new NameIdentifier(this.coreMemory, this.coreAddress + 4); }
+  get parts(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set parts(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_name_pool_get_namespace_uri_frame. */
@@ -914,13 +914,13 @@ export class NamePoolGetNamespaceUriFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.NAME_POOL_GET_NAMESPACE_URI;
-  get namePool(): number { return this.view().getUint32(this.address + 0, true); }
-  set namePool(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get identifier(): NamespaceUriIdentifier { return new NamespaceUriIdentifier(this.memory, this.address + 4); }
-  get namespaceUri(): number { return this.view().getUint32(this.address + 8, true); }
-  set namespaceUri(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get namePool(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set namePool(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get identifier(): NamespaceUriIdentifier { return new NamespaceUriIdentifier(this.coreMemory, this.coreAddress + 4); }
+  get namespaceUri(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set namespaceUri(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_name_pool_intern_name_frame. */
@@ -928,14 +928,14 @@ export class NamePoolInternNameFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.NAME_POOL_INTERN_NAME;
-  get namePool(): number { return this.view().getUint32(this.address + 0, true); }
-  set namePool(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get request(): number { return this.view().getUint32(this.address + 4, true); }
-  set request(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get identifier(): number { return this.view().getUint32(this.address + 8, true); }
-  set identifier(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get namePool(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set namePool(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get identifier(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set identifier(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_name_pool_intern_namespace_prefix_frame. */
@@ -943,13 +943,13 @@ export class NamePoolInternNamespacePrefixFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.NAME_POOL_INTERN_NAMESPACE_PREFIX;
-  get namePool(): number { return this.view().getUint32(this.address + 0, true); }
-  set namePool(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get namespacePrefix(): ByteView { return new ByteView(this.memory, this.address + 4); }
-  get identifier(): number { return this.view().getUint32(this.address + 12, true); }
-  set identifier(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get namePool(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set namePool(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get namespacePrefix(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 4); }
+  get identifier(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set identifier(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_name_pool_intern_namespace_uri_frame. */
@@ -957,13 +957,13 @@ export class NamePoolInternNamespaceUriFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.NAME_POOL_INTERN_NAMESPACE_URI;
-  get namePool(): number { return this.view().getUint32(this.address + 0, true); }
-  set namePool(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get namespaceUri(): ByteView { return new ByteView(this.memory, this.address + 4); }
-  get identifier(): number { return this.view().getUint32(this.address + 12, true); }
-  set identifier(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get namePool(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set namePool(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get namespaceUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 4); }
+  get identifier(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set identifier(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_node_describe_frame. */
@@ -971,11 +971,11 @@ export class NodeDescribeFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.NODE_DESCRIBE;
-  get node(): NodeReference { return new NodeReference(this.memory, this.address + 0); }
-  get description(): number { return this.view().getUint32(this.address + 12, true); }
-  set description(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get node(): NodeReference { return new NodeReference(this.coreMemory, this.coreAddress + 0); }
+  get description(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set description(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_node_get_location_frame. */
@@ -983,11 +983,11 @@ export class NodeGetLocationFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.NODE_GET_LOCATION;
-  get node(): NodeReference { return new NodeReference(this.memory, this.address + 0); }
-  get location(): number { return this.view().getUint32(this.address + 12, true); }
-  set location(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get node(): NodeReference { return new NodeReference(this.coreMemory, this.coreAddress + 0); }
+  get location(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set location(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_node_item_make_frame. */
@@ -995,8 +995,8 @@ export class NodeItemMakeFrame extends CoreStruct {
   static readonly sizeOf = 32;
   static readonly alignOf = 8;
   static readonly coreFunction = CORE_FUNCTION.NODE_ITEM_MAKE;
-  get node(): NodeReference { return new NodeReference(this.memory, this.address + 0); }
-  get returned(): Item { return new Item(this.memory, this.address + 16); }
+  get node(): NodeReference { return new NodeReference(this.coreMemory, this.coreAddress + 0); }
+  get returned(): Item { return new Item(this.coreMemory, this.coreAddress + 16); }
 }
 
 /** sxml_node_make_base_uri_frame. */
@@ -1004,14 +1004,14 @@ export class NodeMakeBaseUriFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.NODE_MAKE_BASE_URI;
-  get itemHeap(): number { return this.view().getUint32(this.address + 0, true); }
-  set itemHeap(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get request(): number { return this.view().getUint32(this.address + 4, true); }
-  set request(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get baseUri(): number { return this.view().getUint32(this.address + 8, true); }
-  set baseUri(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get itemHeap(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set itemHeap(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get baseUri(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set baseUri(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_optional_feature_get_name_frame. */
@@ -1019,8 +1019,8 @@ export class OptionalFeatureGetNameFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.OPTIONAL_FEATURE_GET_NAME;
-  get feature(): OptionalFeature { return new OptionalFeature(this.memory, this.address + 0); }
-  get returned(): ByteView { return new ByteView(this.memory, this.address + 4); }
+  get feature(): OptionalFeature { return new OptionalFeature(this.coreMemory, this.coreAddress + 0); }
+  get returned(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 4); }
 }
 
 /** sxml_optional_feature_get_namespace_bindings_frame. */
@@ -1028,8 +1028,8 @@ export class OptionalFeatureGetNamespaceBindingsFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.OPTIONAL_FEATURE_GET_NAMESPACE_BINDINGS;
-  get feature(): OptionalFeature { return new OptionalFeature(this.memory, this.address + 0); }
-  get returned(): OptionalFeatureNamespaceBindingView { return new OptionalFeatureNamespaceBindingView(this.memory, this.address + 4); }
+  get feature(): OptionalFeature { return new OptionalFeature(this.coreMemory, this.coreAddress + 0); }
+  get returned(): OptionalFeatureNamespaceBindingView { return new OptionalFeatureNamespaceBindingView(this.coreMemory, this.coreAddress + 4); }
 }
 
 /** sxml_output_buffer_as_output_stream_frame. */
@@ -1037,9 +1037,9 @@ export class OutputBufferAsOutputStreamFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.OUTPUT_BUFFER_AS_OUTPUT_STREAM;
-  get outputBuffer(): number { return this.view().getUint32(this.address + 0, true); }
-  set outputBuffer(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get returned(): OutputStream { return new OutputStream(this.memory, this.address + 4); }
+  get outputBuffer(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set outputBuffer(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get returned(): OutputStream { return new OutputStream(this.coreMemory, this.coreAddress + 4); }
 }
 
 /** sxml_output_buffer_clear_frame. */
@@ -1047,8 +1047,8 @@ export class OutputBufferClearFrame extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.OUTPUT_BUFFER_CLEAR;
-  get outputBuffer(): number { return this.view().getUint32(this.address + 0, true); }
-  set outputBuffer(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get outputBuffer(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set outputBuffer(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_output_buffer_create_frame. */
@@ -1056,13 +1056,13 @@ export class OutputBufferCreateFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.OUTPUT_BUFFER_CREATE;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get configuration(): number { return this.view().getUint32(this.address + 8, true); }
-  set configuration(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get outputBuffer(): number { return this.view().getUint32(this.address + 12, true); }
-  set outputBuffer(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get configuration(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set configuration(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get outputBuffer(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set outputBuffer(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_output_buffer_destroy_frame. */
@@ -1070,8 +1070,8 @@ export class OutputBufferDestroyFrame extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.OUTPUT_BUFFER_DESTROY;
-  get outputBuffer(): number { return this.view().getUint32(this.address + 0, true); }
-  set outputBuffer(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get outputBuffer(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set outputBuffer(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_output_buffer_get_bytes_frame. */
@@ -1079,9 +1079,9 @@ export class OutputBufferGetBytesFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.OUTPUT_BUFFER_GET_BYTES;
-  get outputBuffer(): number { return this.view().getUint32(this.address + 0, true); }
-  set outputBuffer(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get returned(): ByteView { return new ByteView(this.memory, this.address + 4); }
+  get outputBuffer(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set outputBuffer(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get returned(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 4); }
 }
 
 /** sxml_processor_create_frame. */
@@ -1089,13 +1089,13 @@ export class ProcessorCreateFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.PROCESSOR_CREATE;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get configuration(): number { return this.view().getUint32(this.address + 8, true); }
-  set configuration(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get processor(): number { return this.view().getUint32(this.address + 12, true); }
-  set processor(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get configuration(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set configuration(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get processor(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set processor(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_processor_destroy_frame. */
@@ -1103,8 +1103,8 @@ export class ProcessorDestroyFrame extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.PROCESSOR_DESTROY;
-  get processor(): number { return this.view().getUint32(this.address + 0, true); }
-  set processor(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get processor(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set processor(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_processor_get_item_heap_frame. */
@@ -1112,10 +1112,10 @@ export class ProcessorGetItemHeapFrame extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.PROCESSOR_GET_ITEM_HEAP;
-  get processor(): number { return this.view().getUint32(this.address + 0, true); }
-  set processor(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get returned(): number { return this.view().getUint32(this.address + 4, true); }
-  set returned(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get processor(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set processor(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get returned(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set returned(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_processor_get_name_pool_frame. */
@@ -1123,10 +1123,10 @@ export class ProcessorGetNamePoolFrame extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.PROCESSOR_GET_NAME_POOL;
-  get processor(): number { return this.view().getUint32(this.address + 0, true); }
-  set processor(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get returned(): number { return this.view().getUint32(this.address + 4, true); }
-  set returned(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get processor(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set processor(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get returned(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set returned(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_processor_parse_document_frame. */
@@ -1134,14 +1134,14 @@ export class ProcessorParseDocumentFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.PROCESSOR_PARSE_DOCUMENT;
-  get processor(): number { return this.view().getUint32(this.address + 0, true); }
-  set processor(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get request(): number { return this.view().getUint32(this.address + 4, true); }
-  set request(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get documentNode(): number { return this.view().getUint32(this.address + 8, true); }
-  set documentNode(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get processor(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set processor(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get documentNode(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set documentNode(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_processor_parse_exi_document_frame. */
@@ -1149,14 +1149,14 @@ export class ProcessorParseExiDocumentFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.PROCESSOR_PARSE_EXI_DOCUMENT;
-  get processor(): number { return this.view().getUint32(this.address + 0, true); }
-  set processor(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get request(): number { return this.view().getUint32(this.address + 4, true); }
-  set request(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get documentNode(): number { return this.view().getUint32(this.address + 8, true); }
-  set documentNode(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get processor(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set processor(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get documentNode(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set documentNode(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_program_disassemble_frame. */
@@ -1164,12 +1164,12 @@ export class ProgramDisassembleFrame extends CoreStruct {
   static readonly sizeOf = 24;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.PROGRAM_DISASSEMBLE;
-  get view(): ProgramView { return new ProgramView(this.memory, this.address + 0); }
-  get options(): number { return this.view().getUint32(this.address + 8, true); }
-  set options(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get outputStream(): OutputStream { return new OutputStream(this.memory, this.address + 12); }
-  get returned(): number { return this.view().getInt32(this.address + 20, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 20, value, true); }
+  get view(): ProgramView { return new ProgramView(this.coreMemory, this.coreAddress + 0); }
+  get options(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set options(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get outputStream(): OutputStream { return new OutputStream(this.coreMemory, this.coreAddress + 12); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 20, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 20, value, true); }
 }
 
 /** sxml_program_image_inspect_frame. */
@@ -1177,11 +1177,11 @@ export class ProgramImageInspectFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.PROGRAM_IMAGE_INSPECT;
-  get imageBytes(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get headerInfo(): number { return this.view().getUint32(this.address + 8, true); }
-  set headerInfo(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get imageBytes(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get headerInfo(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set headerInfo(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_schema_create_frame. */
@@ -1189,13 +1189,13 @@ export class SchemaCreateFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.SCHEMA_CREATE;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get configuration(): number { return this.view().getUint32(this.address + 8, true); }
-  set configuration(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get schema(): number { return this.view().getUint32(this.address + 12, true); }
-  set schema(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get configuration(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set configuration(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get schema(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set schema(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_schema_destroy_frame. */
@@ -1203,8 +1203,8 @@ export class SchemaDestroyFrame extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.SCHEMA_DESTROY;
-  get schema(): number { return this.view().getUint32(this.address + 0, true); }
-  set schema(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get schema(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set schema(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_schema_find_type_frame. */
@@ -1212,13 +1212,13 @@ export class SchemaFindTypeFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.SCHEMA_FIND_TYPE;
-  get schema(): number { return this.view().getUint32(this.address + 0, true); }
-  set schema(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get typeName(): NameIdentifier { return new NameIdentifier(this.memory, this.address + 4); }
-  get type(): number { return this.view().getUint32(this.address + 8, true); }
-  set type(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): boolean { return this.view().getUint8(this.address + 12) !== 0; }
-  set returned(value: boolean) { this.view().setUint8(this.address + 12, value ? 1 : 0); }
+  get schema(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set schema(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get typeName(): NameIdentifier { return new NameIdentifier(this.coreMemory, this.coreAddress + 4); }
+  get type(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set type(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): boolean { return this.coreView().getUint8(this.coreAddress + 12) !== 0; }
+  set returned(value: boolean) { this.coreView().setUint8(this.coreAddress + 12, value ? 1 : 0); }
 }
 
 /** sxml_schema_validate_node_frame. */
@@ -1226,14 +1226,14 @@ export class SchemaValidateNodeFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.SCHEMA_VALIDATE_NODE;
-  get schema(): number { return this.view().getUint32(this.address + 0, true); }
-  set schema(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get request(): number { return this.view().getUint32(this.address + 4, true); }
-  set request(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get validatedNode(): number { return this.view().getUint32(this.address + 8, true); }
-  set validatedNode(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get schema(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set schema(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get validatedNode(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set validatedNode(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_schema_validator_as_tree_builder_frame. */
@@ -1241,9 +1241,9 @@ export class SchemaValidatorAsTreeBuilderFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.SCHEMA_VALIDATOR_AS_TREE_BUILDER;
-  get validator(): number { return this.view().getUint32(this.address + 0, true); }
-  set validator(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get returned(): TreeBuilder { return new TreeBuilder(this.memory, this.address + 4); }
+  get validator(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set validator(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get returned(): TreeBuilder { return new TreeBuilder(this.coreMemory, this.coreAddress + 4); }
 }
 
 /** sxml_schema_validator_create_frame. */
@@ -1251,13 +1251,13 @@ export class SchemaValidatorCreateFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.SCHEMA_VALIDATOR_CREATE;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get configuration(): number { return this.view().getUint32(this.address + 8, true); }
-  set configuration(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get validator(): number { return this.view().getUint32(this.address + 12, true); }
-  set validator(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get configuration(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set configuration(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get validator(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set validator(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_schema_validator_destroy_frame. */
@@ -1265,8 +1265,8 @@ export class SchemaValidatorDestroyFrame extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.SCHEMA_VALIDATOR_DESTROY;
-  get validator(): number { return this.view().getUint32(this.address + 0, true); }
-  set validator(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get validator(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set validator(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_schema_validator_get_outcome_frame. */
@@ -1274,12 +1274,12 @@ export class SchemaValidatorGetOutcomeFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.SCHEMA_VALIDATOR_GET_OUTCOME;
-  get validator(): number { return this.view().getUint32(this.address + 0, true); }
-  set validator(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get outcome(): number { return this.view().getUint32(this.address + 4, true); }
-  set outcome(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 8, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 8, value, true); }
+  get validator(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set validator(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get outcome(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set outcome(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 8, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_schematron_create_frame. */
@@ -1287,13 +1287,13 @@ export class SchematronCreateFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.SCHEMATRON_CREATE;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get configuration(): number { return this.view().getUint32(this.address + 8, true); }
-  set configuration(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get schematron(): number { return this.view().getUint32(this.address + 12, true); }
-  set schematron(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get configuration(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set configuration(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get schematron(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set schematron(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_schematron_describe_frame. */
@@ -1301,10 +1301,10 @@ export class SchematronDescribeFrame extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.SCHEMATRON_DESCRIBE;
-  get schematron(): number { return this.view().getUint32(this.address + 0, true); }
-  set schematron(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get description(): number { return this.view().getUint32(this.address + 4, true); }
-  set description(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get schematron(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set schematron(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get description(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set description(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_schematron_destroy_frame. */
@@ -1312,8 +1312,8 @@ export class SchematronDestroyFrame extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.SCHEMATRON_DESTROY;
-  get schematron(): number { return this.view().getUint32(this.address + 0, true); }
-  set schematron(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get schematron(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set schematron(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_schematron_load_frame. */
@@ -1321,13 +1321,13 @@ export class SchematronLoadFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.SCHEMATRON_LOAD;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get request(): number { return this.view().getUint32(this.address + 8, true); }
-  set request(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get schematron(): number { return this.view().getUint32(this.address + 12, true); }
-  set schematron(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get schematron(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set schematron(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_schematron_program_frame. */
@@ -1335,9 +1335,9 @@ export class SchematronProgramFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.SCHEMATRON_PROGRAM;
-  get schematron(): number { return this.view().getUint32(this.address + 0, true); }
-  set schematron(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get returned(): ProgramView { return new ProgramView(this.memory, this.address + 4); }
+  get schematron(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set schematron(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get returned(): ProgramView { return new ProgramView(this.coreMemory, this.coreAddress + 4); }
 }
 
 /** sxml_schematron_save_frame. */
@@ -1345,11 +1345,11 @@ export class SchematronSaveFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.SCHEMATRON_SAVE;
-  get schematron(): number { return this.view().getUint32(this.address + 0, true); }
-  set schematron(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get outputStream(): OutputStream { return new OutputStream(this.memory, this.address + 4); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get schematron(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set schematron(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get outputStream(): OutputStream { return new OutputStream(this.coreMemory, this.coreAddress + 4); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_schematron_validate_node_frame. */
@@ -1357,14 +1357,14 @@ export class SchematronValidateNodeFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.SCHEMATRON_VALIDATE_NODE;
-  get schematron(): number { return this.view().getUint32(this.address + 0, true); }
-  set schematron(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get request(): number { return this.view().getUint32(this.address + 4, true); }
-  set request(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get outcome(): number { return this.view().getUint32(this.address + 8, true); }
-  set outcome(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get schematron(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set schematron(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get outcome(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set outcome(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_sequence_count_frame. */
@@ -1372,13 +1372,13 @@ export class SequenceCountFrame extends CoreStruct {
   static readonly sizeOf = 32;
   static readonly alignOf = 8;
   static readonly coreFunction = CORE_FUNCTION.SEQUENCE_COUNT;
-  get sequence(): Sequence { return new Sequence(this.memory, this.address + 0); }
-  get errorRecord(): number { return this.view().getUint32(this.address + 16, true); }
-  set errorRecord(value: number) { this.view().setUint32(this.address + 16, value, true); }
-  get itemCount(): number { return this.view().getUint32(this.address + 20, true); }
-  set itemCount(value: number) { this.view().setUint32(this.address + 20, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 24, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 24, value, true); }
+  get sequence(): Sequence { return new Sequence(this.coreMemory, this.coreAddress + 0); }
+  get errorRecord(): number { return this.coreView().getUint32(this.coreAddress + 16, true); }
+  set errorRecord(value: number) { this.coreView().setUint32(this.coreAddress + 16, value, true); }
+  get itemCount(): number { return this.coreView().getUint32(this.coreAddress + 20, true); }
+  set itemCount(value: number) { this.coreView().setUint32(this.coreAddress + 20, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 24, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 24, value, true); }
 }
 
 /** sxml_sequence_empty_frame. */
@@ -1386,7 +1386,7 @@ export class SequenceEmptyFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 8;
   static readonly coreFunction = CORE_FUNCTION.SEQUENCE_EMPTY;
-  get returned(): Sequence { return new Sequence(this.memory, this.address + 0); }
+  get returned(): Sequence { return new Sequence(this.coreMemory, this.coreAddress + 0); }
 }
 
 /** sxml_sequence_from_item_frame. */
@@ -1394,8 +1394,8 @@ export class SequenceFromItemFrame extends CoreStruct {
   static readonly sizeOf = 32;
   static readonly alignOf = 8;
   static readonly coreFunction = CORE_FUNCTION.SEQUENCE_FROM_ITEM;
-  get item(): Item { return new Item(this.memory, this.address + 0); }
-  get returned(): Sequence { return new Sequence(this.memory, this.address + 16); }
+  get item(): Item { return new Item(this.coreMemory, this.coreAddress + 0); }
+  get returned(): Sequence { return new Sequence(this.coreMemory, this.coreAddress + 16); }
 }
 
 /** sxml_sequence_get_item_frame. */
@@ -1403,12 +1403,12 @@ export class SequenceGetItemFrame extends CoreStruct {
   static readonly sizeOf = 40;
   static readonly alignOf = 8;
   static readonly coreFunction = CORE_FUNCTION.SEQUENCE_GET_ITEM;
-  get sequence(): Sequence { return new Sequence(this.memory, this.address + 0); }
-  get request(): ItemRequest { return new ItemRequest(this.memory, this.address + 16); }
-  get item(): number { return this.view().getUint32(this.address + 32, true); }
-  set item(value: number) { this.view().setUint32(this.address + 32, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 36, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 36, value, true); }
+  get sequence(): Sequence { return new Sequence(this.coreMemory, this.coreAddress + 0); }
+  get request(): ItemRequest { return new ItemRequest(this.coreMemory, this.coreAddress + 16); }
+  get item(): number { return this.coreView().getUint32(this.coreAddress + 32, true); }
+  set item(value: number) { this.coreView().setUint32(this.coreAddress + 32, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 36, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 36, value, true); }
 }
 
 /** sxml_sequence_release_frame. */
@@ -1416,7 +1416,7 @@ export class SequenceReleaseFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 8;
   static readonly coreFunction = CORE_FUNCTION.SEQUENCE_RELEASE;
-  get sequence(): Sequence { return new Sequence(this.memory, this.address + 0); }
+  get sequence(): Sequence { return new Sequence(this.coreMemory, this.coreAddress + 0); }
 }
 
 /** sxml_sequence_retain_frame. */
@@ -1424,7 +1424,7 @@ export class SequenceRetainFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 8;
   static readonly coreFunction = CORE_FUNCTION.SEQUENCE_RETAIN;
-  get sequence(): Sequence { return new Sequence(this.memory, this.address + 0); }
+  get sequence(): Sequence { return new Sequence(this.coreMemory, this.coreAddress + 0); }
 }
 
 /** sxml_sequence_test_emptiness_frame. */
@@ -1432,13 +1432,13 @@ export class SequenceTestEmptinessFrame extends CoreStruct {
   static readonly sizeOf = 32;
   static readonly alignOf = 8;
   static readonly coreFunction = CORE_FUNCTION.SEQUENCE_TEST_EMPTINESS;
-  get sequence(): Sequence { return new Sequence(this.memory, this.address + 0); }
-  get errorRecord(): number { return this.view().getUint32(this.address + 16, true); }
-  set errorRecord(value: number) { this.view().setUint32(this.address + 16, value, true); }
-  get emptiness(): number { return this.view().getUint32(this.address + 20, true); }
-  set emptiness(value: number) { this.view().setUint32(this.address + 20, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 24, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 24, value, true); }
+  get sequence(): Sequence { return new Sequence(this.coreMemory, this.coreAddress + 0); }
+  get errorRecord(): number { return this.coreView().getUint32(this.coreAddress + 16, true); }
+  set errorRecord(value: number) { this.coreView().setUint32(this.coreAddress + 16, value, true); }
+  get emptiness(): number { return this.coreView().getUint32(this.coreAddress + 20, true); }
+  set emptiness(value: number) { this.coreView().setUint32(this.coreAddress + 20, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 24, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 24, value, true); }
 }
 
 /** sxml_serialization_parameter_reader_create_frame. */
@@ -1446,13 +1446,13 @@ export class SerializationParameterReaderCreateFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.SERIALIZATION_PARAMETER_READER_CREATE;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get configuration(): number { return this.view().getUint32(this.address + 8, true); }
-  set configuration(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get parameterReader(): number { return this.view().getUint32(this.address + 12, true); }
-  set parameterReader(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get configuration(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set configuration(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get parameterReader(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set parameterReader(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_serialization_parameter_reader_destroy_frame. */
@@ -1460,8 +1460,8 @@ export class SerializationParameterReaderDestroyFrame extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.SERIALIZATION_PARAMETER_READER_DESTROY;
-  get parameterReader(): number { return this.view().getUint32(this.address + 0, true); }
-  set parameterReader(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get parameterReader(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set parameterReader(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_serialization_parameter_reader_read_frame. */
@@ -1469,14 +1469,14 @@ export class SerializationParameterReaderReadFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.SERIALIZATION_PARAMETER_READER_READ;
-  get parameterReader(): number { return this.view().getUint32(this.address + 0, true); }
-  set parameterReader(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get request(): number { return this.view().getUint32(this.address + 4, true); }
-  set request(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get parameters(): number { return this.view().getUint32(this.address + 8, true); }
-  set parameters(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get parameterReader(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set parameterReader(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get parameters(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set parameters(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_serialize_sequence_frame. */
@@ -1484,13 +1484,13 @@ export class SerializeSequenceFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.SERIALIZE_SEQUENCE;
-  get itemHeap(): number { return this.view().getUint32(this.address + 0, true); }
-  set itemHeap(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get request(): number { return this.view().getUint32(this.address + 4, true); }
-  set request(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get outputStream(): OutputStream { return new OutputStream(this.memory, this.address + 8); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get itemHeap(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set itemHeap(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get outputStream(): OutputStream { return new OutputStream(this.coreMemory, this.coreAddress + 8); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_status_has_error_record_frame. */
@@ -1498,10 +1498,10 @@ export class StatusHasErrorRecordFrame extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.STATUS_HAS_ERROR_RECORD;
-  get status(): number { return this.view().getInt32(this.address + 0, true); }
-  set status(value: number) { this.view().setInt32(this.address + 0, value, true); }
-  get returned(): boolean { return this.view().getUint8(this.address + 4) !== 0; }
-  set returned(value: boolean) { this.view().setUint8(this.address + 4, value ? 1 : 0); }
+  get status(): number { return this.coreView().getInt32(this.coreAddress + 0, true); }
+  set status(value: number) { this.coreView().setInt32(this.coreAddress + 0, value, true); }
+  get returned(): boolean { return this.coreView().getUint8(this.coreAddress + 4) !== 0; }
+  set returned(value: boolean) { this.coreView().setUint8(this.coreAddress + 4, value ? 1 : 0); }
 }
 
 /** sxml_status_name_frame. */
@@ -1509,9 +1509,9 @@ export class StatusNameFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.STATUS_NAME;
-  get status(): number { return this.view().getInt32(this.address + 0, true); }
-  set status(value: number) { this.view().setInt32(this.address + 0, value, true); }
-  get returned(): ByteView { return new ByteView(this.memory, this.address + 4); }
+  get status(): number { return this.coreView().getInt32(this.coreAddress + 0, true); }
+  set status(value: number) { this.coreView().setInt32(this.coreAddress + 0, value, true); }
+  get returned(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 4); }
 }
 
 /** sxml_string_from_utf8_frame. */
@@ -1519,11 +1519,11 @@ export class StringFromUtf8Frame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.STRING_FROM_UTF8;
-  get utf8(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get string(): number { return this.view().getUint32(this.address + 8, true); }
-  set string(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get utf8(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get string(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set string(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_system_clock_frame. */
@@ -1531,7 +1531,7 @@ export class SystemClockFrame extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.SYSTEM_CLOCK;
-  get returned(): Clock { return new Clock(this.memory, this.address + 0); }
+  get returned(): Clock { return new Clock(this.coreMemory, this.coreAddress + 0); }
 }
 
 /** sxml_tree_builder_copy_node_frame. */
@@ -1539,11 +1539,11 @@ export class TreeBuilderCopyNodeFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.TREE_BUILDER_COPY_NODE;
-  get builder(): TreeBuilder { return new TreeBuilder(this.memory, this.address + 0); }
-  get request(): number { return this.view().getUint32(this.address + 8, true); }
-  set request(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get builder(): TreeBuilder { return new TreeBuilder(this.coreMemory, this.coreAddress + 0); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_tree_release_frame. */
@@ -1551,8 +1551,8 @@ export class TreeReleaseFrame extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.TREE_RELEASE;
-  get tree(): number { return this.view().getUint32(this.address + 0, true); }
-  set tree(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get tree(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set tree(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_version_text_frame. */
@@ -1560,8 +1560,8 @@ export class VersionTextFrame extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.VERSION_TEXT;
-  get returned(): number { return this.view().getUint32(this.address + 0, true); }
-  set returned(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get returned(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set returned(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_xml_parser_create_frame. */
@@ -1569,13 +1569,13 @@ export class XmlParserCreateFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XML_PARSER_CREATE;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get configuration(): number { return this.view().getUint32(this.address + 8, true); }
-  set configuration(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get parser(): number { return this.view().getUint32(this.address + 12, true); }
-  set parser(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get configuration(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set configuration(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get parser(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set parser(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_xml_parser_destroy_frame. */
@@ -1583,8 +1583,8 @@ export class XmlParserDestroyFrame extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XML_PARSER_DESTROY;
-  get parser(): number { return this.view().getUint32(this.address + 0, true); }
-  set parser(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get parser(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set parser(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_xml_parser_parse_frame. */
@@ -1592,13 +1592,13 @@ export class XmlParserParseFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XML_PARSER_PARSE;
-  get parser(): number { return this.view().getUint32(this.address + 0, true); }
-  set parser(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get request(): number { return this.view().getUint32(this.address + 4, true); }
-  set request(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get builder(): TreeBuilder { return new TreeBuilder(this.memory, this.address + 8); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get parser(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set parser(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get builder(): TreeBuilder { return new TreeBuilder(this.coreMemory, this.coreAddress + 8); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_xpath_expression_create_frame. */
@@ -1606,13 +1606,13 @@ export class XpathExpressionCreateFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XPATH_EXPRESSION_CREATE;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get configuration(): number { return this.view().getUint32(this.address + 8, true); }
-  set configuration(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get expression(): number { return this.view().getUint32(this.address + 12, true); }
-  set expression(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get configuration(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set configuration(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get expression(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set expression(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_xpath_expression_destroy_frame. */
@@ -1620,8 +1620,8 @@ export class XpathExpressionDestroyFrame extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XPATH_EXPRESSION_DESTROY;
-  get expression(): number { return this.view().getUint32(this.address + 0, true); }
-  set expression(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get expression(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set expression(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_xpath_expression_evaluate_frame. */
@@ -1629,14 +1629,14 @@ export class XpathExpressionEvaluateFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XPATH_EXPRESSION_EVALUATE;
-  get expression(): number { return this.view().getUint32(this.address + 0, true); }
-  set expression(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get request(): number { return this.view().getUint32(this.address + 4, true); }
-  set request(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get result(): number { return this.view().getUint32(this.address + 8, true); }
-  set result(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get expression(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set expression(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get result(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set result(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_xpath_expression_get_variable_frame. */
@@ -1644,14 +1644,14 @@ export class XpathExpressionGetVariableFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XPATH_EXPRESSION_GET_VARIABLE;
-  get expression(): number { return this.view().getUint32(this.address + 0, true); }
-  set expression(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get variableIndex(): number { return this.view().getUint32(this.address + 4, true); }
-  set variableIndex(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get declaration(): number { return this.view().getUint32(this.address + 8, true); }
-  set declaration(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get expression(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set expression(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get variableIndex(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set variableIndex(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get declaration(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set declaration(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_xpath_expression_load_frame. */
@@ -1659,13 +1659,13 @@ export class XpathExpressionLoadFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XPATH_EXPRESSION_LOAD;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get request(): number { return this.view().getUint32(this.address + 8, true); }
-  set request(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get expression(): number { return this.view().getUint32(this.address + 12, true); }
-  set expression(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get expression(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set expression(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_xpath_expression_program_frame. */
@@ -1673,9 +1673,9 @@ export class XpathExpressionProgramFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XPATH_EXPRESSION_PROGRAM;
-  get expression(): number { return this.view().getUint32(this.address + 0, true); }
-  set expression(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get returned(): ProgramView { return new ProgramView(this.memory, this.address + 4); }
+  get expression(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set expression(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get returned(): ProgramView { return new ProgramView(this.coreMemory, this.coreAddress + 4); }
 }
 
 /** sxml_xpath_expression_save_frame. */
@@ -1683,11 +1683,11 @@ export class XpathExpressionSaveFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XPATH_EXPRESSION_SAVE;
-  get expression(): number { return this.view().getUint32(this.address + 0, true); }
-  set expression(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get outputStream(): OutputStream { return new OutputStream(this.memory, this.address + 4); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get expression(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set expression(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get outputStream(): OutputStream { return new OutputStream(this.coreMemory, this.coreAddress + 4); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_xpath_expression_variable_count_frame. */
@@ -1695,10 +1695,10 @@ export class XpathExpressionVariableCountFrame extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XPATH_EXPRESSION_VARIABLE_COUNT;
-  get expression(): number { return this.view().getUint32(this.address + 0, true); }
-  set expression(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get returned(): number { return this.view().getUint32(this.address + 4, true); }
-  set returned(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get expression(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set expression(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get returned(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set returned(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_xquery_query_create_frame. */
@@ -1706,13 +1706,13 @@ export class XqueryQueryCreateFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XQUERY_QUERY_CREATE;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get configuration(): number { return this.view().getUint32(this.address + 8, true); }
-  set configuration(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get query(): number { return this.view().getUint32(this.address + 12, true); }
-  set query(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get configuration(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set configuration(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get query(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set query(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_xquery_query_destroy_frame. */
@@ -1720,8 +1720,8 @@ export class XqueryQueryDestroyFrame extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XQUERY_QUERY_DESTROY;
-  get query(): number { return this.view().getUint32(this.address + 0, true); }
-  set query(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get query(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set query(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_xquery_query_evaluate_frame. */
@@ -1729,14 +1729,14 @@ export class XqueryQueryEvaluateFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XQUERY_QUERY_EVALUATE;
-  get query(): number { return this.view().getUint32(this.address + 0, true); }
-  set query(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get request(): number { return this.view().getUint32(this.address + 4, true); }
-  set request(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get result(): number { return this.view().getUint32(this.address + 8, true); }
-  set result(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get query(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set query(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get result(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set result(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_xquery_query_get_serialization_parameters_frame. */
@@ -1744,9 +1744,9 @@ export class XqueryQueryGetSerializationParametersFrame extends CoreStruct {
   static readonly sizeOf = 176;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XQUERY_QUERY_GET_SERIALIZATION_PARAMETERS;
-  get query(): number { return this.view().getUint32(this.address + 0, true); }
-  set query(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get returned(): SerializationParameters { return new SerializationParameters(this.memory, this.address + 4); }
+  get query(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set query(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get returned(): SerializationParameters { return new SerializationParameters(this.coreMemory, this.coreAddress + 4); }
 }
 
 /** sxml_xquery_query_is_updating_frame. */
@@ -1754,10 +1754,10 @@ export class XqueryQueryIsUpdatingFrame extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XQUERY_QUERY_IS_UPDATING;
-  get query(): number { return this.view().getUint32(this.address + 0, true); }
-  set query(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get returned(): boolean { return this.view().getUint8(this.address + 4) !== 0; }
-  set returned(value: boolean) { this.view().setUint8(this.address + 4, value ? 1 : 0); }
+  get query(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set query(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get returned(): boolean { return this.coreView().getUint8(this.coreAddress + 4) !== 0; }
+  set returned(value: boolean) { this.coreView().setUint8(this.coreAddress + 4, value ? 1 : 0); }
 }
 
 /** sxml_xquery_query_load_frame. */
@@ -1765,13 +1765,13 @@ export class XqueryQueryLoadFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XQUERY_QUERY_LOAD;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get request(): number { return this.view().getUint32(this.address + 8, true); }
-  set request(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get query(): number { return this.view().getUint32(this.address + 12, true); }
-  set query(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get query(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set query(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_xquery_query_program_frame. */
@@ -1779,9 +1779,9 @@ export class XqueryQueryProgramFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XQUERY_QUERY_PROGRAM;
-  get query(): number { return this.view().getUint32(this.address + 0, true); }
-  set query(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get returned(): ProgramView { return new ProgramView(this.memory, this.address + 4); }
+  get query(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set query(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get returned(): ProgramView { return new ProgramView(this.coreMemory, this.coreAddress + 4); }
 }
 
 /** sxml_xquery_query_save_frame. */
@@ -1789,11 +1789,11 @@ export class XqueryQuerySaveFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XQUERY_QUERY_SAVE;
-  get query(): number { return this.view().getUint32(this.address + 0, true); }
-  set query(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get outputStream(): OutputStream { return new OutputStream(this.memory, this.address + 4); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get query(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set query(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get outputStream(): OutputStream { return new OutputStream(this.coreMemory, this.coreAddress + 4); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_xslt_result_document_collector_as_handler_frame. */
@@ -1801,9 +1801,9 @@ export class XsltResultDocumentCollectorAsHandlerFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XSLT_RESULT_DOCUMENT_COLLECTOR_AS_HANDLER;
-  get collector(): number { return this.view().getUint32(this.address + 0, true); }
-  set collector(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get returned(): XsltResultDocumentHandler { return new XsltResultDocumentHandler(this.memory, this.address + 4); }
+  get collector(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set collector(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get returned(): XsltResultDocumentHandler { return new XsltResultDocumentHandler(this.coreMemory, this.coreAddress + 4); }
 }
 
 /** sxml_xslt_result_document_collector_create_frame. */
@@ -1811,13 +1811,13 @@ export class XsltResultDocumentCollectorCreateFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XSLT_RESULT_DOCUMENT_COLLECTOR_CREATE;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get configuration(): number { return this.view().getUint32(this.address + 8, true); }
-  set configuration(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get collector(): number { return this.view().getUint32(this.address + 12, true); }
-  set collector(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get configuration(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set configuration(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get collector(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set collector(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_xslt_result_document_collector_destroy_frame. */
@@ -1825,8 +1825,8 @@ export class XsltResultDocumentCollectorDestroyFrame extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XSLT_RESULT_DOCUMENT_COLLECTOR_DESTROY;
-  get collector(): number { return this.view().getUint32(this.address + 0, true); }
-  set collector(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get collector(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set collector(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_xslt_result_document_collector_get_result_document_frame. */
@@ -1834,14 +1834,14 @@ export class XsltResultDocumentCollectorGetResultDocumentFrame extends CoreStruc
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XSLT_RESULT_DOCUMENT_COLLECTOR_GET_RESULT_DOCUMENT;
-  get collector(): number { return this.view().getUint32(this.address + 0, true); }
-  set collector(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get resultDocumentIndex(): number { return this.view().getUint32(this.address + 4, true); }
-  set resultDocumentIndex(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get resultDocument(): number { return this.view().getUint32(this.address + 8, true); }
-  set resultDocument(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get collector(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set collector(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get resultDocumentIndex(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set resultDocumentIndex(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get resultDocument(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set resultDocument(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_xslt_result_document_collector_get_result_document_count_frame. */
@@ -1849,10 +1849,10 @@ export class XsltResultDocumentCollectorGetResultDocumentCountFrame extends Core
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XSLT_RESULT_DOCUMENT_COLLECTOR_GET_RESULT_DOCUMENT_COUNT;
-  get collector(): number { return this.view().getUint32(this.address + 0, true); }
-  set collector(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get returned(): number { return this.view().getUint32(this.address + 4, true); }
-  set returned(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get collector(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set collector(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get returned(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set returned(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_xslt_stylesheet_create_frame. */
@@ -1860,13 +1860,13 @@ export class XsltStylesheetCreateFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XSLT_STYLESHEET_CREATE;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get configuration(): number { return this.view().getUint32(this.address + 8, true); }
-  set configuration(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get stylesheet(): number { return this.view().getUint32(this.address + 12, true); }
-  set stylesheet(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get configuration(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set configuration(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get stylesheet(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set stylesheet(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_xslt_stylesheet_destroy_frame. */
@@ -1874,8 +1874,8 @@ export class XsltStylesheetDestroyFrame extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XSLT_STYLESHEET_DESTROY;
-  get stylesheet(): number { return this.view().getUint32(this.address + 0, true); }
-  set stylesheet(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get stylesheet(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set stylesheet(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_xslt_stylesheet_get_output_definition_frame. */
@@ -1883,13 +1883,13 @@ export class XsltStylesheetGetOutputDefinitionFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XSLT_STYLESHEET_GET_OUTPUT_DEFINITION;
-  get stylesheet(): number { return this.view().getUint32(this.address + 0, true); }
-  set stylesheet(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get outputDefinitionName(): NameIdentifier { return new NameIdentifier(this.memory, this.address + 4); }
-  get outputDefinition(): number { return this.view().getUint32(this.address + 8, true); }
-  set outputDefinition(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get stylesheet(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set stylesheet(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get outputDefinitionName(): NameIdentifier { return new NameIdentifier(this.coreMemory, this.coreAddress + 4); }
+  get outputDefinition(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set outputDefinition(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_xslt_stylesheet_load_frame. */
@@ -1897,13 +1897,13 @@ export class XsltStylesheetLoadFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XSLT_STYLESHEET_LOAD;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get request(): number { return this.view().getUint32(this.address + 8, true); }
-  set request(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get stylesheet(): number { return this.view().getUint32(this.address + 12, true); }
-  set stylesheet(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get stylesheet(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set stylesheet(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_xslt_stylesheet_program_frame. */
@@ -1911,9 +1911,9 @@ export class XsltStylesheetProgramFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XSLT_STYLESHEET_PROGRAM;
-  get stylesheet(): number { return this.view().getUint32(this.address + 0, true); }
-  set stylesheet(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get returned(): ProgramView { return new ProgramView(this.memory, this.address + 4); }
+  get stylesheet(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set stylesheet(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get returned(): ProgramView { return new ProgramView(this.coreMemory, this.coreAddress + 4); }
 }
 
 /** sxml_xslt_stylesheet_save_frame. */
@@ -1921,11 +1921,11 @@ export class XsltStylesheetSaveFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XSLT_STYLESHEET_SAVE;
-  get stylesheet(): number { return this.view().getUint32(this.address + 0, true); }
-  set stylesheet(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get outputStream(): OutputStream { return new OutputStream(this.memory, this.address + 4); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get stylesheet(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set stylesheet(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get outputStream(): OutputStream { return new OutputStream(this.coreMemory, this.coreAddress + 4); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_xslt_stylesheet_transform_frame. */
@@ -1933,1097 +1933,1097 @@ export class XsltStylesheetTransformFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.XSLT_STYLESHEET_TRANSFORM;
-  get stylesheet(): number { return this.view().getUint32(this.address + 0, true); }
-  set stylesheet(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get request(): number { return this.view().getUint32(this.address + 4, true); }
-  set request(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get principalResult(): number { return this.view().getUint32(this.address + 8, true); }
-  set principalResult(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get stylesheet(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set stylesheet(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get principalResult(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set principalResult(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_allocator_operations_allocate_frame. */
 export class AllocatorOperationsAllocateFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get request(): AllocationRequest { return new AllocationRequest(this.memory, this.address + 4); }
-  get memory(): number { return this.view().getUint32(this.address + 12, true); }
-  set memory(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get request(): AllocationRequest { return new AllocationRequest(this.coreMemory, this.coreAddress + 4); }
+  get memory(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set memory(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_allocator_operations_release_frame. */
 export class AllocatorOperationsReleaseFrame extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get memory(): number { return this.view().getUint32(this.address + 4, true); }
-  set memory(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get memory(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set memory(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_bundle_entry_filter_include_frame. */
 export class BundleEntryFilterIncludeFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get entry(): number { return this.view().getUint32(this.address + 4, true); }
-  set entry(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get returned(): number { return this.view().getUint32(this.address + 8, true); }
-  set returned(value: number) { this.view().setUint32(this.address + 8, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get entry(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set entry(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get returned(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set returned(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_byte_reader_operations_read_frame. */
 export class ByteReaderOperationsReadFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get buffer(): MemoryView { return new MemoryView(this.memory, this.address + 4); }
-  get reading(): number { return this.view().getUint32(this.address + 12, true); }
-  set reading(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get buffer(): MemoryView { return new MemoryView(this.coreMemory, this.coreAddress + 4); }
+  get reading(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set reading(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_clock_operations_read_frame. */
 export class ClockOperationsReadFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get reading(): number { return this.view().getUint32(this.address + 4, true); }
-  set reading(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 8, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 8, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get reading(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set reading(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 8, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_file_system_operations_canonicalize_frame. */
 export class FileSystemOperationsCanonicalizeFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get path(): ByteView { return new ByteView(this.memory, this.address + 4); }
-  get canonicalPath(): number { return this.view().getUint32(this.address + 12, true); }
-  set canonicalPath(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get path(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 4); }
+  get canonicalPath(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set canonicalPath(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_file_system_operations_create_directory_frame. */
 export class FileSystemOperationsCreateDirectoryFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get path(): ByteView { return new ByteView(this.memory, this.address + 4); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get path(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 4); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_file_system_operations_create_temporary_frame. */
 export class FileSystemOperationsCreateTemporaryFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get request(): number { return this.view().getUint32(this.address + 4, true); }
-  set request(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get createdPath(): number { return this.view().getUint32(this.address + 8, true); }
-  set createdPath(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get createdPath(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set createdPath(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_file_system_operations_describe_frame. */
 export class FileSystemOperationsDescribeFrame extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get path(): ByteView { return new ByteView(this.memory, this.address + 4); }
-  get description(): number { return this.view().getUint32(this.address + 12, true); }
-  set description(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 16, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get path(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 4); }
+  get description(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set description(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_file_system_operations_get_directory_frame. */
 export class FileSystemOperationsGetDirectoryFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get directoryKind(): number { return this.view().getInt32(this.address + 4, true); }
-  set directoryKind(value: number) { this.view().setInt32(this.address + 4, value, true); }
-  get path(): number { return this.view().getUint32(this.address + 8, true); }
-  set path(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get directoryKind(): number { return this.coreView().getInt32(this.coreAddress + 4, true); }
+  set directoryKind(value: number) { this.coreView().setInt32(this.coreAddress + 4, value, true); }
+  get path(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set path(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_file_system_operations_list_frame. */
 export class FileSystemOperationsListFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get request(): number { return this.view().getUint32(this.address + 4, true); }
-  set request(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 8, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 8, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 8, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_file_system_operations_move_frame. */
 export class FileSystemOperationsMoveFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get request(): number { return this.view().getUint32(this.address + 4, true); }
-  set request(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 8, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 8, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 8, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_file_system_operations_read_frame. */
 export class FileSystemOperationsReadFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get request(): number { return this.view().getUint32(this.address + 4, true); }
-  set request(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 8, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 8, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 8, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_file_system_operations_remove_frame. */
 export class FileSystemOperationsRemoveFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get path(): ByteView { return new ByteView(this.memory, this.address + 4); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get path(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 4); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_file_system_operations_write_frame. */
 export class FileSystemOperationsWriteFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get request(): number { return this.view().getUint32(this.address + 4, true); }
-  set request(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 8, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 8, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 8, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_output_stream_operations_write_frame. */
 export class OutputStreamOperationsWriteFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get bytes(): ByteView { return new ByteView(this.memory, this.address + 4); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get bytes(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 4); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_resource_resolver_operations_release_frame. */
 export class ResourceResolverOperationsReleaseFrame extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get resource(): number { return this.view().getUint32(this.address + 4, true); }
-  set resource(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get resource(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set resource(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_resource_resolver_operations_resolve_frame. */
 export class ResourceResolverOperationsResolveFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get request(): number { return this.view().getUint32(this.address + 4, true); }
-  set request(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get resource(): number { return this.view().getUint32(this.address + 8, true); }
-  set resource(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get resource(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set resource(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_schema_report_sink_operations_receive_frame. */
 export class SchemaReportSinkOperationsReceiveFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get report(): number { return this.view().getUint32(this.address + 4, true); }
-  set report(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 8, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 8, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get report(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set report(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 8, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_schematron_report_sink_operations_receive_frame. */
 export class SchematronReportSinkOperationsReceiveFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get report(): number { return this.view().getUint32(this.address + 4, true); }
-  set report(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 8, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 8, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get report(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set report(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 8, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_trace_sink_operations_receive_frame. */
 export class TraceSinkOperationsReceiveFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get event(): number { return this.view().getUint32(this.address + 4, true); }
-  set event(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 8, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 8, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get event(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set event(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 8, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_xml_entity_resolver_operations_release_frame. */
 export class XmlEntityResolverOperationsReleaseFrame extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get entity(): number { return this.view().getUint32(this.address + 4, true); }
-  set entity(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get entity(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set entity(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_xml_entity_resolver_operations_resolve_frame. */
 export class XmlEntityResolverOperationsResolveFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get request(): number { return this.view().getUint32(this.address + 4, true); }
-  set request(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get entity(): number { return this.view().getUint32(this.address + 8, true); }
-  set entity(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get entity(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set entity(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_xquery_update_sink_operations_receive_put_document_frame. */
 export class XqueryUpdateSinkOperationsReceivePutDocumentFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get putDocument(): number { return this.view().getUint32(this.address + 4, true); }
-  set putDocument(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 8, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 8, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get putDocument(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set putDocument(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 8, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_xquery_update_sink_operations_receive_updated_tree_frame. */
 export class XqueryUpdateSinkOperationsReceiveUpdatedTreeFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get updatedTree(): number { return this.view().getUint32(this.address + 4, true); }
-  set updatedTree(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 8, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 8, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get updatedTree(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set updatedTree(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 8, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_xslt_result_document_handler_operations_close_frame. */
 export class XsltResultDocumentHandlerOperationsCloseFrame extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get resultDocument(): number { return this.view().getUint32(this.address + 4, true); }
-  set resultDocument(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 8, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 8, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get resultDocument(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set resultDocument(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 8, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_xslt_result_document_handler_operations_open_frame. */
 export class XsltResultDocumentHandlerOperationsOpenFrame extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get request(): number { return this.view().getUint32(this.address + 4, true); }
-  set request(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get target(): number { return this.view().getUint32(this.address + 8, true); }
-  set target(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get returned(): number { return this.view().getInt32(this.address + 12, true); }
-  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get request(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set request(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get target(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set target(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_call_target. */
 export class CallTarget extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
-  get upcall(): number { return this.view().getUint32(this.address + 0, true); }
-  set upcall(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get runtime(): number { return this.view().getUint32(this.address + 4, true); }
-  set runtime(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get object(): number { return this.view().getUint32(this.address + 8, true); }
-  set object(value: number) { this.view().setUint32(this.address + 8, value, true); }
+  get upcall(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set upcall(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get runtime(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set runtime(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get object(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set object(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_allocation_counts. */
 export class AllocationCounts extends CoreStruct {
   static readonly sizeOf = 40;
   static readonly alignOf = 8;
-  get attemptedAllocationCount(): bigint { return this.view().getBigUint64(this.address + 0, true); }
-  set attemptedAllocationCount(value: bigint) { this.view().setBigUint64(this.address + 0, value, true); }
-  get failedAllocationCount(): bigint { return this.view().getBigUint64(this.address + 8, true); }
-  set failedAllocationCount(value: bigint) { this.view().setBigUint64(this.address + 8, value, true); }
-  get releaseCount(): bigint { return this.view().getBigUint64(this.address + 16, true); }
-  set releaseCount(value: bigint) { this.view().setBigUint64(this.address + 16, value, true); }
-  get liveAllocationCount(): bigint { return this.view().getBigUint64(this.address + 24, true); }
-  set liveAllocationCount(value: bigint) { this.view().setBigUint64(this.address + 24, value, true); }
-  get allocatedByteCount(): bigint { return this.view().getBigUint64(this.address + 32, true); }
-  set allocatedByteCount(value: bigint) { this.view().setBigUint64(this.address + 32, value, true); }
+  get attemptedAllocationCount(): bigint { return this.coreView().getBigUint64(this.coreAddress + 0, true); }
+  set attemptedAllocationCount(value: bigint) { this.coreView().setBigUint64(this.coreAddress + 0, value, true); }
+  get failedAllocationCount(): bigint { return this.coreView().getBigUint64(this.coreAddress + 8, true); }
+  set failedAllocationCount(value: bigint) { this.coreView().setBigUint64(this.coreAddress + 8, value, true); }
+  get releaseCount(): bigint { return this.coreView().getBigUint64(this.coreAddress + 16, true); }
+  set releaseCount(value: bigint) { this.coreView().setBigUint64(this.coreAddress + 16, value, true); }
+  get liveAllocationCount(): bigint { return this.coreView().getBigUint64(this.coreAddress + 24, true); }
+  set liveAllocationCount(value: bigint) { this.coreView().setBigUint64(this.coreAddress + 24, value, true); }
+  get allocatedByteCount(): bigint { return this.coreView().getBigUint64(this.coreAddress + 32, true); }
+  set allocatedByteCount(value: bigint) { this.coreView().setBigUint64(this.coreAddress + 32, value, true); }
 }
 
 /** sxml_allocation_request. */
 export class AllocationRequest extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get byteCount(): number { return this.view().getUint32(this.address + 0, true); }
-  set byteCount(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get alignment(): number { return this.view().getUint32(this.address + 4, true); }
-  set alignment(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get byteCount(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set byteCount(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get alignment(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set alignment(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_allocator. */
 export class Allocator extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get operations(): number { return this.view().getUint32(this.address + 4, true); }
-  set operations(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get operations(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set operations(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_allocator_operations. */
 export class AllocatorOperations extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get allocate(): number { return this.view().getUint32(this.address + 0, true); }
-  set allocate(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get release(): number { return this.view().getUint32(this.address + 4, true); }
-  set release(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get allocate(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set allocate(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get release(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set release(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_arena_tree_configuration. */
 export class ArenaTreeConfiguration extends CoreStruct {
   static readonly sizeOf = 56;
   static readonly alignOf = 4;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get initialMemory(): MemoryView { return new MemoryView(this.memory, this.address + 8); }
-  get itemHeap(): number { return this.view().getUint32(this.address + 16, true); }
-  set itemHeap(value: number) { this.view().setUint32(this.address + 16, value, true); }
-  get maximumNodeCount(): number { return this.view().getUint32(this.address + 20, true); }
-  set maximumNodeCount(value: number) { this.view().setUint32(this.address + 20, value, true); }
-  get maximumDepth(): number { return this.view().getUint32(this.address + 24, true); }
-  set maximumDepth(value: number) { this.view().setUint32(this.address + 24, value, true); }
-  get maximumTextByteCount(): number { return this.view().getUint32(this.address + 28, true); }
-  set maximumTextByteCount(value: number) { this.view().setUint32(this.address + 28, value, true); }
-  get keepsLocations(): boolean { return this.view().getUint8(this.address + 32) !== 0; }
-  set keepsLocations(value: boolean) { this.view().setUint8(this.address + 32, value ? 1 : 0); }
-  get duplicateAttributePolicy(): number { return this.view().getInt32(this.address + 36, true); }
-  set duplicateAttributePolicy(value: number) { this.view().setInt32(this.address + 36, value, true); }
-  get isDestroyedWhenUnreferenced(): boolean { return this.view().getUint8(this.address + 40) !== 0; }
-  set isDestroyedWhenUnreferenced(value: boolean) { this.view().setUint8(this.address + 40, value ? 1 : 0); }
-  get errorRecord(): number { return this.view().getUint32(this.address + 44, true); }
-  set errorRecord(value: number) { this.view().setUint32(this.address + 44, value, true); }
-  get baseUri(): ByteView { return new ByteView(this.memory, this.address + 48); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get initialMemory(): MemoryView { return new MemoryView(this.coreMemory, this.coreAddress + 8); }
+  get itemHeap(): number { return this.coreView().getUint32(this.coreAddress + 16, true); }
+  set itemHeap(value: number) { this.coreView().setUint32(this.coreAddress + 16, value, true); }
+  get maximumNodeCount(): number { return this.coreView().getUint32(this.coreAddress + 20, true); }
+  set maximumNodeCount(value: number) { this.coreView().setUint32(this.coreAddress + 20, value, true); }
+  get maximumDepth(): number { return this.coreView().getUint32(this.coreAddress + 24, true); }
+  set maximumDepth(value: number) { this.coreView().setUint32(this.coreAddress + 24, value, true); }
+  get maximumTextByteCount(): number { return this.coreView().getUint32(this.coreAddress + 28, true); }
+  set maximumTextByteCount(value: number) { this.coreView().setUint32(this.coreAddress + 28, value, true); }
+  get keepsLocations(): boolean { return this.coreView().getUint8(this.coreAddress + 32) !== 0; }
+  set keepsLocations(value: boolean) { this.coreView().setUint8(this.coreAddress + 32, value ? 1 : 0); }
+  get duplicateAttributePolicy(): number { return this.coreView().getInt32(this.coreAddress + 36, true); }
+  set duplicateAttributePolicy(value: number) { this.coreView().setInt32(this.coreAddress + 36, value, true); }
+  get isDestroyedWhenUnreferenced(): boolean { return this.coreView().getUint8(this.coreAddress + 40) !== 0; }
+  set isDestroyedWhenUnreferenced(value: boolean) { this.coreView().setUint8(this.coreAddress + 40, value ? 1 : 0); }
+  get errorRecord(): number { return this.coreView().getUint32(this.coreAddress + 44, true); }
+  set errorRecord(value: number) { this.coreView().setUint32(this.coreAddress + 44, value, true); }
+  get baseUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 48); }
 }
 
 /** sxml_atomic_datum. */
 export class AtomicDatum extends CoreStruct {
   static readonly sizeOf = 32;
   static readonly alignOf = 8;
-  get datumKind(): number { return this.view().getInt32(this.address + 0, true); }
-  set datumKind(value: number) { this.view().setInt32(this.address + 0, value, true); }
-  get datumDetails(): AtomicDatumDatumDetails { return new AtomicDatumDatumDetails(this.memory, this.address + 8); }
+  get datumKind(): number { return this.coreView().getInt32(this.coreAddress + 0, true); }
+  set datumKind(value: number) { this.coreView().setInt32(this.coreAddress + 0, value, true); }
+  get datumDetails(): AtomicDatumDatumDetails { return new AtomicDatumDatumDetails(this.coreMemory, this.coreAddress + 8); }
 }
 
 /** sxml_atomic_item_request. */
 export class AtomicItemRequest extends CoreStruct {
   static readonly sizeOf = 40;
   static readonly alignOf = 8;
-  get type(): TypeIdentifier { return new TypeIdentifier(this.memory, this.address + 0); }
-  get datum(): AtomicDatum { return new AtomicDatum(this.memory, this.address + 8); }
+  get type(): TypeIdentifier { return new TypeIdentifier(this.coreMemory, this.coreAddress + 0); }
+  get datum(): AtomicDatum { return new AtomicDatum(this.coreMemory, this.coreAddress + 8); }
 }
 
 /** sxml_available_document. */
 export class AvailableDocument extends CoreStruct {
   static readonly sizeOf = 24;
   static readonly alignOf = 8;
-  get documentUri(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get documentNode(): Item { return new Item(this.memory, this.address + 8); }
+  get documentUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get documentNode(): Item { return new Item(this.coreMemory, this.coreAddress + 8); }
 }
 
 /** sxml_available_document_view. */
 export class AvailableDocumentView extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get availableDocuments(): number { return this.view().getUint32(this.address + 0, true); }
-  set availableDocuments(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get availableDocumentCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set availableDocumentCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get availableDocuments(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set availableDocuments(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get availableDocumentCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set availableDocumentCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_bundle_entry_filter. */
 export class BundleEntryFilter extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get include(): number { return this.view().getUint32(this.address + 4, true); }
-  set include(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get include(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set include(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_bundle_entry_info. */
 export class BundleEntryInfo extends CoreStruct {
   static readonly sizeOf = 48;
   static readonly alignOf = 4;
-  get path(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get uri(): ByteView { return new ByteView(this.memory, this.address + 8); }
-  get mediaType(): ByteView { return new ByteView(this.memory, this.address + 16); }
-  get phase(): ByteView { return new ByteView(this.memory, this.address + 24); }
-  get kind(): number { return this.view().getInt32(this.address + 32, true); }
-  set kind(value: number) { this.view().setInt32(this.address + 32, value, true); }
-  get encoding(): number { return this.view().getInt32(this.address + 36, true); }
-  set encoding(value: number) { this.view().setInt32(this.address + 36, value, true); }
-  get byteCount(): number { return this.view().getUint32(this.address + 40, true); }
-  set byteCount(value: number) { this.view().setUint32(this.address + 40, value, true); }
-  get isLoaded(): number { return this.view().getUint32(this.address + 44, true); }
-  set isLoaded(value: number) { this.view().setUint32(this.address + 44, value, true); }
+  get path(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get uri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 8); }
+  get mediaType(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 16); }
+  get phase(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 24); }
+  get kind(): number { return this.coreView().getInt32(this.coreAddress + 32, true); }
+  set kind(value: number) { this.coreView().setInt32(this.coreAddress + 32, value, true); }
+  get encoding(): number { return this.coreView().getInt32(this.coreAddress + 36, true); }
+  set encoding(value: number) { this.coreView().setInt32(this.coreAddress + 36, value, true); }
+  get byteCount(): number { return this.coreView().getUint32(this.coreAddress + 40, true); }
+  set byteCount(value: number) { this.coreView().setUint32(this.coreAddress + 40, value, true); }
+  get isLoaded(): number { return this.coreView().getUint32(this.coreAddress + 44, true); }
+  set isLoaded(value: number) { this.coreView().setUint32(this.coreAddress + 44, value, true); }
 }
 
 /** sxml_bundle_info. */
 export class BundleInfo extends CoreStruct {
   static readonly sizeOf = 44;
   static readonly alignOf = 4;
-  get name(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get baseUri(): ByteView { return new ByteView(this.memory, this.address + 8); }
-  get entrypointUri(): ByteView { return new ByteView(this.memory, this.address + 16); }
-  get entrypointLanguage(): number { return this.view().getInt32(this.address + 24, true); }
-  set entrypointLanguage(value: number) { this.view().setInt32(this.address + 24, value, true); }
-  get requiredOptionalFeaturesMask(): number { return this.view().getUint32(this.address + 28, true); }
-  set requiredOptionalFeaturesMask(value: number) { this.view().setUint32(this.address + 28, value, true); }
-  get formatVersion(): number { return this.view().getUint32(this.address + 32, true); }
-  set formatVersion(value: number) { this.view().setUint32(this.address + 32, value, true); }
-  get entryCount(): number { return this.view().getUint32(this.address + 36, true); }
-  set entryCount(value: number) { this.view().setUint32(this.address + 36, value, true); }
-  get isCompressed(): number { return this.view().getUint32(this.address + 40, true); }
-  set isCompressed(value: number) { this.view().setUint32(this.address + 40, value, true); }
+  get name(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get baseUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 8); }
+  get entrypointUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 16); }
+  get entrypointLanguage(): number { return this.coreView().getInt32(this.coreAddress + 24, true); }
+  set entrypointLanguage(value: number) { this.coreView().setInt32(this.coreAddress + 24, value, true); }
+  get requiredOptionalFeaturesMask(): number { return this.coreView().getUint32(this.coreAddress + 28, true); }
+  set requiredOptionalFeaturesMask(value: number) { this.coreView().setUint32(this.coreAddress + 28, value, true); }
+  get formatVersion(): number { return this.coreView().getUint32(this.coreAddress + 32, true); }
+  set formatVersion(value: number) { this.coreView().setUint32(this.coreAddress + 32, value, true); }
+  get entryCount(): number { return this.coreView().getUint32(this.coreAddress + 36, true); }
+  set entryCount(value: number) { this.coreView().setUint32(this.coreAddress + 36, value, true); }
+  get isCompressed(): number { return this.coreView().getUint32(this.coreAddress + 40, true); }
+  set isCompressed(value: number) { this.coreView().setUint32(this.coreAddress + 40, value, true); }
 }
 
 /** sxml_bundle_open_request. */
 export class BundleOpenRequest extends CoreStruct {
   static readonly sizeOf = 36;
   static readonly alignOf = 4;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get bytes(): ByteView { return new ByteView(this.memory, this.address + 8); }
-  get reader(): ByteReader { return new ByteReader(this.memory, this.address + 16); }
-  get maximumUncompressedByteCount(): number { return this.view().getUint32(this.address + 24, true); }
-  set maximumUncompressedByteCount(value: number) { this.view().setUint32(this.address + 24, value, true); }
-  get filter(): BundleEntryFilter { return new BundleEntryFilter(this.memory, this.address + 28); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get bytes(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 8); }
+  get reader(): ByteReader { return new ByteReader(this.coreMemory, this.coreAddress + 16); }
+  get maximumUncompressedByteCount(): number { return this.coreView().getUint32(this.coreAddress + 24, true); }
+  set maximumUncompressedByteCount(value: number) { this.coreView().setUint32(this.coreAddress + 24, value, true); }
+  get filter(): BundleEntryFilter { return new BundleEntryFilter(this.coreMemory, this.coreAddress + 28); }
 }
 
 /** sxml_bundle_program. */
 export class BundleProgram extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
-  get language(): number { return this.view().getInt32(this.address + 0, true); }
-  set language(value: number) { this.view().setInt32(this.address + 0, value, true); }
-  get expression(): number { return this.view().getUint32(this.address + 4, true); }
-  set expression(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get query(): number { return this.view().getUint32(this.address + 8, true); }
-  set query(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get stylesheet(): number { return this.view().getUint32(this.address + 12, true); }
-  set stylesheet(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get schematron(): number { return this.view().getUint32(this.address + 16, true); }
-  set schematron(value: number) { this.view().setUint32(this.address + 16, value, true); }
+  get language(): number { return this.coreView().getInt32(this.coreAddress + 0, true); }
+  set language(value: number) { this.coreView().setInt32(this.coreAddress + 0, value, true); }
+  get expression(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set expression(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get query(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set query(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get stylesheet(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set stylesheet(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get schematron(): number { return this.coreView().getUint32(this.coreAddress + 16, true); }
+  set schematron(value: number) { this.coreView().setUint32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_bundle_program_request. */
 export class BundleProgramRequest extends CoreStruct {
   static readonly sizeOf = 32;
   static readonly alignOf = 4;
-  get processor(): number { return this.view().getUint32(this.address + 0, true); }
-  set processor(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get bundle(): number { return this.view().getUint32(this.address + 4, true); }
-  set bundle(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get entryUri(): ByteView { return new ByteView(this.memory, this.address + 8); }
-  get language(): number { return this.view().getInt32(this.address + 16, true); }
-  set language(value: number) { this.view().setInt32(this.address + 16, value, true); }
-  get errorRecord(): number { return this.view().getUint32(this.address + 20, true); }
-  set errorRecord(value: number) { this.view().setUint32(this.address + 20, value, true); }
-  get variableDeclarations(): VariableDeclarationView { return new VariableDeclarationView(this.memory, this.address + 24); }
+  get processor(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set processor(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get bundle(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set bundle(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get entryUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 8); }
+  get language(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set language(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
+  get errorRecord(): number { return this.coreView().getUint32(this.coreAddress + 20, true); }
+  set errorRecord(value: number) { this.coreView().setUint32(this.coreAddress + 20, value, true); }
+  get variableDeclarations(): VariableDeclarationView { return new VariableDeclarationView(this.coreMemory, this.coreAddress + 24); }
 }
 
 /** sxml_bundle_resolver_configuration. */
 export class BundleResolverConfiguration extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get bundle(): number { return this.view().getUint32(this.address + 8, true); }
-  set bundle(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get fallback(): ResourceResolver { return new ResourceResolver(this.memory, this.address + 12); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get bundle(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set bundle(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get fallback(): ResourceResolver { return new ResourceResolver(this.coreMemory, this.coreAddress + 12); }
 }
 
 /** sxml_bundle_write_entry. */
 export class BundleWriteEntry extends CoreStruct {
   static readonly sizeOf = 48;
   static readonly alignOf = 4;
-  get path(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get uri(): ByteView { return new ByteView(this.memory, this.address + 8); }
-  get mediaType(): ByteView { return new ByteView(this.memory, this.address + 16); }
-  get phase(): ByteView { return new ByteView(this.memory, this.address + 24); }
-  get kind(): number { return this.view().getInt32(this.address + 32, true); }
-  set kind(value: number) { this.view().setInt32(this.address + 32, value, true); }
-  get encoding(): number { return this.view().getInt32(this.address + 36, true); }
-  set encoding(value: number) { this.view().setInt32(this.address + 36, value, true); }
-  get content(): ByteView { return new ByteView(this.memory, this.address + 40); }
+  get path(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get uri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 8); }
+  get mediaType(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 16); }
+  get phase(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 24); }
+  get kind(): number { return this.coreView().getInt32(this.coreAddress + 32, true); }
+  set kind(value: number) { this.coreView().setInt32(this.coreAddress + 32, value, true); }
+  get encoding(): number { return this.coreView().getInt32(this.coreAddress + 36, true); }
+  set encoding(value: number) { this.coreView().setInt32(this.coreAddress + 36, value, true); }
+  get content(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 40); }
 }
 
 /** sxml_bundle_write_request. */
 export class BundleWriteRequest extends CoreStruct {
   static readonly sizeOf = 64;
   static readonly alignOf = 4;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get outputStream(): OutputStream { return new OutputStream(this.memory, this.address + 8); }
-  get compression(): number { return this.view().getInt32(this.address + 16, true); }
-  set compression(value: number) { this.view().setInt32(this.address + 16, value, true); }
-  get name(): ByteView { return new ByteView(this.memory, this.address + 20); }
-  get baseUri(): ByteView { return new ByteView(this.memory, this.address + 28); }
-  get entrypointUri(): ByteView { return new ByteView(this.memory, this.address + 36); }
-  get entrypointLanguage(): number { return this.view().getInt32(this.address + 44, true); }
-  set entrypointLanguage(value: number) { this.view().setInt32(this.address + 44, value, true); }
-  get requiredFeatures(): number { return this.view().getUint32(this.address + 48, true); }
-  set requiredFeatures(value: number) { this.view().setUint32(this.address + 48, value, true); }
-  get requiredFeatureCount(): number { return this.view().getUint32(this.address + 52, true); }
-  set requiredFeatureCount(value: number) { this.view().setUint32(this.address + 52, value, true); }
-  get entries(): number { return this.view().getUint32(this.address + 56, true); }
-  set entries(value: number) { this.view().setUint32(this.address + 56, value, true); }
-  get entryCount(): number { return this.view().getUint32(this.address + 60, true); }
-  set entryCount(value: number) { this.view().setUint32(this.address + 60, value, true); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get outputStream(): OutputStream { return new OutputStream(this.coreMemory, this.coreAddress + 8); }
+  get compression(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set compression(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
+  get name(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 20); }
+  get baseUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 28); }
+  get entrypointUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 36); }
+  get entrypointLanguage(): number { return this.coreView().getInt32(this.coreAddress + 44, true); }
+  set entrypointLanguage(value: number) { this.coreView().setInt32(this.coreAddress + 44, value, true); }
+  get requiredFeatures(): number { return this.coreView().getUint32(this.coreAddress + 48, true); }
+  set requiredFeatures(value: number) { this.coreView().setUint32(this.coreAddress + 48, value, true); }
+  get requiredFeatureCount(): number { return this.coreView().getUint32(this.coreAddress + 52, true); }
+  set requiredFeatureCount(value: number) { this.coreView().setUint32(this.coreAddress + 52, value, true); }
+  get entries(): number { return this.coreView().getUint32(this.coreAddress + 56, true); }
+  set entries(value: number) { this.coreView().setUint32(this.coreAddress + 56, value, true); }
+  get entryCount(): number { return this.coreView().getUint32(this.coreAddress + 60, true); }
+  set entryCount(value: number) { this.coreView().setUint32(this.coreAddress + 60, value, true); }
 }
 
 /** sxml_byte_reader. */
 export class ByteReader extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get operations(): number { return this.view().getUint32(this.address + 4, true); }
-  set operations(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get operations(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set operations(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_byte_reader_operations. */
 export class ByteReaderOperations extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
-  get read(): number { return this.view().getUint32(this.address + 0, true); }
-  set read(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get read(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set read(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_byte_reading. */
 export class ByteReading extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get byteCount(): number { return this.view().getUint32(this.address + 0, true); }
-  set byteCount(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get isEnd(): boolean { return this.view().getUint8(this.address + 4) !== 0; }
-  set isEnd(value: boolean) { this.view().setUint8(this.address + 4, value ? 1 : 0); }
+  get byteCount(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set byteCount(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get isEnd(): boolean { return this.coreView().getUint8(this.coreAddress + 4) !== 0; }
+  set isEnd(value: boolean) { this.coreView().setUint8(this.coreAddress + 4, value ? 1 : 0); }
 }
 
 /** sxml_byte_view. */
 export class ByteView extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get bytes(): number { return this.view().getUint32(this.address + 0, true); }
-  set bytes(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get byteCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set byteCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get bytes(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set bytes(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get byteCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set byteCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_character_map_view. */
 export class CharacterMapView extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get characterMappings(): number { return this.view().getUint32(this.address + 0, true); }
-  set characterMappings(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get characterMappingCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set characterMappingCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get characterMappings(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set characterMappings(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get characterMappingCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set characterMappingCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_character_mapping. */
 export class CharacterMapping extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
-  get codepoint(): number { return this.view().getUint32(this.address + 0, true); }
-  set codepoint(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get replacementText(): ByteView { return new ByteView(this.memory, this.address + 4); }
+  get codepoint(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set codepoint(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get replacementText(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 4); }
 }
 
 /** sxml_clock. */
 export class Clock extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get operations(): number { return this.view().getUint32(this.address + 4, true); }
-  set operations(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get operations(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set operations(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_clock_operations. */
 export class ClockOperations extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
-  get read(): number { return this.view().getUint32(this.address + 0, true); }
-  set read(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get read(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set read(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_collation_binding. */
 export class CollationBinding extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
-  get collationUri(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get targetCollationUri(): ByteView { return new ByteView(this.memory, this.address + 8); }
+  get collationUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get targetCollationUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 8); }
 }
 
 /** sxml_collation_binding_view. */
 export class CollationBindingView extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get collationBindings(): number { return this.view().getUint32(this.address + 0, true); }
-  set collationBindings(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get collationBindingCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set collationBindingCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get collationBindings(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set collationBindings(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get collationBindingCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set collationBindingCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_collection_member. */
 export class CollectionMember extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
-  get uri(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get mediaType(): ByteView { return new ByteView(this.memory, this.address + 8); }
+  get uri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get mediaType(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 8); }
 }
 
 /** sxml_collection_member_view. */
 export class CollectionMemberView extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get members(): number { return this.view().getUint32(this.address + 0, true); }
-  set members(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get memberCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set memberCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get members(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set members(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get memberCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set memberCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_collection_selection. */
 export class CollectionSelection extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
-  get form(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get recursion(): number { return this.view().getInt32(this.address + 8, true); }
-  set recursion(value: number) { this.view().setInt32(this.address + 8, value, true); }
-  get hasUriFilter(): boolean { return this.view().getUint8(this.address + 12) !== 0; }
-  set hasUriFilter(value: boolean) { this.view().setUint8(this.address + 12, value ? 1 : 0); }
-  get requiresMemberUris(): boolean { return this.view().getUint8(this.address + 13) !== 0; }
-  set requiresMemberUris(value: boolean) { this.view().setUint8(this.address + 13, value ? 1 : 0); }
+  get form(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get recursion(): number { return this.coreView().getInt32(this.coreAddress + 8, true); }
+  set recursion(value: number) { this.coreView().setInt32(this.coreAddress + 8, value, true); }
+  get hasUriFilter(): boolean { return this.coreView().getUint8(this.coreAddress + 12) !== 0; }
+  set hasUriFilter(value: boolean) { this.coreView().setUint8(this.coreAddress + 12, value ? 1 : 0); }
+  get requiresMemberUris(): boolean { return this.coreView().getUint8(this.coreAddress + 13) !== 0; }
+  set requiresMemberUris(value: boolean) { this.coreView().setUint8(this.coreAddress + 13, value ? 1 : 0); }
 }
 
 /** sxml_copy_request. */
 export class CopyRequest extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
-  get node(): NodeReference { return new NodeReference(this.memory, this.address + 0); }
-  get preservesNamespaces(): boolean { return this.view().getUint8(this.address + 12) !== 0; }
-  set preservesNamespaces(value: boolean) { this.view().setUint8(this.address + 12, value ? 1 : 0); }
-  get inheritsNamespaces(): boolean { return this.view().getUint8(this.address + 13) !== 0; }
-  set inheritsNamespaces(value: boolean) { this.view().setUint8(this.address + 13, value ? 1 : 0); }
-  get preservesTypeAnnotations(): boolean { return this.view().getUint8(this.address + 14) !== 0; }
-  set preservesTypeAnnotations(value: boolean) { this.view().setUint8(this.address + 14, value ? 1 : 0); }
-  get stripsIdentity(): boolean { return this.view().getUint8(this.address + 15) !== 0; }
-  set stripsIdentity(value: boolean) { this.view().setUint8(this.address + 15, value ? 1 : 0); }
+  get node(): NodeReference { return new NodeReference(this.coreMemory, this.coreAddress + 0); }
+  get preservesNamespaces(): boolean { return this.coreView().getUint8(this.coreAddress + 12) !== 0; }
+  set preservesNamespaces(value: boolean) { this.coreView().setUint8(this.coreAddress + 12, value ? 1 : 0); }
+  get inheritsNamespaces(): boolean { return this.coreView().getUint8(this.coreAddress + 13) !== 0; }
+  set inheritsNamespaces(value: boolean) { this.coreView().setUint8(this.coreAddress + 13, value ? 1 : 0); }
+  get preservesTypeAnnotations(): boolean { return this.coreView().getUint8(this.coreAddress + 14) !== 0; }
+  set preservesTypeAnnotations(value: boolean) { this.coreView().setUint8(this.coreAddress + 14, value ? 1 : 0); }
+  get stripsIdentity(): boolean { return this.coreView().getUint8(this.coreAddress + 15) !== 0; }
+  set stripsIdentity(value: boolean) { this.coreView().setUint8(this.coreAddress + 15, value ? 1 : 0); }
 }
 
 /** sxml_counting_allocator_configuration. */
 export class CountingAllocatorConfiguration extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 8;
-  get backingAllocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get failingAllocationNumber(): bigint { return this.view().getBigUint64(this.address + 8, true); }
-  set failingAllocationNumber(value: bigint) { this.view().setBigUint64(this.address + 8, value, true); }
+  get backingAllocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get failingAllocationNumber(): bigint { return this.coreView().getBigUint64(this.coreAddress + 8, true); }
+  set failingAllocationNumber(value: bigint) { this.coreView().setBigUint64(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_date_time. */
 export class DateTime extends CoreStruct {
   static readonly sizeOf = 24;
   static readonly alignOf = 8;
-  get year(): bigint { return this.view().getBigInt64(this.address + 0, true); }
-  set year(value: bigint) { this.view().setBigInt64(this.address + 0, value, true); }
-  get month(): number { return this.view().getUint8(this.address + 8, true); }
-  set month(value: number) { this.view().setUint8(this.address + 8, value, true); }
-  get day(): number { return this.view().getUint8(this.address + 9, true); }
-  set day(value: number) { this.view().setUint8(this.address + 9, value, true); }
-  get hour(): number { return this.view().getUint8(this.address + 10, true); }
-  set hour(value: number) { this.view().setUint8(this.address + 10, value, true); }
-  get minute(): number { return this.view().getUint8(this.address + 11, true); }
-  set minute(value: number) { this.view().setUint8(this.address + 11, value, true); }
-  get second(): number { return this.view().getUint8(this.address + 12, true); }
-  set second(value: number) { this.view().setUint8(this.address + 12, value, true); }
-  get nanosecond(): number { return this.view().getUint32(this.address + 16, true); }
-  set nanosecond(value: number) { this.view().setUint32(this.address + 16, value, true); }
-  get hasTimezone(): boolean { return this.view().getUint8(this.address + 20) !== 0; }
-  set hasTimezone(value: boolean) { this.view().setUint8(this.address + 20, value ? 1 : 0); }
-  get timezoneOffsetMinutes(): number { return this.view().getInt16(this.address + 22, true); }
-  set timezoneOffsetMinutes(value: number) { this.view().setInt16(this.address + 22, value, true); }
+  get year(): bigint { return this.coreView().getBigInt64(this.coreAddress + 0, true); }
+  set year(value: bigint) { this.coreView().setBigInt64(this.coreAddress + 0, value, true); }
+  get month(): number { return this.coreView().getUint8(this.coreAddress + 8); }
+  set month(value: number) { this.coreView().setUint8(this.coreAddress + 8, value); }
+  get day(): number { return this.coreView().getUint8(this.coreAddress + 9); }
+  set day(value: number) { this.coreView().setUint8(this.coreAddress + 9, value); }
+  get hour(): number { return this.coreView().getUint8(this.coreAddress + 10); }
+  set hour(value: number) { this.coreView().setUint8(this.coreAddress + 10, value); }
+  get minute(): number { return this.coreView().getUint8(this.coreAddress + 11); }
+  set minute(value: number) { this.coreView().setUint8(this.coreAddress + 11, value); }
+  get second(): number { return this.coreView().getUint8(this.coreAddress + 12); }
+  set second(value: number) { this.coreView().setUint8(this.coreAddress + 12, value); }
+  get nanosecond(): number { return this.coreView().getUint32(this.coreAddress + 16, true); }
+  set nanosecond(value: number) { this.coreView().setUint32(this.coreAddress + 16, value, true); }
+  get hasTimezone(): boolean { return this.coreView().getUint8(this.coreAddress + 20) !== 0; }
+  set hasTimezone(value: boolean) { this.coreView().setUint8(this.coreAddress + 20, value ? 1 : 0); }
+  get timezoneOffsetMinutes(): number { return this.coreView().getInt16(this.coreAddress + 22, true); }
+  set timezoneOffsetMinutes(value: number) { this.coreView().setInt16(this.coreAddress + 22, value, true); }
 }
 
 /** sxml_decimal_format. */
 export class DecimalFormat extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
-  get formatName(): NameIdentifier { return new NameIdentifier(this.memory, this.address + 0); }
-  get decimalFormatProperties(): DecimalFormatPropertyView { return new DecimalFormatPropertyView(this.memory, this.address + 4); }
+  get formatName(): NameIdentifier { return new NameIdentifier(this.coreMemory, this.coreAddress + 0); }
+  get decimalFormatProperties(): DecimalFormatPropertyView { return new DecimalFormatPropertyView(this.coreMemory, this.coreAddress + 4); }
 }
 
 /** sxml_decimal_format_property. */
 export class DecimalFormatProperty extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
-  get propertyKind(): number { return this.view().getInt32(this.address + 0, true); }
-  set propertyKind(value: number) { this.view().setInt32(this.address + 0, value, true); }
-  get propertyValue(): ByteView { return new ByteView(this.memory, this.address + 4); }
+  get propertyKind(): number { return this.coreView().getInt32(this.coreAddress + 0, true); }
+  set propertyKind(value: number) { this.coreView().setInt32(this.coreAddress + 0, value, true); }
+  get propertyValue(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 4); }
 }
 
 /** sxml_decimal_format_property_view. */
 export class DecimalFormatPropertyView extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get decimalFormatProperties(): number { return this.view().getUint32(this.address + 0, true); }
-  set decimalFormatProperties(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get decimalFormatPropertyCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set decimalFormatPropertyCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get decimalFormatProperties(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set decimalFormatProperties(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get decimalFormatPropertyCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set decimalFormatPropertyCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_decimal_format_view. */
 export class DecimalFormatView extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get decimalFormats(): number { return this.view().getUint32(this.address + 0, true); }
-  set decimalFormats(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get decimalFormatCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set decimalFormatCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get decimalFormats(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set decimalFormats(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get decimalFormatCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set decimalFormatCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_diagnostic. */
 export class Diagnostic extends CoreStruct {
   static readonly sizeOf = 28;
   static readonly alignOf = 4;
-  get description(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get location(): SourceLocation { return new SourceLocation(this.memory, this.address + 8); }
+  get description(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get location(): SourceLocation { return new SourceLocation(this.coreMemory, this.coreAddress + 8); }
 }
 
 /** sxml_duration. */
 export class Duration extends CoreStruct {
   static readonly sizeOf = 24;
   static readonly alignOf = 8;
-  get months(): bigint { return this.view().getBigInt64(this.address + 0, true); }
-  set months(value: bigint) { this.view().setBigInt64(this.address + 0, value, true); }
-  get seconds(): bigint { return this.view().getBigInt64(this.address + 8, true); }
-  set seconds(value: bigint) { this.view().setBigInt64(this.address + 8, value, true); }
-  get nanoseconds(): number { return this.view().getInt32(this.address + 16, true); }
-  set nanoseconds(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get months(): bigint { return this.coreView().getBigInt64(this.coreAddress + 0, true); }
+  set months(value: bigint) { this.coreView().setBigInt64(this.coreAddress + 0, value, true); }
+  get seconds(): bigint { return this.coreView().getBigInt64(this.coreAddress + 8, true); }
+  set seconds(value: bigint) { this.coreView().setBigInt64(this.coreAddress + 8, value, true); }
+  get nanoseconds(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set nanoseconds(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_dynamic_context_configuration. */
 export class DynamicContextConfiguration extends CoreStruct {
   static readonly sizeOf = 80;
   static readonly alignOf = 8;
-  get hasContextValue(): boolean { return this.view().getUint8(this.address + 0) !== 0; }
-  set hasContextValue(value: boolean) { this.view().setUint8(this.address + 0, value ? 1 : 0); }
-  get contextValue(): Sequence { return new Sequence(this.memory, this.address + 8); }
-  get variableBindings(): VariableBindingView { return new VariableBindingView(this.memory, this.address + 24); }
-  get availableDocuments(): AvailableDocumentView { return new AvailableDocumentView(this.memory, this.address + 32); }
-  get resourceResolver(): ResourceResolver { return new ResourceResolver(this.memory, this.address + 40); }
-  get clock(): Clock { return new Clock(this.memory, this.address + 48); }
-  get traceSink(): TraceSink { return new TraceSink(this.memory, this.address + 56); }
-  get defaultLanguage(): ByteView { return new ByteView(this.memory, this.address + 64); }
-  get environmentVariables(): EnvironmentVariableView { return new EnvironmentVariableView(this.memory, this.address + 72); }
+  get hasContextValue(): boolean { return this.coreView().getUint8(this.coreAddress + 0) !== 0; }
+  set hasContextValue(value: boolean) { this.coreView().setUint8(this.coreAddress + 0, value ? 1 : 0); }
+  get contextValue(): Sequence { return new Sequence(this.coreMemory, this.coreAddress + 8); }
+  get variableBindings(): VariableBindingView { return new VariableBindingView(this.coreMemory, this.coreAddress + 24); }
+  get availableDocuments(): AvailableDocumentView { return new AvailableDocumentView(this.coreMemory, this.coreAddress + 32); }
+  get resourceResolver(): ResourceResolver { return new ResourceResolver(this.coreMemory, this.coreAddress + 40); }
+  get clock(): Clock { return new Clock(this.coreMemory, this.coreAddress + 48); }
+  get traceSink(): TraceSink { return new TraceSink(this.coreMemory, this.coreAddress + 56); }
+  get defaultLanguage(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 64); }
+  get environmentVariables(): EnvironmentVariableView { return new EnvironmentVariableView(this.coreMemory, this.coreAddress + 72); }
 }
 
 /** sxml_element_name_view. */
 export class ElementNameView extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get elementNames(): number { return this.view().getUint32(this.address + 0, true); }
-  set elementNames(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get elementNameCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set elementNameCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get elementNames(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set elementNames(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get elementNameCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set elementNameCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_emptiness. */
 export class Emptiness extends CoreStruct {
   static readonly sizeOf = 1;
   static readonly alignOf = 1;
-  get isEmpty(): boolean { return this.view().getUint8(this.address + 0) !== 0; }
-  set isEmpty(value: boolean) { this.view().setUint8(this.address + 0, value ? 1 : 0); }
+  get isEmpty(): boolean { return this.coreView().getUint8(this.coreAddress + 0) !== 0; }
+  set isEmpty(value: boolean) { this.coreView().setUint8(this.coreAddress + 0, value ? 1 : 0); }
 }
 
 /** sxml_environment_variable. */
 export class EnvironmentVariable extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
-  get variableName(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get variableValue(): ByteView { return new ByteView(this.memory, this.address + 8); }
+  get variableName(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get variableValue(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 8); }
 }
 
 /** sxml_environment_variable_view. */
 export class EnvironmentVariableView extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get environmentVariables(): number { return this.view().getUint32(this.address + 0, true); }
-  set environmentVariables(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get environmentVariableCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set environmentVariableCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get environmentVariables(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set environmentVariables(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get environmentVariableCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set environmentVariableCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_error_code. */
 export class ErrorCode extends CoreStruct {
   static readonly sizeOf = 24;
   static readonly alignOf = 4;
-  get namespaceUri(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get localName(): ByteView { return new ByteView(this.memory, this.address + 8); }
-  get namespacePrefix(): ByteView { return new ByteView(this.memory, this.address + 16); }
+  get namespaceUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get localName(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 8); }
+  get namespacePrefix(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 16); }
 }
 
 /** sxml_error_record. */
 export class ErrorRecord extends CoreStruct {
   static readonly sizeOf = 56;
   static readonly alignOf = 4;
-  get code(): ErrorCode { return new ErrorCode(this.memory, this.address + 0); }
-  get value(): number { return this.view().getUint32(this.address + 24, true); }
-  set value(value: number) { this.view().setUint32(this.address + 24, value, true); }
-  get diagnostic(): Diagnostic { return new Diagnostic(this.memory, this.address + 28); }
+  get code(): ErrorCode { return new ErrorCode(this.coreMemory, this.coreAddress + 0); }
+  get value(): number { return this.coreView().getUint32(this.coreAddress + 24, true); }
+  set value(value: number) { this.coreView().setUint32(this.coreAddress + 24, value, true); }
+  get diagnostic(): Diagnostic { return new Diagnostic(this.coreMemory, this.coreAddress + 28); }
 }
 
 /** sxml_exi_canonicalization. */
 export class ExiCanonicalization extends CoreStruct {
   static readonly sizeOf = 3;
   static readonly alignOf = 1;
-  get isCanonical(): boolean { return this.view().getUint8(this.address + 0) !== 0; }
-  set isCanonical(value: boolean) { this.view().setUint8(this.address + 0, value ? 1 : 0); }
-  get omitsOptionsDocument(): boolean { return this.view().getUint8(this.address + 1) !== 0; }
-  set omitsOptionsDocument(value: boolean) { this.view().setUint8(this.address + 1, value ? 1 : 0); }
-  get usesUtcTime(): boolean { return this.view().getUint8(this.address + 2) !== 0; }
-  set usesUtcTime(value: boolean) { this.view().setUint8(this.address + 2, value ? 1 : 0); }
+  get isCanonical(): boolean { return this.coreView().getUint8(this.coreAddress + 0) !== 0; }
+  set isCanonical(value: boolean) { this.coreView().setUint8(this.coreAddress + 0, value ? 1 : 0); }
+  get omitsOptionsDocument(): boolean { return this.coreView().getUint8(this.coreAddress + 1) !== 0; }
+  set omitsOptionsDocument(value: boolean) { this.coreView().setUint8(this.coreAddress + 1, value ? 1 : 0); }
+  get usesUtcTime(): boolean { return this.coreView().getUint8(this.coreAddress + 2) !== 0; }
+  set usesUtcTime(value: boolean) { this.coreView().setUint8(this.coreAddress + 2, value ? 1 : 0); }
 }
 
 /** sxml_exi_datatype_representation. */
 export class ExiDatatypeRepresentation extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get schemaType(): NameIdentifier { return new NameIdentifier(this.memory, this.address + 0); }
-  get representation(): NameIdentifier { return new NameIdentifier(this.memory, this.address + 4); }
+  get schemaType(): NameIdentifier { return new NameIdentifier(this.coreMemory, this.coreAddress + 0); }
+  get representation(): NameIdentifier { return new NameIdentifier(this.coreMemory, this.coreAddress + 4); }
 }
 
 /** sxml_exi_datatype_representation_view. */
 export class ExiDatatypeRepresentationView extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get datatypeRepresentations(): number { return this.view().getUint32(this.address + 0, true); }
-  set datatypeRepresentations(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get datatypeRepresentationCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set datatypeRepresentationCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get datatypeRepresentations(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set datatypeRepresentations(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get datatypeRepresentationCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set datatypeRepresentationCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_exi_decode_request. */
 export class ExiDecodeRequest extends CoreStruct {
   static readonly sizeOf = 44;
   static readonly alignOf = 4;
-  get input(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get options(): number { return this.view().getUint32(this.address + 8, true); }
-  set options(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get schema(): number { return this.view().getUint32(this.address + 12, true); }
-  set schema(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get schemaResolver(): ExiSchemaResolver { return new ExiSchemaResolver(this.memory, this.address + 16); }
-  get documentUri(): ByteView { return new ByteView(this.memory, this.address + 24); }
-  get baseUri(): ByteView { return new ByteView(this.memory, this.address + 32); }
-  get diagnostic(): number { return this.view().getUint32(this.address + 40, true); }
-  set diagnostic(value: number) { this.view().setUint32(this.address + 40, value, true); }
+  get input(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get options(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set options(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get schema(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set schema(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get schemaResolver(): ExiSchemaResolver { return new ExiSchemaResolver(this.coreMemory, this.coreAddress + 16); }
+  get documentUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 24); }
+  get baseUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 32); }
+  get diagnostic(): number { return this.coreView().getUint32(this.coreAddress + 40, true); }
+  set diagnostic(value: number) { this.coreView().setUint32(this.coreAddress + 40, value, true); }
 }
 
 /** sxml_exi_encode_request. */
 export class ExiEncodeRequest extends CoreStruct {
   static readonly sizeOf = 40;
   static readonly alignOf = 4;
-  get root(): NodeReference { return new NodeReference(this.memory, this.address + 0); }
-  get options(): number { return this.view().getUint32(this.address + 12, true); }
-  set options(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get schema(): number { return this.view().getUint32(this.address + 16, true); }
-  set schema(value: number) { this.view().setUint32(this.address + 16, value, true); }
-  get headerOptions(): ExiHeaderOptions { return new ExiHeaderOptions(this.memory, this.address + 20); }
-  get canonicalization(): ExiCanonicalization { return new ExiCanonicalization(this.memory, this.address + 23); }
-  get selfContainedElements(): ElementNameView { return new ElementNameView(this.memory, this.address + 28); }
-  get diagnostic(): number { return this.view().getUint32(this.address + 36, true); }
-  set diagnostic(value: number) { this.view().setUint32(this.address + 36, value, true); }
+  get root(): NodeReference { return new NodeReference(this.coreMemory, this.coreAddress + 0); }
+  get options(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set options(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get schema(): number { return this.coreView().getUint32(this.coreAddress + 16, true); }
+  set schema(value: number) { this.coreView().setUint32(this.coreAddress + 16, value, true); }
+  get headerOptions(): ExiHeaderOptions { return new ExiHeaderOptions(this.coreMemory, this.coreAddress + 20); }
+  get canonicalization(): ExiCanonicalization { return new ExiCanonicalization(this.coreMemory, this.coreAddress + 23); }
+  get selfContainedElements(): ElementNameView { return new ElementNameView(this.coreMemory, this.coreAddress + 28); }
+  get diagnostic(): number { return this.coreView().getUint32(this.coreAddress + 36, true); }
+  set diagnostic(value: number) { this.coreView().setUint32(this.coreAddress + 36, value, true); }
 }
 
 /** sxml_exi_encoder_configuration. */
 export class ExiEncoderConfiguration extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
 }
 
 /** sxml_exi_fidelity. */
 export class ExiFidelity extends CoreStruct {
   static readonly sizeOf = 5;
   static readonly alignOf = 1;
-  get preservesComments(): boolean { return this.view().getUint8(this.address + 0) !== 0; }
-  set preservesComments(value: boolean) { this.view().setUint8(this.address + 0, value ? 1 : 0); }
-  get preservesProcessingInstructions(): boolean { return this.view().getUint8(this.address + 1) !== 0; }
-  set preservesProcessingInstructions(value: boolean) { this.view().setUint8(this.address + 1, value ? 1 : 0); }
-  get preservesDtd(): boolean { return this.view().getUint8(this.address + 2) !== 0; }
-  set preservesDtd(value: boolean) { this.view().setUint8(this.address + 2, value ? 1 : 0); }
-  get preservesPrefixes(): boolean { return this.view().getUint8(this.address + 3) !== 0; }
-  set preservesPrefixes(value: boolean) { this.view().setUint8(this.address + 3, value ? 1 : 0); }
-  get preservesLexicalValues(): boolean { return this.view().getUint8(this.address + 4) !== 0; }
-  set preservesLexicalValues(value: boolean) { this.view().setUint8(this.address + 4, value ? 1 : 0); }
+  get preservesComments(): boolean { return this.coreView().getUint8(this.coreAddress + 0) !== 0; }
+  set preservesComments(value: boolean) { this.coreView().setUint8(this.coreAddress + 0, value ? 1 : 0); }
+  get preservesProcessingInstructions(): boolean { return this.coreView().getUint8(this.coreAddress + 1) !== 0; }
+  set preservesProcessingInstructions(value: boolean) { this.coreView().setUint8(this.coreAddress + 1, value ? 1 : 0); }
+  get preservesDtd(): boolean { return this.coreView().getUint8(this.coreAddress + 2) !== 0; }
+  set preservesDtd(value: boolean) { this.coreView().setUint8(this.coreAddress + 2, value ? 1 : 0); }
+  get preservesPrefixes(): boolean { return this.coreView().getUint8(this.coreAddress + 3) !== 0; }
+  set preservesPrefixes(value: boolean) { this.coreView().setUint8(this.coreAddress + 3, value ? 1 : 0); }
+  get preservesLexicalValues(): boolean { return this.coreView().getUint8(this.coreAddress + 4) !== 0; }
+  set preservesLexicalValues(value: boolean) { this.coreView().setUint8(this.coreAddress + 4, value ? 1 : 0); }
 }
 
 /** sxml_exi_header_options. */
 export class ExiHeaderOptions extends CoreStruct {
   static readonly sizeOf = 3;
   static readonly alignOf = 1;
-  get includesCookie(): boolean { return this.view().getUint8(this.address + 0) !== 0; }
-  set includesCookie(value: boolean) { this.view().setUint8(this.address + 0, value ? 1 : 0); }
-  get includesOptions(): boolean { return this.view().getUint8(this.address + 1) !== 0; }
-  set includesOptions(value: boolean) { this.view().setUint8(this.address + 1, value ? 1 : 0); }
-  get includesSchemaIdentifier(): boolean { return this.view().getUint8(this.address + 2) !== 0; }
-  set includesSchemaIdentifier(value: boolean) { this.view().setUint8(this.address + 2, value ? 1 : 0); }
+  get includesCookie(): boolean { return this.coreView().getUint8(this.coreAddress + 0) !== 0; }
+  set includesCookie(value: boolean) { this.coreView().setUint8(this.coreAddress + 0, value ? 1 : 0); }
+  get includesOptions(): boolean { return this.coreView().getUint8(this.coreAddress + 1) !== 0; }
+  set includesOptions(value: boolean) { this.coreView().setUint8(this.coreAddress + 1, value ? 1 : 0); }
+  get includesSchemaIdentifier(): boolean { return this.coreView().getUint8(this.coreAddress + 2) !== 0; }
+  set includesSchemaIdentifier(value: boolean) { this.coreView().setUint8(this.coreAddress + 2, value ? 1 : 0); }
 }
 
 /** sxml_exi_options. */
 export class ExiOptions extends CoreStruct {
   static readonly sizeOf = 48;
   static readonly alignOf = 4;
-  get alignment(): number { return this.view().getInt32(this.address + 0, true); }
-  set alignment(value: number) { this.view().setInt32(this.address + 0, value, true); }
-  get fidelity(): ExiFidelity { return new ExiFidelity(this.memory, this.address + 4); }
-  get isStrict(): boolean { return this.view().getUint8(this.address + 9) !== 0; }
-  set isStrict(value: boolean) { this.view().setUint8(this.address + 9, value ? 1 : 0); }
-  get isFragment(): boolean { return this.view().getUint8(this.address + 10) !== 0; }
-  set isFragment(value: boolean) { this.view().setUint8(this.address + 10, value ? 1 : 0); }
-  get allowsSelfContained(): boolean { return this.view().getUint8(this.address + 11) !== 0; }
-  set allowsSelfContained(value: boolean) { this.view().setUint8(this.address + 11, value ? 1 : 0); }
-  get hasBlockSize(): boolean { return this.view().getUint8(this.address + 12) !== 0; }
-  set hasBlockSize(value: boolean) { this.view().setUint8(this.address + 12, value ? 1 : 0); }
-  get hasValueMaxLength(): boolean { return this.view().getUint8(this.address + 13) !== 0; }
-  set hasValueMaxLength(value: boolean) { this.view().setUint8(this.address + 13, value ? 1 : 0); }
-  get hasValuePartitionCapacity(): boolean { return this.view().getUint8(this.address + 14) !== 0; }
-  set hasValuePartitionCapacity(value: boolean) { this.view().setUint8(this.address + 14, value ? 1 : 0); }
-  get blockSize(): number { return this.view().getUint32(this.address + 16, true); }
-  set blockSize(value: number) { this.view().setUint32(this.address + 16, value, true); }
-  get valueMaxLength(): number { return this.view().getUint32(this.address + 20, true); }
-  set valueMaxLength(value: number) { this.view().setUint32(this.address + 20, value, true); }
-  get valuePartitionCapacity(): number { return this.view().getUint32(this.address + 24, true); }
-  set valuePartitionCapacity(value: number) { this.view().setUint32(this.address + 24, value, true); }
-  get schemaIdentifier(): ExiSchemaIdentifier { return new ExiSchemaIdentifier(this.memory, this.address + 28); }
-  get datatypeRepresentationMap(): ExiDatatypeRepresentationView { return new ExiDatatypeRepresentationView(this.memory, this.address + 40); }
+  get alignment(): number { return this.coreView().getInt32(this.coreAddress + 0, true); }
+  set alignment(value: number) { this.coreView().setInt32(this.coreAddress + 0, value, true); }
+  get fidelity(): ExiFidelity { return new ExiFidelity(this.coreMemory, this.coreAddress + 4); }
+  get isStrict(): boolean { return this.coreView().getUint8(this.coreAddress + 9) !== 0; }
+  set isStrict(value: boolean) { this.coreView().setUint8(this.coreAddress + 9, value ? 1 : 0); }
+  get isFragment(): boolean { return this.coreView().getUint8(this.coreAddress + 10) !== 0; }
+  set isFragment(value: boolean) { this.coreView().setUint8(this.coreAddress + 10, value ? 1 : 0); }
+  get allowsSelfContained(): boolean { return this.coreView().getUint8(this.coreAddress + 11) !== 0; }
+  set allowsSelfContained(value: boolean) { this.coreView().setUint8(this.coreAddress + 11, value ? 1 : 0); }
+  get hasBlockSize(): boolean { return this.coreView().getUint8(this.coreAddress + 12) !== 0; }
+  set hasBlockSize(value: boolean) { this.coreView().setUint8(this.coreAddress + 12, value ? 1 : 0); }
+  get hasValueMaxLength(): boolean { return this.coreView().getUint8(this.coreAddress + 13) !== 0; }
+  set hasValueMaxLength(value: boolean) { this.coreView().setUint8(this.coreAddress + 13, value ? 1 : 0); }
+  get hasValuePartitionCapacity(): boolean { return this.coreView().getUint8(this.coreAddress + 14) !== 0; }
+  set hasValuePartitionCapacity(value: boolean) { this.coreView().setUint8(this.coreAddress + 14, value ? 1 : 0); }
+  get blockSize(): number { return this.coreView().getUint32(this.coreAddress + 16, true); }
+  set blockSize(value: number) { this.coreView().setUint32(this.coreAddress + 16, value, true); }
+  get valueMaxLength(): number { return this.coreView().getUint32(this.coreAddress + 20, true); }
+  set valueMaxLength(value: number) { this.coreView().setUint32(this.coreAddress + 20, value, true); }
+  get valuePartitionCapacity(): number { return this.coreView().getUint32(this.coreAddress + 24, true); }
+  set valuePartitionCapacity(value: number) { this.coreView().setUint32(this.coreAddress + 24, value, true); }
+  get schemaIdentifier(): ExiSchemaIdentifier { return new ExiSchemaIdentifier(this.coreMemory, this.coreAddress + 28); }
+  get datatypeRepresentationMap(): ExiDatatypeRepresentationView { return new ExiDatatypeRepresentationView(this.coreMemory, this.coreAddress + 40); }
 }
 
 /** sxml_exi_schema_identifier. */
 export class ExiSchemaIdentifier extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
-  get schemaIdentifierKind(): number { return this.view().getInt32(this.address + 0, true); }
-  set schemaIdentifierKind(value: number) { this.view().setInt32(this.address + 0, value, true); }
-  get text(): ByteView { return new ByteView(this.memory, this.address + 4); }
+  get schemaIdentifierKind(): number { return this.coreView().getInt32(this.coreAddress + 0, true); }
+  set schemaIdentifierKind(value: number) { this.coreView().setInt32(this.coreAddress + 0, value, true); }
+  get text(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 4); }
 }
 
 /** sxml_exi_schema_resolver. */
 export class ExiSchemaResolver extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get operations(): number { return this.view().getUint32(this.address + 4, true); }
-  set operations(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get operations(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set operations(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_exi_serialization_parameters. */
 export class ExiSerializationParameters extends CoreStruct {
   static readonly sizeOf = 76;
   static readonly alignOf = 4;
-  get options(): ExiOptions { return new ExiOptions(this.memory, this.address + 0); }
-  get headerOptions(): ExiHeaderOptions { return new ExiHeaderOptions(this.memory, this.address + 48); }
-  get canonicalization(): ExiCanonicalization { return new ExiCanonicalization(this.memory, this.address + 51); }
-  get selfContainedElements(): ElementNameView { return new ElementNameView(this.memory, this.address + 56); }
-  get schema(): number { return this.view().getUint32(this.address + 64, true); }
-  set schema(value: number) { this.view().setUint32(this.address + 64, value, true); }
-  get schemaResolver(): ExiSchemaResolver { return new ExiSchemaResolver(this.memory, this.address + 68); }
+  get options(): ExiOptions { return new ExiOptions(this.coreMemory, this.coreAddress + 0); }
+  get headerOptions(): ExiHeaderOptions { return new ExiHeaderOptions(this.coreMemory, this.coreAddress + 48); }
+  get canonicalization(): ExiCanonicalization { return new ExiCanonicalization(this.coreMemory, this.coreAddress + 51); }
+  get selfContainedElements(): ElementNameView { return new ElementNameView(this.coreMemory, this.coreAddress + 56); }
+  get schema(): number { return this.coreView().getUint32(this.coreAddress + 64, true); }
+  set schema(value: number) { this.coreView().setUint32(this.coreAddress + 64, value, true); }
+  get schemaResolver(): ExiSchemaResolver { return new ExiSchemaResolver(this.coreMemory, this.coreAddress + 68); }
 }
 
 /** sxml_file_system. */
 export class FileSystem extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get operations(): number { return this.view().getUint32(this.address + 4, true); }
-  set operations(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get operations(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set operations(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_file_system_operations. */
 export class FileSystemOperations extends CoreStruct {
   static readonly sizeOf = 64;
   static readonly alignOf = 4;
-  get directorySeparator(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get pathSeparator(): ByteView { return new ByteView(this.memory, this.address + 8); }
-  get lineSeparator(): ByteView { return new ByteView(this.memory, this.address + 16); }
-  get describe(): number { return this.view().getUint32(this.address + 24, true); }
-  set describe(value: number) { this.view().setUint32(this.address + 24, value, true); }
-  get read(): number { return this.view().getUint32(this.address + 28, true); }
-  set read(value: number) { this.view().setUint32(this.address + 28, value, true); }
-  get write(): number { return this.view().getUint32(this.address + 32, true); }
-  set write(value: number) { this.view().setUint32(this.address + 32, value, true); }
-  get list(): number { return this.view().getUint32(this.address + 36, true); }
-  set list(value: number) { this.view().setUint32(this.address + 36, value, true); }
-  get createDirectory(): number { return this.view().getUint32(this.address + 40, true); }
-  set createDirectory(value: number) { this.view().setUint32(this.address + 40, value, true); }
-  get remove(): number { return this.view().getUint32(this.address + 44, true); }
-  set remove(value: number) { this.view().setUint32(this.address + 44, value, true); }
-  get move(): number { return this.view().getUint32(this.address + 48, true); }
-  set move(value: number) { this.view().setUint32(this.address + 48, value, true); }
-  get createTemporary(): number { return this.view().getUint32(this.address + 52, true); }
-  set createTemporary(value: number) { this.view().setUint32(this.address + 52, value, true); }
-  get getDirectory(): number { return this.view().getUint32(this.address + 56, true); }
-  set getDirectory(value: number) { this.view().setUint32(this.address + 56, value, true); }
-  get canonicalize(): number { return this.view().getUint32(this.address + 60, true); }
-  set canonicalize(value: number) { this.view().setUint32(this.address + 60, value, true); }
+  get directorySeparator(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get pathSeparator(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 8); }
+  get lineSeparator(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 16); }
+  get describe(): number { return this.coreView().getUint32(this.coreAddress + 24, true); }
+  set describe(value: number) { this.coreView().setUint32(this.coreAddress + 24, value, true); }
+  get read(): number { return this.coreView().getUint32(this.coreAddress + 28, true); }
+  set read(value: number) { this.coreView().setUint32(this.coreAddress + 28, value, true); }
+  get write(): number { return this.coreView().getUint32(this.coreAddress + 32, true); }
+  set write(value: number) { this.coreView().setUint32(this.coreAddress + 32, value, true); }
+  get list(): number { return this.coreView().getUint32(this.coreAddress + 36, true); }
+  set list(value: number) { this.coreView().setUint32(this.coreAddress + 36, value, true); }
+  get createDirectory(): number { return this.coreView().getUint32(this.coreAddress + 40, true); }
+  set createDirectory(value: number) { this.coreView().setUint32(this.coreAddress + 40, value, true); }
+  get remove(): number { return this.coreView().getUint32(this.coreAddress + 44, true); }
+  set remove(value: number) { this.coreView().setUint32(this.coreAddress + 44, value, true); }
+  get move(): number { return this.coreView().getUint32(this.coreAddress + 48, true); }
+  set move(value: number) { this.coreView().setUint32(this.coreAddress + 48, value, true); }
+  get createTemporary(): number { return this.coreView().getUint32(this.coreAddress + 52, true); }
+  set createTemporary(value: number) { this.coreView().setUint32(this.coreAddress + 52, value, true); }
+  get getDirectory(): number { return this.coreView().getUint32(this.coreAddress + 56, true); }
+  set getDirectory(value: number) { this.coreView().setUint32(this.coreAddress + 56, value, true); }
+  get canonicalize(): number { return this.coreView().getUint32(this.coreAddress + 60, true); }
+  set canonicalize(value: number) { this.coreView().setUint32(this.coreAddress + 60, value, true); }
 }
 
 /** sxml_item. */
@@ -3036,1229 +3036,1229 @@ export class Item extends CoreStruct {
 export class ItemRequest extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 8;
-  get itemIndex(): bigint { return this.view().getBigUint64(this.address + 0, true); }
-  set itemIndex(value: bigint) { this.view().setBigUint64(this.address + 0, value, true); }
-  get errorRecord(): number { return this.view().getUint32(this.address + 8, true); }
-  set errorRecord(value: number) { this.view().setUint32(this.address + 8, value, true); }
+  get itemIndex(): bigint { return this.coreView().getBigUint64(this.coreAddress + 0, true); }
+  set itemIndex(value: bigint) { this.coreView().setBigUint64(this.coreAddress + 0, value, true); }
+  get errorRecord(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set errorRecord(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_memory_view. */
 export class MemoryView extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get bytes(): number { return this.view().getUint32(this.address + 0, true); }
-  set bytes(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get byteCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set byteCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get bytes(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set bytes(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get byteCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set byteCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_name_identifier. */
 export class NameIdentifier extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
-  get index(): number { return this.view().getUint32(this.address + 0, true); }
-  set index(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get index(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set index(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_name_parts. */
 export class NameParts extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
-  get namespaceUri(): NamespaceUriIdentifier { return new NamespaceUriIdentifier(this.memory, this.address + 0); }
-  get localName(): ByteView { return new ByteView(this.memory, this.address + 4); }
+  get namespaceUri(): NamespaceUriIdentifier { return new NamespaceUriIdentifier(this.coreMemory, this.coreAddress + 0); }
+  get localName(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 4); }
 }
 
 /** sxml_name_request. */
 export class NameRequest extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
-  get namespaceUri(): NamespaceUriIdentifier { return new NamespaceUriIdentifier(this.memory, this.address + 0); }
-  get localName(): ByteView { return new ByteView(this.memory, this.address + 4); }
+  get namespaceUri(): NamespaceUriIdentifier { return new NamespaceUriIdentifier(this.coreMemory, this.coreAddress + 0); }
+  get localName(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 4); }
 }
 
 /** sxml_namespace_binding. */
 export class NamespaceBinding extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get namespacePrefix(): NamespacePrefixIdentifier { return new NamespacePrefixIdentifier(this.memory, this.address + 0); }
-  get namespaceUri(): NamespaceUriIdentifier { return new NamespaceUriIdentifier(this.memory, this.address + 4); }
+  get namespacePrefix(): NamespacePrefixIdentifier { return new NamespacePrefixIdentifier(this.coreMemory, this.coreAddress + 0); }
+  get namespaceUri(): NamespaceUriIdentifier { return new NamespaceUriIdentifier(this.coreMemory, this.coreAddress + 4); }
 }
 
 /** sxml_namespace_binding_view. */
 export class NamespaceBindingView extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get namespaceBindings(): number { return this.view().getUint32(this.address + 0, true); }
-  set namespaceBindings(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get namespaceBindingCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set namespaceBindingCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get namespaceBindings(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set namespaceBindings(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get namespaceBindingCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set namespaceBindingCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_namespace_prefix_identifier. */
 export class NamespacePrefixIdentifier extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
-  get index(): number { return this.view().getUint32(this.address + 0, true); }
-  set index(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get index(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set index(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_namespace_uri_identifier. */
 export class NamespaceUriIdentifier extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
-  get index(): number { return this.view().getUint32(this.address + 0, true); }
-  set index(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get index(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set index(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_node_description. */
 export class NodeDescription extends CoreStruct {
   static readonly sizeOf = 68;
   static readonly alignOf = 4;
-  get nodeKind(): number { return this.view().getInt32(this.address + 0, true); }
-  set nodeKind(value: number) { this.view().setInt32(this.address + 0, value, true); }
-  get nodeName(): NameIdentifier { return new NameIdentifier(this.memory, this.address + 4); }
-  get namespacePrefix(): NamespacePrefixIdentifier { return new NamespacePrefixIdentifier(this.memory, this.address + 8); }
-  get hasParent(): boolean { return this.view().getUint8(this.address + 12) !== 0; }
-  set hasParent(value: boolean) { this.view().setUint8(this.address + 12, value ? 1 : 0); }
-  get parent(): NodeIndex { return new NodeIndex(this.memory, this.address + 16); }
-  get lastDescendant(): NodeIndex { return new NodeIndex(this.memory, this.address + 20); }
-  get attributeCount(): number { return this.view().getUint32(this.address + 24, true); }
-  set attributeCount(value: number) { this.view().setUint32(this.address + 24, value, true); }
-  get hasChildren(): boolean { return this.view().getUint8(this.address + 28) !== 0; }
-  set hasChildren(value: boolean) { this.view().setUint8(this.address + 28, value ? 1 : 0); }
-  get firstChild(): NodeIndex { return new NodeIndex(this.memory, this.address + 32); }
-  get lastChild(): NodeIndex { return new NodeIndex(this.memory, this.address + 36); }
-  get hasPreviousSibling(): boolean { return this.view().getUint8(this.address + 40) !== 0; }
-  set hasPreviousSibling(value: boolean) { this.view().setUint8(this.address + 40, value ? 1 : 0); }
-  get previousSibling(): NodeIndex { return new NodeIndex(this.memory, this.address + 44); }
-  get hasNextSibling(): boolean { return this.view().getUint8(this.address + 48) !== 0; }
-  set hasNextSibling(value: boolean) { this.view().setUint8(this.address + 48, value ? 1 : 0); }
-  get nextSibling(): NodeIndex { return new NodeIndex(this.memory, this.address + 52); }
-  get typeAnnotation(): TypeIdentifier { return new TypeIdentifier(this.memory, this.address + 56); }
-  get isId(): boolean { return this.view().getUint8(this.address + 60) !== 0; }
-  set isId(value: boolean) { this.view().setUint8(this.address + 60, value ? 1 : 0); }
-  get isIdrefs(): boolean { return this.view().getUint8(this.address + 61) !== 0; }
-  set isIdrefs(value: boolean) { this.view().setUint8(this.address + 61, value ? 1 : 0); }
-  get isNilled(): boolean { return this.view().getUint8(this.address + 62) !== 0; }
-  set isNilled(value: boolean) { this.view().setUint8(this.address + 62, value ? 1 : 0); }
-  get isCdataSection(): boolean { return this.view().getUint8(this.address + 63) !== 0; }
-  set isCdataSection(value: boolean) { this.view().setUint8(this.address + 63, value ? 1 : 0); }
-  get disablesOutputEscaping(): boolean { return this.view().getUint8(this.address + 64) !== 0; }
-  set disablesOutputEscaping(value: boolean) { this.view().setUint8(this.address + 64, value ? 1 : 0); }
+  get nodeKind(): number { return this.coreView().getInt32(this.coreAddress + 0, true); }
+  set nodeKind(value: number) { this.coreView().setInt32(this.coreAddress + 0, value, true); }
+  get nodeName(): NameIdentifier { return new NameIdentifier(this.coreMemory, this.coreAddress + 4); }
+  get namespacePrefix(): NamespacePrefixIdentifier { return new NamespacePrefixIdentifier(this.coreMemory, this.coreAddress + 8); }
+  get hasParent(): boolean { return this.coreView().getUint8(this.coreAddress + 12) !== 0; }
+  set hasParent(value: boolean) { this.coreView().setUint8(this.coreAddress + 12, value ? 1 : 0); }
+  get parent(): NodeIndex { return new NodeIndex(this.coreMemory, this.coreAddress + 16); }
+  get lastDescendant(): NodeIndex { return new NodeIndex(this.coreMemory, this.coreAddress + 20); }
+  get attributeCount(): number { return this.coreView().getUint32(this.coreAddress + 24, true); }
+  set attributeCount(value: number) { this.coreView().setUint32(this.coreAddress + 24, value, true); }
+  get hasChildren(): boolean { return this.coreView().getUint8(this.coreAddress + 28) !== 0; }
+  set hasChildren(value: boolean) { this.coreView().setUint8(this.coreAddress + 28, value ? 1 : 0); }
+  get firstChild(): NodeIndex { return new NodeIndex(this.coreMemory, this.coreAddress + 32); }
+  get lastChild(): NodeIndex { return new NodeIndex(this.coreMemory, this.coreAddress + 36); }
+  get hasPreviousSibling(): boolean { return this.coreView().getUint8(this.coreAddress + 40) !== 0; }
+  set hasPreviousSibling(value: boolean) { this.coreView().setUint8(this.coreAddress + 40, value ? 1 : 0); }
+  get previousSibling(): NodeIndex { return new NodeIndex(this.coreMemory, this.coreAddress + 44); }
+  get hasNextSibling(): boolean { return this.coreView().getUint8(this.coreAddress + 48) !== 0; }
+  set hasNextSibling(value: boolean) { this.coreView().setUint8(this.coreAddress + 48, value ? 1 : 0); }
+  get nextSibling(): NodeIndex { return new NodeIndex(this.coreMemory, this.coreAddress + 52); }
+  get typeAnnotation(): TypeIdentifier { return new TypeIdentifier(this.coreMemory, this.coreAddress + 56); }
+  get isId(): boolean { return this.coreView().getUint8(this.coreAddress + 60) !== 0; }
+  set isId(value: boolean) { this.coreView().setUint8(this.coreAddress + 60, value ? 1 : 0); }
+  get isIdrefs(): boolean { return this.coreView().getUint8(this.coreAddress + 61) !== 0; }
+  set isIdrefs(value: boolean) { this.coreView().setUint8(this.coreAddress + 61, value ? 1 : 0); }
+  get isNilled(): boolean { return this.coreView().getUint8(this.coreAddress + 62) !== 0; }
+  set isNilled(value: boolean) { this.coreView().setUint8(this.coreAddress + 62, value ? 1 : 0); }
+  get isCdataSection(): boolean { return this.coreView().getUint8(this.coreAddress + 63) !== 0; }
+  set isCdataSection(value: boolean) { this.coreView().setUint8(this.coreAddress + 63, value ? 1 : 0); }
+  get disablesOutputEscaping(): boolean { return this.coreView().getUint8(this.coreAddress + 64) !== 0; }
+  set disablesOutputEscaping(value: boolean) { this.coreView().setUint8(this.coreAddress + 64, value ? 1 : 0); }
 }
 
 /** sxml_node_index. */
 export class NodeIndex extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
-  get index(): number { return this.view().getUint32(this.address + 0, true); }
-  set index(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get index(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set index(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_node_reference. */
 export class NodeReference extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
-  get tree(): number { return this.view().getUint32(this.address + 0, true); }
-  set tree(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get nodeIndex(): NodeIndex { return new NodeIndex(this.memory, this.address + 4); }
-  get namespaceNumber(): number { return this.view().getUint16(this.address + 8, true); }
-  set namespaceNumber(value: number) { this.view().setUint16(this.address + 8, value, true); }
+  get tree(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set tree(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get nodeIndex(): NodeIndex { return new NodeIndex(this.coreMemory, this.coreAddress + 4); }
+  get namespaceNumber(): number { return this.coreView().getUint16(this.coreAddress + 8, true); }
+  set namespaceNumber(value: number) { this.coreView().setUint16(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_node_value_request. */
 export class NodeValueRequest extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
-  get node(): NodeReference { return new NodeReference(this.memory, this.address + 0); }
-  get errorRecord(): number { return this.view().getUint32(this.address + 12, true); }
-  set errorRecord(value: number) { this.view().setUint32(this.address + 12, value, true); }
+  get node(): NodeReference { return new NodeReference(this.coreMemory, this.coreAddress + 0); }
+  get errorRecord(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set errorRecord(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_optional_feature. */
 export class OptionalFeature extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
-  get definition(): number { return this.view().getUint32(this.address + 0, true); }
-  set definition(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get definition(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set definition(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_optional_feature_namespace_binding. */
 export class OptionalFeatureNamespaceBinding extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
-  get namespacePrefix(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get namespaceUri(): ByteView { return new ByteView(this.memory, this.address + 8); }
+  get namespacePrefix(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get namespaceUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 8); }
 }
 
 /** sxml_optional_feature_namespace_binding_view. */
 export class OptionalFeatureNamespaceBindingView extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get bindings(): number { return this.view().getUint32(this.address + 0, true); }
-  set bindings(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get bindingCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set bindingCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get bindings(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set bindings(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get bindingCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set bindingCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_optional_feature_view. */
 export class OptionalFeatureView extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get optionalFeatures(): number { return this.view().getUint32(this.address + 0, true); }
-  set optionalFeatures(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get optionalFeatureCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set optionalFeatureCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get optionalFeatures(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set optionalFeatures(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get optionalFeatureCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set optionalFeatureCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_output_buffer_configuration. */
 export class OutputBufferConfiguration extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get maximumByteCount(): number { return this.view().getUint32(this.address + 8, true); }
-  set maximumByteCount(value: number) { this.view().setUint32(this.address + 8, value, true); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get maximumByteCount(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set maximumByteCount(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_output_stream. */
 export class OutputStream extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get operations(): number { return this.view().getUint32(this.address + 4, true); }
-  set operations(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get operations(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set operations(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_output_stream_operations. */
 export class OutputStreamOperations extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
-  get write(): number { return this.view().getUint32(this.address + 0, true); }
-  set write(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get write(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set write(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_processor_configuration. */
 export class ProcessorConfiguration extends CoreStruct {
   static readonly sizeOf = 128;
   static readonly alignOf = 8;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get limits(): ProcessorLimits { return new ProcessorLimits(this.memory, this.address + 8); }
-  get resourceResolver(): ResourceResolver { return new ResourceResolver(this.memory, this.address + 56); }
-  get clock(): Clock { return new Clock(this.memory, this.address + 64); }
-  get traceSink(): TraceSink { return new TraceSink(this.memory, this.address + 72); }
-  get optionalFeatures(): OptionalFeatureView { return new OptionalFeatureView(this.memory, this.address + 80); }
-  get fileSystem(): FileSystem { return new FileSystem(this.memory, this.address + 88); }
-  get readsQueryTextAsXml11(): boolean { return this.view().getUint8(this.address + 96) !== 0; }
-  set readsQueryTextAsXml11(value: boolean) { this.view().setUint8(this.address + 96, value ? 1 : 0); }
-  get sourceCodeLanguages(): SourceCodeLanguageView { return new SourceCodeLanguageView(this.memory, this.address + 100); }
-  get sourceLocationPolicy(): number { return this.view().getInt32(this.address + 108, true); }
-  set sourceLocationPolicy(value: number) { this.view().setInt32(this.address + 108, value, true); }
-  get usesDirectStreamReader(): boolean { return this.view().getUint8(this.address + 112) !== 0; }
-  set usesDirectStreamReader(value: boolean) { this.view().setUint8(this.address + 112, value ? 1 : 0); }
-  get documentAllocator(): Allocator { return new Allocator(this.memory, this.address + 116); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get limits(): ProcessorLimits { return new ProcessorLimits(this.coreMemory, this.coreAddress + 8); }
+  get resourceResolver(): ResourceResolver { return new ResourceResolver(this.coreMemory, this.coreAddress + 56); }
+  get clock(): Clock { return new Clock(this.coreMemory, this.coreAddress + 64); }
+  get traceSink(): TraceSink { return new TraceSink(this.coreMemory, this.coreAddress + 72); }
+  get optionalFeatures(): OptionalFeatureView { return new OptionalFeatureView(this.coreMemory, this.coreAddress + 80); }
+  get fileSystem(): FileSystem { return new FileSystem(this.coreMemory, this.coreAddress + 88); }
+  get readsQueryTextAsXml11(): boolean { return this.coreView().getUint8(this.coreAddress + 96) !== 0; }
+  set readsQueryTextAsXml11(value: boolean) { this.coreView().setUint8(this.coreAddress + 96, value ? 1 : 0); }
+  get sourceCodeLanguages(): SourceCodeLanguageView { return new SourceCodeLanguageView(this.coreMemory, this.coreAddress + 100); }
+  get sourceLocationPolicy(): number { return this.coreView().getInt32(this.coreAddress + 108, true); }
+  set sourceLocationPolicy(value: number) { this.coreView().setInt32(this.coreAddress + 108, value, true); }
+  get usesDirectStreamReader(): boolean { return this.coreView().getUint8(this.coreAddress + 112) !== 0; }
+  set usesDirectStreamReader(value: boolean) { this.coreView().setUint8(this.coreAddress + 112, value ? 1 : 0); }
+  get documentAllocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 116); }
 }
 
 /** sxml_processor_limits. */
 export class ProcessorLimits extends CoreStruct {
   static readonly sizeOf = 48;
   static readonly alignOf = 8;
-  get maximumNamePoolByteCount(): number { return this.view().getUint32(this.address + 0, true); }
-  set maximumNamePoolByteCount(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get maximumRegisteredTypeCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set maximumRegisteredTypeCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get maximumItemHeapByteCount(): number { return this.view().getUint32(this.address + 8, true); }
-  set maximumItemHeapByteCount(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get xmlLimits(): XmlLimits { return new XmlLimits(this.memory, this.address + 12); }
-  get maximumTreeNodeCount(): number { return this.view().getUint32(this.address + 20, true); }
-  set maximumTreeNodeCount(value: number) { this.view().setUint32(this.address + 20, value, true); }
-  get maximumTreeTextByteCount(): number { return this.view().getUint32(this.address + 24, true); }
-  set maximumTreeTextByteCount(value: number) { this.view().setUint32(this.address + 24, value, true); }
-  get maximumExpressionDepth(): number { return this.view().getUint32(this.address + 28, true); }
-  set maximumExpressionDepth(value: number) { this.view().setUint32(this.address + 28, value, true); }
-  get maximumEvaluationDepth(): number { return this.view().getUint32(this.address + 32, true); }
-  set maximumEvaluationDepth(value: number) { this.view().setUint32(this.address + 32, value, true); }
-  get maximumEvaluationStepCount(): bigint { return this.view().getBigUint64(this.address + 40, true); }
-  set maximumEvaluationStepCount(value: bigint) { this.view().setBigUint64(this.address + 40, value, true); }
+  get maximumNamePoolByteCount(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set maximumNamePoolByteCount(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get maximumRegisteredTypeCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set maximumRegisteredTypeCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get maximumItemHeapByteCount(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set maximumItemHeapByteCount(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get xmlLimits(): XmlLimits { return new XmlLimits(this.coreMemory, this.coreAddress + 12); }
+  get maximumTreeNodeCount(): number { return this.coreView().getUint32(this.coreAddress + 20, true); }
+  set maximumTreeNodeCount(value: number) { this.coreView().setUint32(this.coreAddress + 20, value, true); }
+  get maximumTreeTextByteCount(): number { return this.coreView().getUint32(this.coreAddress + 24, true); }
+  set maximumTreeTextByteCount(value: number) { this.coreView().setUint32(this.coreAddress + 24, value, true); }
+  get maximumExpressionDepth(): number { return this.coreView().getUint32(this.coreAddress + 28, true); }
+  set maximumExpressionDepth(value: number) { this.coreView().setUint32(this.coreAddress + 28, value, true); }
+  get maximumEvaluationDepth(): number { return this.coreView().getUint32(this.coreAddress + 32, true); }
+  set maximumEvaluationDepth(value: number) { this.coreView().setUint32(this.coreAddress + 32, value, true); }
+  get maximumEvaluationStepCount(): bigint { return this.coreView().getBigUint64(this.coreAddress + 40, true); }
+  set maximumEvaluationStepCount(value: bigint) { this.coreView().setBigUint64(this.coreAddress + 40, value, true); }
 }
 
 /** sxml_program_disassembly_options. */
 export class ProgramDisassemblyOptions extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
-  get format(): number { return this.view().getInt32(this.address + 0, true); }
-  set format(value: number) { this.view().setInt32(this.address + 0, value, true); }
-  get omitSourceLocations(): boolean { return this.view().getUint8(this.address + 4) !== 0; }
-  set omitSourceLocations(value: boolean) { this.view().setUint8(this.address + 4, value ? 1 : 0); }
-  get omitConstants(): boolean { return this.view().getUint8(this.address + 5) !== 0; }
-  set omitConstants(value: boolean) { this.view().setUint8(this.address + 5, value ? 1 : 0); }
-  get functionIndex(): number { return this.view().getUint32(this.address + 8, true); }
-  set functionIndex(value: number) { this.view().setUint32(this.address + 8, value, true); }
+  get format(): number { return this.coreView().getInt32(this.coreAddress + 0, true); }
+  set format(value: number) { this.coreView().setInt32(this.coreAddress + 0, value, true); }
+  get omitSourceLocations(): boolean { return this.coreView().getUint8(this.coreAddress + 4) !== 0; }
+  set omitSourceLocations(value: boolean) { this.coreView().setUint8(this.coreAddress + 4, value ? 1 : 0); }
+  get omitConstants(): boolean { return this.coreView().getUint8(this.coreAddress + 5) !== 0; }
+  set omitConstants(value: boolean) { this.coreView().setUint8(this.coreAddress + 5, value ? 1 : 0); }
+  get functionIndex(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set functionIndex(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_program_header_info. */
 export class ProgramHeaderInfo extends CoreStruct {
   static readonly sizeOf = 40;
   static readonly alignOf = 8;
-  get language(): number { return this.view().getInt32(this.address + 0, true); }
-  set language(value: number) { this.view().setInt32(this.address + 0, value, true); }
-  get codeFormat(): number { return this.view().getInt32(this.address + 4, true); }
-  set codeFormat(value: number) { this.view().setInt32(this.address + 4, value, true); }
-  get formatVersion(): number { return this.view().getUint16(this.address + 8, true); }
-  set formatVersion(value: number) { this.view().setUint16(this.address + 8, value, true); }
-  get requiredOptionalFeaturesMask(): number { return this.view().getUint32(this.address + 12, true); }
-  set requiredOptionalFeaturesMask(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get nativeTableFingerprint(): bigint { return this.view().getBigUint64(this.address + 16, true); }
-  set nativeTableFingerprint(value: bigint) { this.view().setBigUint64(this.address + 16, value, true); }
-  get featuresFingerprint(): bigint { return this.view().getBigUint64(this.address + 24, true); }
-  set featuresFingerprint(value: bigint) { this.view().setBigUint64(this.address + 24, value, true); }
-  get payloadByteCount(): number { return this.view().getUint32(this.address + 32, true); }
-  set payloadByteCount(value: number) { this.view().setUint32(this.address + 32, value, true); }
+  get language(): number { return this.coreView().getInt32(this.coreAddress + 0, true); }
+  set language(value: number) { this.coreView().setInt32(this.coreAddress + 0, value, true); }
+  get codeFormat(): number { return this.coreView().getInt32(this.coreAddress + 4, true); }
+  set codeFormat(value: number) { this.coreView().setInt32(this.coreAddress + 4, value, true); }
+  get formatVersion(): number { return this.coreView().getUint16(this.coreAddress + 8, true); }
+  set formatVersion(value: number) { this.coreView().setUint16(this.coreAddress + 8, value, true); }
+  get requiredOptionalFeaturesMask(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set requiredOptionalFeaturesMask(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get nativeTableFingerprint(): bigint { return this.coreView().getBigUint64(this.coreAddress + 16, true); }
+  set nativeTableFingerprint(value: bigint) { this.coreView().setBigUint64(this.coreAddress + 16, value, true); }
+  get featuresFingerprint(): bigint { return this.coreView().getBigUint64(this.coreAddress + 24, true); }
+  set featuresFingerprint(value: bigint) { this.coreView().setBigUint64(this.coreAddress + 24, value, true); }
+  get payloadByteCount(): number { return this.coreView().getUint32(this.coreAddress + 32, true); }
+  set payloadByteCount(value: number) { this.coreView().setUint32(this.coreAddress + 32, value, true); }
 }
 
 /** sxml_program_load_request. */
 export class ProgramLoadRequest extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
-  get processor(): number { return this.view().getUint32(this.address + 0, true); }
-  set processor(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get imageBytes(): ByteView { return new ByteView(this.memory, this.address + 4); }
-  get diagnostic(): number { return this.view().getUint32(this.address + 12, true); }
-  set diagnostic(value: number) { this.view().setUint32(this.address + 12, value, true); }
+  get processor(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set processor(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get imageBytes(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 4); }
+  get diagnostic(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set diagnostic(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_program_view. */
 export class ProgramView extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get language(): number { return this.view().getInt32(this.address + 0, true); }
-  set language(value: number) { this.view().setInt32(this.address + 0, value, true); }
-  get internalUnit(): number { return this.view().getUint32(this.address + 4, true); }
-  set internalUnit(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get language(): number { return this.coreView().getInt32(this.coreAddress + 0, true); }
+  set language(value: number) { this.coreView().setInt32(this.coreAddress + 0, value, true); }
+  get internalUnit(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set internalUnit(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_qname_datum. */
 export class QnameDatum extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get expandedName(): NameIdentifier { return new NameIdentifier(this.memory, this.address + 0); }
-  get namespacePrefix(): NamespacePrefixIdentifier { return new NamespacePrefixIdentifier(this.memory, this.address + 4); }
+  get expandedName(): NameIdentifier { return new NameIdentifier(this.coreMemory, this.coreAddress + 0); }
+  get namespacePrefix(): NamespacePrefixIdentifier { return new NamespacePrefixIdentifier(this.coreMemory, this.coreAddress + 4); }
 }
 
 /** sxml_resource. */
 export class Resource extends CoreStruct {
   static readonly sizeOf = 96;
   static readonly alignOf = 8;
-  get resourceForm(): number { return this.view().getInt32(this.address + 0, true); }
-  set resourceForm(value: number) { this.view().setInt32(this.address + 0, value, true); }
-  get content(): ByteView { return new ByteView(this.memory, this.address + 4); }
-  get encodingName(): ByteView { return new ByteView(this.memory, this.address + 12); }
-  get resourceUri(): ByteView { return new ByteView(this.memory, this.address + 20); }
-  get documentNode(): Item { return new Item(this.memory, this.address + 32); }
-  get description(): ByteView { return new ByteView(this.memory, this.address + 48); }
-  get items(): Sequence { return new Sequence(this.memory, this.address + 56); }
-  get byteReader(): ByteReader { return new ByteReader(this.memory, this.address + 72); }
-  get collectionMembers(): CollectionMemberView { return new CollectionMemberView(this.memory, this.address + 80); }
-  get ignoresCollectionMemberErrors(): boolean { return this.view().getUint8(this.address + 88) !== 0; }
-  set ignoresCollectionMemberErrors(value: boolean) { this.view().setUint8(this.address + 88, value ? 1 : 0); }
+  get resourceForm(): number { return this.coreView().getInt32(this.coreAddress + 0, true); }
+  set resourceForm(value: number) { this.coreView().setInt32(this.coreAddress + 0, value, true); }
+  get content(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 4); }
+  get encodingName(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 12); }
+  get resourceUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 20); }
+  get documentNode(): Item { return new Item(this.coreMemory, this.coreAddress + 32); }
+  get description(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 48); }
+  get items(): Sequence { return new Sequence(this.coreMemory, this.coreAddress + 56); }
+  get byteReader(): ByteReader { return new ByteReader(this.coreMemory, this.coreAddress + 72); }
+  get collectionMembers(): CollectionMemberView { return new CollectionMemberView(this.coreMemory, this.coreAddress + 80); }
+  get ignoresCollectionMemberErrors(): boolean { return this.coreView().getUint8(this.coreAddress + 88) !== 0; }
+  set ignoresCollectionMemberErrors(value: boolean) { this.coreView().setUint8(this.coreAddress + 88, value ? 1 : 0); }
 }
 
 /** sxml_resource_request. */
 export class ResourceRequest extends CoreStruct {
   static readonly sizeOf = 56;
   static readonly alignOf = 4;
-  get resourceKind(): number { return this.view().getInt32(this.address + 0, true); }
-  set resourceKind(value: number) { this.view().setInt32(this.address + 0, value, true); }
-  get uriReference(): ByteView { return new ByteView(this.memory, this.address + 4); }
-  get absoluteUri(): ByteView { return new ByteView(this.memory, this.address + 12); }
-  get processor(): number { return this.view().getUint32(this.address + 20, true); }
-  set processor(value: number) { this.view().setUint32(this.address + 20, value, true); }
-  get encodingName(): ByteView { return new ByteView(this.memory, this.address + 24); }
-  get isDefaultCollection(): boolean { return this.view().getUint8(this.address + 32) !== 0; }
-  set isDefaultCollection(value: boolean) { this.view().setUint8(this.address + 32, value ? 1 : 0); }
-  get collectionSelection(): number { return this.view().getUint32(this.address + 36, true); }
-  set collectionSelection(value: number) { this.view().setUint32(this.address + 36, value, true); }
-  get targetNamespaceUri(): ByteView { return new ByteView(this.memory, this.address + 40); }
-  get packageVersion(): ByteView { return new ByteView(this.memory, this.address + 48); }
+  get resourceKind(): number { return this.coreView().getInt32(this.coreAddress + 0, true); }
+  set resourceKind(value: number) { this.coreView().setInt32(this.coreAddress + 0, value, true); }
+  get uriReference(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 4); }
+  get absoluteUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 12); }
+  get processor(): number { return this.coreView().getUint32(this.coreAddress + 20, true); }
+  set processor(value: number) { this.coreView().setUint32(this.coreAddress + 20, value, true); }
+  get encodingName(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 24); }
+  get isDefaultCollection(): boolean { return this.coreView().getUint8(this.coreAddress + 32) !== 0; }
+  set isDefaultCollection(value: boolean) { this.coreView().setUint8(this.coreAddress + 32, value ? 1 : 0); }
+  get collectionSelection(): number { return this.coreView().getUint32(this.coreAddress + 36, true); }
+  set collectionSelection(value: number) { this.coreView().setUint32(this.coreAddress + 36, value, true); }
+  get targetNamespaceUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 40); }
+  get packageVersion(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 48); }
 }
 
 /** sxml_resource_resolver. */
 export class ResourceResolver extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get operations(): number { return this.view().getUint32(this.address + 4, true); }
-  set operations(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get operations(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set operations(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_resource_resolver_operations. */
 export class ResourceResolverOperations extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get resolve(): number { return this.view().getUint32(this.address + 0, true); }
-  set resolve(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get release(): number { return this.view().getUint32(this.address + 4, true); }
-  set release(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get resolve(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set resolve(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get release(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set release(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_schema_configuration. */
 export class SchemaConfiguration extends CoreStruct {
   static readonly sizeOf = 56;
   static readonly alignOf = 8;
-  get processor(): number { return this.view().getUint32(this.address + 0, true); }
-  set processor(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get schemaDocuments(): SchemaDocumentView { return new SchemaDocumentView(this.memory, this.address + 4); }
-  get baseUri(): ByteView { return new ByteView(this.memory, this.address + 12); }
-  get reportSink(): SchemaReportSink { return new SchemaReportSink(this.memory, this.address + 20); }
-  get maximumContentModelStateCount(): number { return this.view().getUint32(this.address + 28, true); }
-  set maximumContentModelStateCount(value: number) { this.view().setUint32(this.address + 28, value, true); }
-  get errorRecord(): number { return this.view().getUint32(this.address + 32, true); }
-  set errorRecord(value: number) { this.view().setUint32(this.address + 32, value, true); }
-  get schemaLocationHintNode(): Item { return new Item(this.memory, this.address + 40); }
+  get processor(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set processor(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get schemaDocuments(): SchemaDocumentView { return new SchemaDocumentView(this.coreMemory, this.coreAddress + 4); }
+  get baseUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 12); }
+  get reportSink(): SchemaReportSink { return new SchemaReportSink(this.coreMemory, this.coreAddress + 20); }
+  get maximumContentModelStateCount(): number { return this.coreView().getUint32(this.coreAddress + 28, true); }
+  set maximumContentModelStateCount(value: number) { this.coreView().setUint32(this.coreAddress + 28, value, true); }
+  get errorRecord(): number { return this.coreView().getUint32(this.coreAddress + 32, true); }
+  set errorRecord(value: number) { this.coreView().setUint32(this.coreAddress + 32, value, true); }
+  get schemaLocationHintNode(): Item { return new Item(this.coreMemory, this.coreAddress + 40); }
 }
 
 /** sxml_schema_document. */
 export class SchemaDocument extends CoreStruct {
   static readonly sizeOf = 56;
   static readonly alignOf = 8;
-  get documentSource(): number { return this.view().getInt32(this.address + 0, true); }
-  set documentSource(value: number) { this.view().setInt32(this.address + 0, value, true); }
-  get documentText(): ByteView { return new ByteView(this.memory, this.address + 4); }
-  get documentNode(): Item { return new Item(this.memory, this.address + 16); }
-  get documentUri(): ByteView { return new ByteView(this.memory, this.address + 32); }
-  get checksTargetNamespace(): boolean { return this.view().getUint8(this.address + 40) !== 0; }
-  set checksTargetNamespace(value: boolean) { this.view().setUint8(this.address + 40, value ? 1 : 0); }
-  get targetNamespaceUri(): ByteView { return new ByteView(this.memory, this.address + 44); }
+  get documentSource(): number { return this.coreView().getInt32(this.coreAddress + 0, true); }
+  set documentSource(value: number) { this.coreView().setInt32(this.coreAddress + 0, value, true); }
+  get documentText(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 4); }
+  get documentNode(): Item { return new Item(this.coreMemory, this.coreAddress + 16); }
+  get documentUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 32); }
+  get checksTargetNamespace(): boolean { return this.coreView().getUint8(this.coreAddress + 40) !== 0; }
+  set checksTargetNamespace(value: boolean) { this.coreView().setUint8(this.coreAddress + 40, value ? 1 : 0); }
+  get targetNamespaceUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 44); }
 }
 
 /** sxml_schema_document_view. */
 export class SchemaDocumentView extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get schemaDocuments(): number { return this.view().getUint32(this.address + 0, true); }
-  set schemaDocuments(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get schemaDocumentCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set schemaDocumentCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get schemaDocuments(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set schemaDocuments(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get schemaDocumentCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set schemaDocumentCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_schema_report. */
 export class SchemaReport extends CoreStruct {
   static readonly sizeOf = 52;
   static readonly alignOf = 4;
-  get code(): ErrorCode { return new ErrorCode(this.memory, this.address + 0); }
-  get description(): ByteView { return new ByteView(this.memory, this.address + 24); }
-  get location(): SourceLocation { return new SourceLocation(this.memory, this.address + 32); }
+  get code(): ErrorCode { return new ErrorCode(this.coreMemory, this.coreAddress + 0); }
+  get description(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 24); }
+  get location(): SourceLocation { return new SourceLocation(this.coreMemory, this.coreAddress + 32); }
 }
 
 /** sxml_schema_report_sink. */
 export class SchemaReportSink extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get operations(): number { return this.view().getUint32(this.address + 4, true); }
-  set operations(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get operations(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set operations(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_schema_report_sink_operations. */
 export class SchemaReportSinkOperations extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
-  get receive(): number { return this.view().getUint32(this.address + 0, true); }
-  set receive(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get receive(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set receive(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_schema_validation_request. */
 export class SchemaValidationRequest extends CoreStruct {
   static readonly sizeOf = 48;
   static readonly alignOf = 8;
-  get node(): Item { return new Item(this.memory, this.address + 0); }
-  get validationMode(): number { return this.view().getInt32(this.address + 16, true); }
-  set validationMode(value: number) { this.view().setInt32(this.address + 16, value, true); }
-  get governingType(): TypeIdentifier { return new TypeIdentifier(this.memory, this.address + 20); }
-  get reportSink(): SchemaReportSink { return new SchemaReportSink(this.memory, this.address + 24); }
-  get errorRecord(): number { return this.view().getUint32(this.address + 32, true); }
-  set errorRecord(value: number) { this.view().setUint32(this.address + 32, value, true); }
-  get parseRequest(): number { return this.view().getUint32(this.address + 36, true); }
-  set parseRequest(value: number) { this.view().setUint32(this.address + 36, value, true); }
-  get outcome(): number { return this.view().getUint32(this.address + 40, true); }
-  set outcome(value: number) { this.view().setUint32(this.address + 40, value, true); }
+  get node(): Item { return new Item(this.coreMemory, this.coreAddress + 0); }
+  get validationMode(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set validationMode(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
+  get governingType(): TypeIdentifier { return new TypeIdentifier(this.coreMemory, this.coreAddress + 20); }
+  get reportSink(): SchemaReportSink { return new SchemaReportSink(this.coreMemory, this.coreAddress + 24); }
+  get errorRecord(): number { return this.coreView().getUint32(this.coreAddress + 32, true); }
+  set errorRecord(value: number) { this.coreView().setUint32(this.coreAddress + 32, value, true); }
+  get parseRequest(): number { return this.coreView().getUint32(this.coreAddress + 36, true); }
+  set parseRequest(value: number) { this.coreView().setUint32(this.coreAddress + 36, value, true); }
+  get outcome(): number { return this.coreView().getUint32(this.coreAddress + 40, true); }
+  set outcome(value: number) { this.coreView().setUint32(this.coreAddress + 40, value, true); }
 }
 
 /** sxml_schema_validator_configuration. */
 export class SchemaValidatorConfiguration extends CoreStruct {
   static readonly sizeOf = 32;
   static readonly alignOf = 4;
-  get schema(): number { return this.view().getUint32(this.address + 0, true); }
-  set schema(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get validationMode(): number { return this.view().getInt32(this.address + 4, true); }
-  set validationMode(value: number) { this.view().setInt32(this.address + 4, value, true); }
-  get governingType(): TypeIdentifier { return new TypeIdentifier(this.memory, this.address + 8); }
-  get resultBuilder(): TreeBuilder { return new TreeBuilder(this.memory, this.address + 12); }
-  get reportSink(): SchemaReportSink { return new SchemaReportSink(this.memory, this.address + 20); }
-  get errorRecord(): number { return this.view().getUint32(this.address + 28, true); }
-  set errorRecord(value: number) { this.view().setUint32(this.address + 28, value, true); }
+  get schema(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set schema(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get validationMode(): number { return this.coreView().getInt32(this.coreAddress + 4, true); }
+  set validationMode(value: number) { this.coreView().setInt32(this.coreAddress + 4, value, true); }
+  get governingType(): TypeIdentifier { return new TypeIdentifier(this.coreMemory, this.coreAddress + 8); }
+  get resultBuilder(): TreeBuilder { return new TreeBuilder(this.coreMemory, this.coreAddress + 12); }
+  get reportSink(): SchemaReportSink { return new SchemaReportSink(this.coreMemory, this.coreAddress + 20); }
+  get errorRecord(): number { return this.coreView().getUint32(this.coreAddress + 28, true); }
+  set errorRecord(value: number) { this.coreView().setUint32(this.coreAddress + 28, value, true); }
 }
 
 /** sxml_schema_view. */
 export class SchemaView extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get schemas(): number { return this.view().getUint32(this.address + 0, true); }
-  set schemas(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get schemaCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set schemaCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get schemas(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set schemas(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get schemaCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set schemaCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_schematron_configuration. */
 export class SchematronConfiguration extends CoreStruct {
   static readonly sizeOf = 80;
   static readonly alignOf = 8;
-  get processor(): number { return this.view().getUint32(this.address + 0, true); }
-  set processor(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get documentSource(): number { return this.view().getInt32(this.address + 4, true); }
-  set documentSource(value: number) { this.view().setInt32(this.address + 4, value, true); }
-  get documentText(): ByteView { return new ByteView(this.memory, this.address + 8); }
-  get documentNode(): Item { return new Item(this.memory, this.address + 16); }
-  get documentUri(): ByteView { return new ByteView(this.memory, this.address + 32); }
-  get baseUri(): ByteView { return new ByteView(this.memory, this.address + 40); }
-  get phaseId(): ByteView { return new ByteView(this.memory, this.address + 48); }
-  get parameters(): SchematronParameterView { return new SchematronParameterView(this.memory, this.address + 56); }
-  get reportSink(): SchemaReportSink { return new SchemaReportSink(this.memory, this.address + 64); }
-  get errorRecord(): number { return this.view().getUint32(this.address + 72, true); }
-  set errorRecord(value: number) { this.view().setUint32(this.address + 72, value, true); }
+  get processor(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set processor(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get documentSource(): number { return this.coreView().getInt32(this.coreAddress + 4, true); }
+  set documentSource(value: number) { this.coreView().setInt32(this.coreAddress + 4, value, true); }
+  get documentText(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 8); }
+  get documentNode(): Item { return new Item(this.coreMemory, this.coreAddress + 16); }
+  get documentUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 32); }
+  get baseUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 40); }
+  get phaseId(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 48); }
+  get parameters(): SchematronParameterView { return new SchematronParameterView(this.coreMemory, this.coreAddress + 56); }
+  get reportSink(): SchemaReportSink { return new SchemaReportSink(this.coreMemory, this.coreAddress + 64); }
+  get errorRecord(): number { return this.coreView().getUint32(this.coreAddress + 72, true); }
+  set errorRecord(value: number) { this.coreView().setUint32(this.coreAddress + 72, value, true); }
 }
 
 /** sxml_schematron_description. */
 export class SchematronDescription extends CoreStruct {
   static readonly sizeOf = 40;
   static readonly alignOf = 4;
-  get title(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get schemaVersion(): ByteView { return new ByteView(this.memory, this.address + 8); }
-  get schematronEdition(): ByteView { return new ByteView(this.memory, this.address + 16); }
-  get queryBinding(): ByteView { return new ByteView(this.memory, this.address + 24); }
-  get phaseId(): ByteView { return new ByteView(this.memory, this.address + 32); }
+  get title(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get schemaVersion(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 8); }
+  get schematronEdition(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 16); }
+  get queryBinding(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 24); }
+  get phaseId(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 32); }
 }
 
 /** sxml_schematron_diagnostic. */
 export class SchematronDiagnostic extends CoreStruct {
   static readonly sizeOf = 32;
   static readonly alignOf = 4;
-  get diagnosticId(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get language(): ByteView { return new ByteView(this.memory, this.address + 8); }
-  get text(): ByteView { return new ByteView(this.memory, this.address + 16); }
-  get role(): ByteView { return new ByteView(this.memory, this.address + 24); }
+  get diagnosticId(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get language(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 8); }
+  get text(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 16); }
+  get role(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 24); }
 }
 
 /** sxml_schematron_diagnostic_view. */
 export class SchematronDiagnosticView extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get diagnostics(): number { return this.view().getUint32(this.address + 0, true); }
-  set diagnostics(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get diagnosticCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set diagnosticCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get diagnostics(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set diagnostics(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get diagnosticCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set diagnosticCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_schematron_outcome. */
 export class SchematronOutcome extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
-  get findingCount(): number { return this.view().getUint32(this.address + 0, true); }
-  set findingCount(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get errorFindingCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set errorFindingCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
-  get phaseId(): ByteView { return new ByteView(this.memory, this.address + 8); }
+  get findingCount(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set findingCount(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get errorFindingCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set errorFindingCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get phaseId(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 8); }
 }
 
 /** sxml_schematron_parameter. */
 export class SchematronParameter extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
-  get name(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get value(): ByteView { return new ByteView(this.memory, this.address + 8); }
+  get name(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get value(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 8); }
 }
 
 /** sxml_schematron_parameter_view. */
 export class SchematronParameterView extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get parameters(): number { return this.view().getUint32(this.address + 0, true); }
-  set parameters(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get parameterCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set parameterCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get parameters(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set parameters(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get parameterCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set parameterCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_schematron_property. */
 export class SchematronProperty extends CoreStruct {
   static readonly sizeOf = 32;
   static readonly alignOf = 4;
-  get propertyId(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get role(): ByteView { return new ByteView(this.memory, this.address + 8); }
-  get scheme(): ByteView { return new ByteView(this.memory, this.address + 16); }
-  get text(): ByteView { return new ByteView(this.memory, this.address + 24); }
+  get propertyId(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get role(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 8); }
+  get scheme(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 16); }
+  get text(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 24); }
 }
 
 /** sxml_schematron_property_view. */
 export class SchematronPropertyView extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get properties(): number { return this.view().getUint32(this.address + 0, true); }
-  set properties(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get propertyCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set propertyCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get properties(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set properties(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get propertyCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set propertyCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_schematron_report. */
 export class SchematronReport extends CoreStruct {
   static readonly sizeOf = 208;
   static readonly alignOf = 8;
-  get reportKind(): number { return this.view().getInt32(this.address + 0, true); }
-  set reportKind(value: number) { this.view().setInt32(this.address + 0, value, true); }
-  get id(): ByteView { return new ByteView(this.memory, this.address + 4); }
-  get role(): ByteView { return new ByteView(this.memory, this.address + 12); }
-  get flag(): ByteView { return new ByteView(this.memory, this.address + 20); }
-  get severity(): ByteView { return new ByteView(this.memory, this.address + 28); }
-  get see(): ByteView { return new ByteView(this.memory, this.address + 36); }
-  get icon(): ByteView { return new ByteView(this.memory, this.address + 44); }
-  get formalPublicIdentifier(): ByteView { return new ByteView(this.memory, this.address + 52); }
-  get language(): ByteView { return new ByteView(this.memory, this.address + 60); }
-  get testText(): ByteView { return new ByteView(this.memory, this.address + 68); }
-  get contextText(): ByteView { return new ByteView(this.memory, this.address + 76); }
-  get patternId(): ByteView { return new ByteView(this.memory, this.address + 84); }
-  get patternIndex(): number { return this.view().getUint32(this.address + 92, true); }
-  set patternIndex(value: number) { this.view().setUint32(this.address + 92, value, true); }
-  get message(): ByteView { return new ByteView(this.memory, this.address + 96); }
-  get diagnostics(): SchematronDiagnosticView { return new SchematronDiagnosticView(this.memory, this.address + 104); }
-  get properties(): SchematronPropertyView { return new SchematronPropertyView(this.memory, this.address + 112); }
-  get schemaLocation(): SourceLocation { return new SourceLocation(this.memory, this.address + 120); }
-  get node(): Item { return new Item(this.memory, this.address + 144); }
-  get nodeLocation(): SourceLocation { return new SourceLocation(this.memory, this.address + 160); }
-  get nodePath(): ByteView { return new ByteView(this.memory, this.address + 180); }
-  get isError(): boolean { return this.view().getUint8(this.address + 188) !== 0; }
-  set isError(value: boolean) { this.view().setUint8(this.address + 188, value ? 1 : 0); }
-  get documentUri(): ByteView { return new ByteView(this.memory, this.address + 192); }
-  get ruleId(): ByteView { return new ByteView(this.memory, this.address + 200); }
+  get reportKind(): number { return this.coreView().getInt32(this.coreAddress + 0, true); }
+  set reportKind(value: number) { this.coreView().setInt32(this.coreAddress + 0, value, true); }
+  get id(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 4); }
+  get role(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 12); }
+  get flag(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 20); }
+  get severity(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 28); }
+  get see(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 36); }
+  get icon(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 44); }
+  get formalPublicIdentifier(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 52); }
+  get language(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 60); }
+  get testText(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 68); }
+  get contextText(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 76); }
+  get patternId(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 84); }
+  get patternIndex(): number { return this.coreView().getUint32(this.coreAddress + 92, true); }
+  set patternIndex(value: number) { this.coreView().setUint32(this.coreAddress + 92, value, true); }
+  get message(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 96); }
+  get diagnostics(): SchematronDiagnosticView { return new SchematronDiagnosticView(this.coreMemory, this.coreAddress + 104); }
+  get properties(): SchematronPropertyView { return new SchematronPropertyView(this.coreMemory, this.coreAddress + 112); }
+  get schemaLocation(): SourceLocation { return new SourceLocation(this.coreMemory, this.coreAddress + 120); }
+  get node(): Item { return new Item(this.coreMemory, this.coreAddress + 144); }
+  get nodeLocation(): SourceLocation { return new SourceLocation(this.coreMemory, this.coreAddress + 160); }
+  get nodePath(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 180); }
+  get isError(): boolean { return this.coreView().getUint8(this.coreAddress + 188) !== 0; }
+  set isError(value: boolean) { this.coreView().setUint8(this.coreAddress + 188, value ? 1 : 0); }
+  get documentUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 192); }
+  get ruleId(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 200); }
 }
 
 /** sxml_schematron_report_sink. */
 export class SchematronReportSink extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get operations(): number { return this.view().getUint32(this.address + 4, true); }
-  set operations(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get operations(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set operations(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_schematron_report_sink_operations. */
 export class SchematronReportSinkOperations extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
-  get receive(): number { return this.view().getUint32(this.address + 0, true); }
-  set receive(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get receive(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set receive(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_schematron_validation_request. */
 export class SchematronValidationRequest extends CoreStruct {
   static readonly sizeOf = 40;
   static readonly alignOf = 8;
-  get node(): Item { return new Item(this.memory, this.address + 0); }
-  get reportSink(): SchematronReportSink { return new SchematronReportSink(this.memory, this.address + 16); }
-  get svrlOutputStream(): OutputStream { return new OutputStream(this.memory, this.address + 24); }
-  get errorRecord(): number { return this.view().getUint32(this.address + 32, true); }
-  set errorRecord(value: number) { this.view().setUint32(this.address + 32, value, true); }
-  get reportsFiredRules(): boolean { return this.view().getUint8(this.address + 36) !== 0; }
-  set reportsFiredRules(value: boolean) { this.view().setUint8(this.address + 36, value ? 1 : 0); }
+  get node(): Item { return new Item(this.coreMemory, this.coreAddress + 0); }
+  get reportSink(): SchematronReportSink { return new SchematronReportSink(this.coreMemory, this.coreAddress + 16); }
+  get svrlOutputStream(): OutputStream { return new OutputStream(this.coreMemory, this.coreAddress + 24); }
+  get errorRecord(): number { return this.coreView().getUint32(this.coreAddress + 32, true); }
+  set errorRecord(value: number) { this.coreView().setUint32(this.coreAddress + 32, value, true); }
+  get reportsFiredRules(): boolean { return this.coreView().getUint8(this.coreAddress + 36) !== 0; }
+  set reportsFiredRules(value: boolean) { this.coreView().setUint8(this.coreAddress + 36, value ? 1 : 0); }
 }
 
 /** sxml_sequence. */
 export class Sequence extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 8;
-  get content(): Item { return new Item(this.memory, this.address + 0); }
+  get content(): Item { return new Item(this.coreMemory, this.coreAddress + 0); }
 }
 
 /** sxml_sequence_type. */
 export class SequenceType extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get itemType(): TypeIdentifier { return new TypeIdentifier(this.memory, this.address + 0); }
-  get occurrence(): number { return this.view().getInt32(this.address + 4, true); }
-  set occurrence(value: number) { this.view().setInt32(this.address + 4, value, true); }
+  get itemType(): TypeIdentifier { return new TypeIdentifier(this.coreMemory, this.coreAddress + 0); }
+  get occurrence(): number { return this.coreView().getInt32(this.coreAddress + 4, true); }
+  set occurrence(value: number) { this.coreView().setInt32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_sequence_view. */
 export class SequenceView extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get sequences(): number { return this.view().getUint32(this.address + 0, true); }
-  set sequences(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get sequenceCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set sequenceCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get sequences(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set sequences(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get sequenceCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set sequenceCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_serialization_parameter_read_request. */
 export class SerializationParameterReadRequest extends CoreStruct {
   static readonly sizeOf = 24;
   static readonly alignOf = 8;
-  get options(): Sequence { return new Sequence(this.memory, this.address + 0); }
-  get errorRecord(): number { return this.view().getUint32(this.address + 16, true); }
-  set errorRecord(value: number) { this.view().setUint32(this.address + 16, value, true); }
+  get options(): Sequence { return new Sequence(this.coreMemory, this.coreAddress + 0); }
+  get errorRecord(): number { return this.coreView().getUint32(this.coreAddress + 16, true); }
+  set errorRecord(value: number) { this.coreView().setUint32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_serialization_parameter_reader_configuration. */
 export class SerializationParameterReaderConfiguration extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get itemHeap(): number { return this.view().getUint32(this.address + 8, true); }
-  set itemHeap(value: number) { this.view().setUint32(this.address + 8, value, true); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get itemHeap(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set itemHeap(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_serialization_parameters. */
 export class SerializationParameters extends CoreStruct {
   static readonly sizeOf = 172;
   static readonly alignOf = 4;
-  get serializationMethod(): number { return this.view().getInt32(this.address + 0, true); }
-  set serializationMethod(value: number) { this.view().setInt32(this.address + 0, value, true); }
-  get allowDuplicateNames(): number { return this.view().getInt32(this.address + 4, true); }
-  set allowDuplicateNames(value: number) { this.view().setInt32(this.address + 4, value, true); }
-  get byteOrderMark(): number { return this.view().getInt32(this.address + 8, true); }
-  set byteOrderMark(value: number) { this.view().setInt32(this.address + 8, value, true); }
-  get canonical(): number { return this.view().getInt32(this.address + 12, true); }
-  set canonical(value: number) { this.view().setInt32(this.address + 12, value, true); }
-  get csvHeader(): number { return this.view().getInt32(this.address + 16, true); }
-  set csvHeader(value: number) { this.view().setInt32(this.address + 16, value, true); }
-  get csvQuoteCharacterCodepoint(): number { return this.view().getUint32(this.address + 20, true); }
-  set csvQuoteCharacterCodepoint(value: number) { this.view().setUint32(this.address + 20, value, true); }
-  get csvSeparatorCodepoint(): number { return this.view().getUint32(this.address + 24, true); }
-  set csvSeparatorCodepoint(value: number) { this.view().setUint32(this.address + 24, value, true); }
-  get characterEncoding(): number { return this.view().getInt32(this.address + 28, true); }
-  set characterEncoding(value: number) { this.view().setInt32(this.address + 28, value, true); }
-  get escapeSolidus(): number { return this.view().getInt32(this.address + 32, true); }
-  set escapeSolidus(value: number) { this.view().setInt32(this.address + 32, value, true); }
-  get escapeUriAttributes(): number { return this.view().getInt32(this.address + 36, true); }
-  set escapeUriAttributes(value: number) { this.view().setInt32(this.address + 36, value, true); }
-  get includeContentType(): number { return this.view().getInt32(this.address + 40, true); }
-  set includeContentType(value: number) { this.view().setInt32(this.address + 40, value, true); }
-  get indent(): number { return this.view().getInt32(this.address + 44, true); }
-  set indent(value: number) { this.view().setInt32(this.address + 44, value, true); }
-  get indentAttributes(): number { return this.view().getInt32(this.address + 48, true); }
-  set indentAttributes(value: number) { this.view().setInt32(this.address + 48, value, true); }
-  get jsonLines(): number { return this.view().getInt32(this.address + 52, true); }
-  set jsonLines(value: number) { this.view().setInt32(this.address + 52, value, true); }
-  get jsonNodeOutputMethod(): number { return this.view().getInt32(this.address + 56, true); }
-  set jsonNodeOutputMethod(value: number) { this.view().setInt32(this.address + 56, value, true); }
-  get lineEnding(): number { return this.view().getInt32(this.address + 60, true); }
-  set lineEnding(value: number) { this.view().setInt32(this.address + 60, value, true); }
-  get normalizationForm(): number { return this.view().getInt32(this.address + 64, true); }
-  set normalizationForm(value: number) { this.view().setInt32(this.address + 64, value, true); }
-  get omitXmlDeclaration(): number { return this.view().getInt32(this.address + 68, true); }
-  set omitXmlDeclaration(value: number) { this.view().setInt32(this.address + 68, value, true); }
-  get standalone(): number { return this.view().getInt32(this.address + 72, true); }
-  set standalone(value: number) { this.view().setInt32(this.address + 72, value, true); }
-  get undeclarePrefixes(): number { return this.view().getInt32(this.address + 76, true); }
-  set undeclarePrefixes(value: number) { this.view().setInt32(this.address + 76, value, true); }
-  get hasDoctypePublic(): boolean { return this.view().getUint8(this.address + 80) !== 0; }
-  set hasDoctypePublic(value: boolean) { this.view().setUint8(this.address + 80, value ? 1 : 0); }
-  get hasDoctypeSystem(): boolean { return this.view().getUint8(this.address + 81) !== 0; }
-  set hasDoctypeSystem(value: boolean) { this.view().setUint8(this.address + 81, value ? 1 : 0); }
-  get hasHtmlVersion(): boolean { return this.view().getUint8(this.address + 82) !== 0; }
-  set hasHtmlVersion(value: boolean) { this.view().setUint8(this.address + 82, value ? 1 : 0); }
-  get hasIndentUnit(): boolean { return this.view().getUint8(this.address + 83) !== 0; }
-  set hasIndentUnit(value: boolean) { this.view().setUint8(this.address + 83, value ? 1 : 0); }
-  get hasItemSeparator(): boolean { return this.view().getUint8(this.address + 84) !== 0; }
-  set hasItemSeparator(value: boolean) { this.view().setUint8(this.address + 84, value ? 1 : 0); }
-  get hasMediaType(): boolean { return this.view().getUint8(this.address + 85) !== 0; }
-  set hasMediaType(value: boolean) { this.view().setUint8(this.address + 85, value ? 1 : 0); }
-  get hasVersion(): boolean { return this.view().getUint8(this.address + 86) !== 0; }
-  set hasVersion(value: boolean) { this.view().setUint8(this.address + 86, value ? 1 : 0); }
-  get cdataSectionElements(): ElementNameView { return new ElementNameView(this.memory, this.address + 88); }
-  get doctypePublic(): ByteView { return new ByteView(this.memory, this.address + 96); }
-  get doctypeSystem(): ByteView { return new ByteView(this.memory, this.address + 104); }
-  get htmlVersion(): ByteView { return new ByteView(this.memory, this.address + 112); }
-  get indentUnit(): ByteView { return new ByteView(this.memory, this.address + 120); }
-  get itemSeparator(): ByteView { return new ByteView(this.memory, this.address + 128); }
-  get mediaType(): ByteView { return new ByteView(this.memory, this.address + 136); }
-  get suppressIndentation(): ElementNameView { return new ElementNameView(this.memory, this.address + 144); }
-  get useCharacterMaps(): CharacterMapView { return new CharacterMapView(this.memory, this.address + 152); }
-  get version(): ByteView { return new ByteView(this.memory, this.address + 160); }
-  get exiParameters(): number { return this.view().getUint32(this.address + 168, true); }
-  set exiParameters(value: number) { this.view().setUint32(this.address + 168, value, true); }
+  get serializationMethod(): number { return this.coreView().getInt32(this.coreAddress + 0, true); }
+  set serializationMethod(value: number) { this.coreView().setInt32(this.coreAddress + 0, value, true); }
+  get allowDuplicateNames(): number { return this.coreView().getInt32(this.coreAddress + 4, true); }
+  set allowDuplicateNames(value: number) { this.coreView().setInt32(this.coreAddress + 4, value, true); }
+  get byteOrderMark(): number { return this.coreView().getInt32(this.coreAddress + 8, true); }
+  set byteOrderMark(value: number) { this.coreView().setInt32(this.coreAddress + 8, value, true); }
+  get canonical(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set canonical(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
+  get csvHeader(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
+  set csvHeader(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
+  get csvQuoteCharacterCodepoint(): number { return this.coreView().getUint32(this.coreAddress + 20, true); }
+  set csvQuoteCharacterCodepoint(value: number) { this.coreView().setUint32(this.coreAddress + 20, value, true); }
+  get csvSeparatorCodepoint(): number { return this.coreView().getUint32(this.coreAddress + 24, true); }
+  set csvSeparatorCodepoint(value: number) { this.coreView().setUint32(this.coreAddress + 24, value, true); }
+  get characterEncoding(): number { return this.coreView().getInt32(this.coreAddress + 28, true); }
+  set characterEncoding(value: number) { this.coreView().setInt32(this.coreAddress + 28, value, true); }
+  get escapeSolidus(): number { return this.coreView().getInt32(this.coreAddress + 32, true); }
+  set escapeSolidus(value: number) { this.coreView().setInt32(this.coreAddress + 32, value, true); }
+  get escapeUriAttributes(): number { return this.coreView().getInt32(this.coreAddress + 36, true); }
+  set escapeUriAttributes(value: number) { this.coreView().setInt32(this.coreAddress + 36, value, true); }
+  get includeContentType(): number { return this.coreView().getInt32(this.coreAddress + 40, true); }
+  set includeContentType(value: number) { this.coreView().setInt32(this.coreAddress + 40, value, true); }
+  get indent(): number { return this.coreView().getInt32(this.coreAddress + 44, true); }
+  set indent(value: number) { this.coreView().setInt32(this.coreAddress + 44, value, true); }
+  get indentAttributes(): number { return this.coreView().getInt32(this.coreAddress + 48, true); }
+  set indentAttributes(value: number) { this.coreView().setInt32(this.coreAddress + 48, value, true); }
+  get jsonLines(): number { return this.coreView().getInt32(this.coreAddress + 52, true); }
+  set jsonLines(value: number) { this.coreView().setInt32(this.coreAddress + 52, value, true); }
+  get jsonNodeOutputMethod(): number { return this.coreView().getInt32(this.coreAddress + 56, true); }
+  set jsonNodeOutputMethod(value: number) { this.coreView().setInt32(this.coreAddress + 56, value, true); }
+  get lineEnding(): number { return this.coreView().getInt32(this.coreAddress + 60, true); }
+  set lineEnding(value: number) { this.coreView().setInt32(this.coreAddress + 60, value, true); }
+  get normalizationForm(): number { return this.coreView().getInt32(this.coreAddress + 64, true); }
+  set normalizationForm(value: number) { this.coreView().setInt32(this.coreAddress + 64, value, true); }
+  get omitXmlDeclaration(): number { return this.coreView().getInt32(this.coreAddress + 68, true); }
+  set omitXmlDeclaration(value: number) { this.coreView().setInt32(this.coreAddress + 68, value, true); }
+  get standalone(): number { return this.coreView().getInt32(this.coreAddress + 72, true); }
+  set standalone(value: number) { this.coreView().setInt32(this.coreAddress + 72, value, true); }
+  get undeclarePrefixes(): number { return this.coreView().getInt32(this.coreAddress + 76, true); }
+  set undeclarePrefixes(value: number) { this.coreView().setInt32(this.coreAddress + 76, value, true); }
+  get hasDoctypePublic(): boolean { return this.coreView().getUint8(this.coreAddress + 80) !== 0; }
+  set hasDoctypePublic(value: boolean) { this.coreView().setUint8(this.coreAddress + 80, value ? 1 : 0); }
+  get hasDoctypeSystem(): boolean { return this.coreView().getUint8(this.coreAddress + 81) !== 0; }
+  set hasDoctypeSystem(value: boolean) { this.coreView().setUint8(this.coreAddress + 81, value ? 1 : 0); }
+  get hasHtmlVersion(): boolean { return this.coreView().getUint8(this.coreAddress + 82) !== 0; }
+  set hasHtmlVersion(value: boolean) { this.coreView().setUint8(this.coreAddress + 82, value ? 1 : 0); }
+  get hasIndentUnit(): boolean { return this.coreView().getUint8(this.coreAddress + 83) !== 0; }
+  set hasIndentUnit(value: boolean) { this.coreView().setUint8(this.coreAddress + 83, value ? 1 : 0); }
+  get hasItemSeparator(): boolean { return this.coreView().getUint8(this.coreAddress + 84) !== 0; }
+  set hasItemSeparator(value: boolean) { this.coreView().setUint8(this.coreAddress + 84, value ? 1 : 0); }
+  get hasMediaType(): boolean { return this.coreView().getUint8(this.coreAddress + 85) !== 0; }
+  set hasMediaType(value: boolean) { this.coreView().setUint8(this.coreAddress + 85, value ? 1 : 0); }
+  get hasVersion(): boolean { return this.coreView().getUint8(this.coreAddress + 86) !== 0; }
+  set hasVersion(value: boolean) { this.coreView().setUint8(this.coreAddress + 86, value ? 1 : 0); }
+  get cdataSectionElements(): ElementNameView { return new ElementNameView(this.coreMemory, this.coreAddress + 88); }
+  get doctypePublic(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 96); }
+  get doctypeSystem(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 104); }
+  get htmlVersion(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 112); }
+  get indentUnit(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 120); }
+  get itemSeparator(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 128); }
+  get mediaType(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 136); }
+  get suppressIndentation(): ElementNameView { return new ElementNameView(this.coreMemory, this.coreAddress + 144); }
+  get useCharacterMaps(): CharacterMapView { return new CharacterMapView(this.coreMemory, this.coreAddress + 152); }
+  get version(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 160); }
+  get exiParameters(): number { return this.coreView().getUint32(this.coreAddress + 168, true); }
+  set exiParameters(value: number) { this.coreView().setUint32(this.coreAddress + 168, value, true); }
 }
 
 /** sxml_serialization_request. */
 export class SerializationRequest extends CoreStruct {
   static readonly sizeOf = 192;
   static readonly alignOf = 8;
-  get value(): Sequence { return new Sequence(this.memory, this.address + 0); }
-  get serializationParameters(): SerializationParameters { return new SerializationParameters(this.memory, this.address + 16); }
-  get errorRecord(): number { return this.view().getUint32(this.address + 188, true); }
-  set errorRecord(value: number) { this.view().setUint32(this.address + 188, value, true); }
+  get value(): Sequence { return new Sequence(this.coreMemory, this.coreAddress + 0); }
+  get serializationParameters(): SerializationParameters { return new SerializationParameters(this.coreMemory, this.coreAddress + 16); }
+  get errorRecord(): number { return this.coreView().getUint32(this.coreAddress + 188, true); }
+  set errorRecord(value: number) { this.coreView().setUint32(this.coreAddress + 188, value, true); }
 }
 
 /** sxml_source_code_language. */
 export class SourceCodeLanguage extends CoreStruct {
   static readonly sizeOf = 44;
   static readonly alignOf = 4;
-  get languageName(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get grammar(): number { return this.view().getUint32(this.address + 8, true); }
-  set grammar(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get highlightsQuery(): ByteView { return new ByteView(this.memory, this.address + 12); }
-  get localsQuery(): ByteView { return new ByteView(this.memory, this.address + 20); }
-  get injectionsQuery(): ByteView { return new ByteView(this.memory, this.address + 28); }
-  get injectionRegex(): ByteView { return new ByteView(this.memory, this.address + 36); }
+  get languageName(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get grammar(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set grammar(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get highlightsQuery(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 12); }
+  get localsQuery(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 20); }
+  get injectionsQuery(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 28); }
+  get injectionRegex(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 36); }
 }
 
 /** sxml_source_code_language_view. */
 export class SourceCodeLanguageView extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get languages(): number { return this.view().getUint32(this.address + 0, true); }
-  set languages(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get languageCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set languageCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get languages(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set languages(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get languageCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set languageCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_source_location. */
 export class SourceLocation extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
-  get sourceName(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get lineNumber(): number { return this.view().getUint32(this.address + 8, true); }
-  set lineNumber(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get columnNumber(): number { return this.view().getUint32(this.address + 12, true); }
-  set columnNumber(value: number) { this.view().setUint32(this.address + 12, value, true); }
-  get byteOffset(): number { return this.view().getUint32(this.address + 16, true); }
-  set byteOffset(value: number) { this.view().setUint32(this.address + 16, value, true); }
+  get sourceName(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get lineNumber(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set lineNumber(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get columnNumber(): number { return this.coreView().getUint32(this.coreAddress + 12, true); }
+  set columnNumber(value: number) { this.coreView().setUint32(this.coreAddress + 12, value, true); }
+  get byteOffset(): number { return this.coreView().getUint32(this.coreAddress + 16, true); }
+  set byteOffset(value: number) { this.coreView().setUint32(this.coreAddress + 16, value, true); }
 }
 
 /** sxml_static_context_configuration. */
 export class StaticContextConfiguration extends CoreStruct {
   static readonly sizeOf = 60;
   static readonly alignOf = 4;
-  get namespaceBindings(): NamespaceBindingView { return new NamespaceBindingView(this.memory, this.address + 0); }
-  get staticBaseUri(): ByteView { return new ByteView(this.memory, this.address + 8); }
-  get variableDeclarations(): VariableDeclarationView { return new VariableDeclarationView(this.memory, this.address + 16); }
-  get decimalFormats(): DecimalFormatView { return new DecimalFormatView(this.memory, this.address + 24); }
-  get defaultCollationUri(): ByteView { return new ByteView(this.memory, this.address + 32); }
-  get collationBindings(): CollationBindingView { return new CollationBindingView(this.memory, this.address + 40); }
-  get inScopeSchemas(): SchemaView { return new SchemaView(this.memory, this.address + 48); }
-  get hasXpath1CompatibilityMode(): boolean { return this.view().getUint8(this.address + 56) !== 0; }
-  set hasXpath1CompatibilityMode(value: boolean) { this.view().setUint8(this.address + 56, value ? 1 : 0); }
+  get namespaceBindings(): NamespaceBindingView { return new NamespaceBindingView(this.coreMemory, this.coreAddress + 0); }
+  get staticBaseUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 8); }
+  get variableDeclarations(): VariableDeclarationView { return new VariableDeclarationView(this.coreMemory, this.coreAddress + 16); }
+  get decimalFormats(): DecimalFormatView { return new DecimalFormatView(this.coreMemory, this.coreAddress + 24); }
+  get defaultCollationUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 32); }
+  get collationBindings(): CollationBindingView { return new CollationBindingView(this.coreMemory, this.coreAddress + 40); }
+  get inScopeSchemas(): SchemaView { return new SchemaView(this.coreMemory, this.coreAddress + 48); }
+  get hasXpath1CompatibilityMode(): boolean { return this.coreView().getUint8(this.coreAddress + 56) !== 0; }
+  set hasXpath1CompatibilityMode(value: boolean) { this.coreView().setUint8(this.coreAddress + 56, value ? 1 : 0); }
 }
 
 /** sxml_string. */
 export class String extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
-  get utf8(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get codepointCount(): number { return this.view().getUint32(this.address + 8, true); }
-  set codepointCount(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get isAscii(): boolean { return this.view().getUint8(this.address + 12) !== 0; }
-  set isAscii(value: boolean) { this.view().setUint8(this.address + 12, value ? 1 : 0); }
+  get utf8(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get codepointCount(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set codepointCount(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get isAscii(): boolean { return this.coreView().getUint8(this.coreAddress + 12) !== 0; }
+  set isAscii(value: boolean) { this.coreView().setUint8(this.coreAddress + 12, value ? 1 : 0); }
 }
 
 /** sxml_trace_event. */
 export class TraceEvent extends CoreStruct {
   static readonly sizeOf = 88;
   static readonly alignOf = 8;
-  get traceEventKind(): number { return this.view().getInt32(this.address + 0, true); }
-  set traceEventKind(value: number) { this.view().setInt32(this.address + 0, value, true); }
-  get label(): ByteView { return new ByteView(this.memory, this.address + 4); }
-  get value(): Sequence { return new Sequence(this.memory, this.address + 16); }
-  get isTerminating(): boolean { return this.view().getUint8(this.address + 32) !== 0; }
-  set isTerminating(value: boolean) { this.view().setUint8(this.address + 32, value ? 1 : 0); }
-  get errorCode(): ErrorCode { return new ErrorCode(this.memory, this.address + 36); }
-  get location(): SourceLocation { return new SourceLocation(this.memory, this.address + 60); }
-  get processor(): number { return this.view().getUint32(this.address + 80, true); }
-  set processor(value: number) { this.view().setUint32(this.address + 80, value, true); }
+  get traceEventKind(): number { return this.coreView().getInt32(this.coreAddress + 0, true); }
+  set traceEventKind(value: number) { this.coreView().setInt32(this.coreAddress + 0, value, true); }
+  get label(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 4); }
+  get value(): Sequence { return new Sequence(this.coreMemory, this.coreAddress + 16); }
+  get isTerminating(): boolean { return this.coreView().getUint8(this.coreAddress + 32) !== 0; }
+  set isTerminating(value: boolean) { this.coreView().setUint8(this.coreAddress + 32, value ? 1 : 0); }
+  get errorCode(): ErrorCode { return new ErrorCode(this.coreMemory, this.coreAddress + 36); }
+  get location(): SourceLocation { return new SourceLocation(this.coreMemory, this.coreAddress + 60); }
+  get processor(): number { return this.coreView().getUint32(this.coreAddress + 80, true); }
+  set processor(value: number) { this.coreView().setUint32(this.coreAddress + 80, value, true); }
 }
 
 /** sxml_trace_sink. */
 export class TraceSink extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get operations(): number { return this.view().getUint32(this.address + 4, true); }
-  set operations(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get operations(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set operations(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_trace_sink_operations. */
 export class TraceSinkOperations extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
-  get receive(): number { return this.view().getUint32(this.address + 0, true); }
-  set receive(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get receive(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set receive(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_tree_builder. */
 export class TreeBuilder extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get operations(): number { return this.view().getUint32(this.address + 4, true); }
-  set operations(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get operations(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set operations(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_type_identifier. */
 export class TypeIdentifier extends CoreStruct {
   static readonly sizeOf = 4;
   static readonly alignOf = 4;
-  get index(): number { return this.view().getUint32(this.address + 0, true); }
-  set index(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get index(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set index(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
 }
 
 /** sxml_validation_outcome. */
 export class ValidationOutcome extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get validity(): number { return this.view().getInt32(this.address + 0, true); }
-  set validity(value: number) { this.view().setInt32(this.address + 0, value, true); }
-  get errorCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set errorCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get validity(): number { return this.coreView().getInt32(this.coreAddress + 0, true); }
+  set validity(value: number) { this.coreView().setInt32(this.coreAddress + 0, value, true); }
+  get errorCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set errorCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_variable_binding. */
 export class VariableBinding extends CoreStruct {
   static readonly sizeOf = 24;
   static readonly alignOf = 8;
-  get variableName(): NameIdentifier { return new NameIdentifier(this.memory, this.address + 0); }
-  get value(): Sequence { return new Sequence(this.memory, this.address + 8); }
+  get variableName(): NameIdentifier { return new NameIdentifier(this.coreMemory, this.coreAddress + 0); }
+  get value(): Sequence { return new Sequence(this.coreMemory, this.coreAddress + 8); }
 }
 
 /** sxml_variable_binding_view. */
 export class VariableBindingView extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get variableBindings(): number { return this.view().getUint32(this.address + 0, true); }
-  set variableBindings(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get variableBindingCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set variableBindingCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get variableBindings(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set variableBindings(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get variableBindingCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set variableBindingCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_variable_declaration. */
 export class VariableDeclaration extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
-  get variableName(): NameIdentifier { return new NameIdentifier(this.memory, this.address + 0); }
-  get declaredType(): SequenceType { return new SequenceType(this.memory, this.address + 4); }
+  get variableName(): NameIdentifier { return new NameIdentifier(this.coreMemory, this.coreAddress + 0); }
+  get declaredType(): SequenceType { return new SequenceType(this.coreMemory, this.coreAddress + 4); }
 }
 
 /** sxml_variable_declaration_view. */
 export class VariableDeclarationView extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get variableDeclarations(): number { return this.view().getUint32(this.address + 0, true); }
-  set variableDeclarations(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get variableDeclarationCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set variableDeclarationCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get variableDeclarations(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set variableDeclarations(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get variableDeclarationCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set variableDeclarationCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_xml_entity_resolver. */
 export class XmlEntityResolver extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get operations(): number { return this.view().getUint32(this.address + 4, true); }
-  set operations(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get operations(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set operations(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_xml_entity_resolver_operations. */
 export class XmlEntityResolverOperations extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get resolve(): number { return this.view().getUint32(this.address + 0, true); }
-  set resolve(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get release(): number { return this.view().getUint32(this.address + 4, true); }
-  set release(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get resolve(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set resolve(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get release(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set release(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_xml_limits. */
 export class XmlLimits extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get maximumDepth(): number { return this.view().getUint32(this.address + 0, true); }
-  set maximumDepth(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get maximumEntityExpansionByteCount(): number { return this.view().getUint32(this.address + 4, true); }
-  set maximumEntityExpansionByteCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get maximumDepth(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set maximumDepth(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get maximumEntityExpansionByteCount(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set maximumEntityExpansionByteCount(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_xml_parse_request. */
 export class XmlParseRequest extends CoreStruct {
   static readonly sizeOf = 64;
   static readonly alignOf = 4;
-  get input(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get sourceName(): ByteView { return new ByteView(this.memory, this.address + 8); }
-  get documentUri(): ByteView { return new ByteView(this.memory, this.address + 16); }
-  get baseUri(): ByteView { return new ByteView(this.memory, this.address + 24); }
-  get encodingName(): ByteView { return new ByteView(this.memory, this.address + 32); }
-  get diagnostic(): number { return this.view().getUint32(this.address + 40, true); }
-  set diagnostic(value: number) { this.view().setUint32(this.address + 40, value, true); }
-  get entityResolver(): XmlEntityResolver { return new XmlEntityResolver(this.memory, this.address + 44); }
-  get validator(): XmlValidator { return new XmlValidator(this.memory, this.address + 52); }
-  get usesDirectReader(): boolean { return this.view().getUint8(this.address + 60) !== 0; }
-  set usesDirectReader(value: boolean) { this.view().setUint8(this.address + 60, value ? 1 : 0); }
+  get input(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get sourceName(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 8); }
+  get documentUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 16); }
+  get baseUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 24); }
+  get encodingName(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 32); }
+  get diagnostic(): number { return this.coreView().getUint32(this.coreAddress + 40, true); }
+  set diagnostic(value: number) { this.coreView().setUint32(this.coreAddress + 40, value, true); }
+  get entityResolver(): XmlEntityResolver { return new XmlEntityResolver(this.coreMemory, this.coreAddress + 44); }
+  get validator(): XmlValidator { return new XmlValidator(this.coreMemory, this.coreAddress + 52); }
+  get usesDirectReader(): boolean { return this.coreView().getUint8(this.coreAddress + 60) !== 0; }
+  set usesDirectReader(value: boolean) { this.coreView().setUint8(this.coreAddress + 60, value ? 1 : 0); }
 }
 
 /** sxml_xml_parser_configuration. */
 export class XmlParserConfiguration extends CoreStruct {
   static readonly sizeOf = 20;
   static readonly alignOf = 4;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get namePool(): number { return this.view().getUint32(this.address + 8, true); }
-  set namePool(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get limits(): XmlLimits { return new XmlLimits(this.memory, this.address + 12); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get namePool(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set namePool(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get limits(): XmlLimits { return new XmlLimits(this.coreMemory, this.coreAddress + 12); }
 }
 
 /** sxml_xml_validator. */
 export class XmlValidator extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get operations(): number { return this.view().getUint32(this.address + 4, true); }
-  set operations(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get operations(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set operations(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_xpath_evaluation_request. */
 export class XpathEvaluationRequest extends CoreStruct {
   static readonly sizeOf = 88;
   static readonly alignOf = 8;
-  get dynamicContext(): DynamicContextConfiguration { return new DynamicContextConfiguration(this.memory, this.address + 0); }
-  get errorRecord(): number { return this.view().getUint32(this.address + 80, true); }
-  set errorRecord(value: number) { this.view().setUint32(this.address + 80, value, true); }
+  get dynamicContext(): DynamicContextConfiguration { return new DynamicContextConfiguration(this.coreMemory, this.coreAddress + 0); }
+  get errorRecord(): number { return this.coreView().getUint32(this.coreAddress + 80, true); }
+  set errorRecord(value: number) { this.coreView().setUint32(this.coreAddress + 80, value, true); }
 }
 
 /** sxml_xpath_expression_configuration. */
 export class XpathExpressionConfiguration extends CoreStruct {
   static readonly sizeOf = 84;
   static readonly alignOf = 4;
-  get processor(): number { return this.view().getUint32(this.address + 0, true); }
-  set processor(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get expressionText(): ByteView { return new ByteView(this.memory, this.address + 4); }
-  get sourceName(): ByteView { return new ByteView(this.memory, this.address + 12); }
-  get staticContext(): StaticContextConfiguration { return new StaticContextConfiguration(this.memory, this.address + 20); }
-  get errorRecord(): number { return this.view().getUint32(this.address + 80, true); }
-  set errorRecord(value: number) { this.view().setUint32(this.address + 80, value, true); }
+  get processor(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set processor(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get expressionText(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 4); }
+  get sourceName(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 12); }
+  get staticContext(): StaticContextConfiguration { return new StaticContextConfiguration(this.coreMemory, this.coreAddress + 20); }
+  get errorRecord(): number { return this.coreView().getUint32(this.coreAddress + 80, true); }
+  set errorRecord(value: number) { this.coreView().setUint32(this.coreAddress + 80, value, true); }
 }
 
 /** sxml_xquery_evaluation_request. */
 export class XqueryEvaluationRequest extends CoreStruct {
   static readonly sizeOf = 96;
   static readonly alignOf = 8;
-  get dynamicContext(): DynamicContextConfiguration { return new DynamicContextConfiguration(this.memory, this.address + 0); }
-  get errorRecord(): number { return this.view().getUint32(this.address + 80, true); }
-  set errorRecord(value: number) { this.view().setUint32(this.address + 80, value, true); }
-  get updateSink(): XqueryUpdateSink { return new XqueryUpdateSink(this.memory, this.address + 84); }
+  get dynamicContext(): DynamicContextConfiguration { return new DynamicContextConfiguration(this.coreMemory, this.coreAddress + 0); }
+  get errorRecord(): number { return this.coreView().getUint32(this.coreAddress + 80, true); }
+  set errorRecord(value: number) { this.coreView().setUint32(this.coreAddress + 80, value, true); }
+  get updateSink(): XqueryUpdateSink { return new XqueryUpdateSink(this.coreMemory, this.coreAddress + 84); }
 }
 
 /** sxml_xquery_put_document. */
 export class XqueryPutDocument extends CoreStruct {
   static readonly sizeOf = 40;
   static readonly alignOf = 8;
-  get uri(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get node(): Item { return new Item(this.memory, this.address + 8); }
-  get serializationParameters(): Sequence { return new Sequence(this.memory, this.address + 24); }
+  get uri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get node(): Item { return new Item(this.coreMemory, this.coreAddress + 8); }
+  get serializationParameters(): Sequence { return new Sequence(this.coreMemory, this.coreAddress + 24); }
 }
 
 /** sxml_xquery_query_configuration. */
 export class XqueryQueryConfiguration extends CoreStruct {
   static readonly sizeOf = 84;
   static readonly alignOf = 4;
-  get processor(): number { return this.view().getUint32(this.address + 0, true); }
-  set processor(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get expressionText(): ByteView { return new ByteView(this.memory, this.address + 4); }
-  get sourceName(): ByteView { return new ByteView(this.memory, this.address + 12); }
-  get staticContext(): StaticContextConfiguration { return new StaticContextConfiguration(this.memory, this.address + 20); }
-  get errorRecord(): number { return this.view().getUint32(this.address + 80, true); }
-  set errorRecord(value: number) { this.view().setUint32(this.address + 80, value, true); }
+  get processor(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set processor(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get expressionText(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 4); }
+  get sourceName(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 12); }
+  get staticContext(): StaticContextConfiguration { return new StaticContextConfiguration(this.coreMemory, this.coreAddress + 20); }
+  get errorRecord(): number { return this.coreView().getUint32(this.coreAddress + 80, true); }
+  set errorRecord(value: number) { this.coreView().setUint32(this.coreAddress + 80, value, true); }
 }
 
 /** sxml_xquery_update_sink. */
 export class XqueryUpdateSink extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get operations(): number { return this.view().getUint32(this.address + 4, true); }
-  set operations(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get operations(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set operations(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_xquery_update_sink_operations. */
 export class XqueryUpdateSinkOperations extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get receiveUpdatedTree(): number { return this.view().getUint32(this.address + 0, true); }
-  set receiveUpdatedTree(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get receivePutDocument(): number { return this.view().getUint32(this.address + 4, true); }
-  set receivePutDocument(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get receiveUpdatedTree(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set receiveUpdatedTree(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get receivePutDocument(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set receivePutDocument(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_xquery_updated_tree. */
 export class XqueryUpdatedTree extends CoreStruct {
   static readonly sizeOf = 32;
   static readonly alignOf = 8;
-  get originalRoot(): Item { return new Item(this.memory, this.address + 0); }
-  get updatedRoot(): Item { return new Item(this.memory, this.address + 16); }
+  get originalRoot(): Item { return new Item(this.coreMemory, this.coreAddress + 0); }
+  get updatedRoot(): Item { return new Item(this.coreMemory, this.coreAddress + 16); }
 }
 
 /** sxml_xslt_collected_result_document. */
 export class XsltCollectedResultDocument extends CoreStruct {
   static readonly sizeOf = 32;
   static readonly alignOf = 8;
-  get absoluteUri(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get value(): Sequence { return new Sequence(this.memory, this.address + 8); }
-  get serializedBytes(): ByteView { return new ByteView(this.memory, this.address + 24); }
+  get absoluteUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get value(): Sequence { return new Sequence(this.coreMemory, this.coreAddress + 8); }
+  get serializedBytes(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 24); }
 }
 
 /** sxml_xslt_output_definition. */
 export class XsltOutputDefinition extends CoreStruct {
   static readonly sizeOf = 180;
   static readonly alignOf = 4;
-  get serializationParameters(): SerializationParameters { return new SerializationParameters(this.memory, this.address + 0); }
-  get buildTree(): number { return this.view().getInt32(this.address + 172, true); }
-  set buildTree(value: number) { this.view().setInt32(this.address + 172, value, true); }
-  get hasSerializationMethod(): boolean { return this.view().getUint8(this.address + 176) !== 0; }
-  set hasSerializationMethod(value: boolean) { this.view().setUint8(this.address + 176, value ? 1 : 0); }
+  get serializationParameters(): SerializationParameters { return new SerializationParameters(this.coreMemory, this.coreAddress + 0); }
+  get buildTree(): number { return this.coreView().getInt32(this.coreAddress + 172, true); }
+  set buildTree(value: number) { this.coreView().setInt32(this.coreAddress + 172, value, true); }
+  get hasSerializationMethod(): boolean { return this.coreView().getUint8(this.coreAddress + 176) !== 0; }
+  set hasSerializationMethod(value: boolean) { this.coreView().setUint8(this.coreAddress + 176, value ? 1 : 0); }
 }
 
 /** sxml_xslt_result_document. */
 export class XsltResultDocument extends CoreStruct {
   static readonly sizeOf = 32;
   static readonly alignOf = 8;
-  get absoluteUri(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get value(): Sequence { return new Sequence(this.memory, this.address + 8); }
-  get isAbandoned(): boolean { return this.view().getUint8(this.address + 24) !== 0; }
-  set isAbandoned(value: boolean) { this.view().setUint8(this.address + 24, value ? 1 : 0); }
+  get absoluteUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get value(): Sequence { return new Sequence(this.coreMemory, this.coreAddress + 8); }
+  get isAbandoned(): boolean { return this.coreView().getUint8(this.coreAddress + 24) !== 0; }
+  set isAbandoned(value: boolean) { this.coreView().setUint8(this.coreAddress + 24, value ? 1 : 0); }
 }
 
 /** sxml_xslt_result_document_collector_configuration. */
 export class XsltResultDocumentCollectorConfiguration extends CoreStruct {
   static readonly sizeOf = 16;
   static readonly alignOf = 4;
-  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
-  get maximumByteCount(): number { return this.view().getUint32(this.address + 8, true); }
-  set maximumByteCount(value: number) { this.view().setUint32(this.address + 8, value, true); }
-  get resultDelivery(): number { return this.view().getInt32(this.address + 12, true); }
-  set resultDelivery(value: number) { this.view().setInt32(this.address + 12, value, true); }
+  get allocator(): Allocator { return new Allocator(this.coreMemory, this.coreAddress + 0); }
+  get maximumByteCount(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set maximumByteCount(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
+  get resultDelivery(): number { return this.coreView().getInt32(this.coreAddress + 12, true); }
+  set resultDelivery(value: number) { this.coreView().setInt32(this.coreAddress + 12, value, true); }
 }
 
 /** sxml_xslt_result_document_handler. */
 export class XsltResultDocumentHandler extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get state(): number { return this.view().getUint32(this.address + 0, true); }
-  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get operations(): number { return this.view().getUint32(this.address + 4, true); }
-  set operations(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get state(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set state(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get operations(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set operations(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_xslt_result_document_handler_operations. */
 export class XsltResultDocumentHandlerOperations extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
-  get open(): number { return this.view().getUint32(this.address + 0, true); }
-  set open(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get close(): number { return this.view().getUint32(this.address + 4, true); }
-  set close(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get open(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set open(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get close(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set close(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
 }
 
 /** sxml_xslt_result_document_request. */
 export class XsltResultDocumentRequest extends CoreStruct {
   static readonly sizeOf = 24;
   static readonly alignOf = 4;
-  get href(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get absoluteUri(): ByteView { return new ByteView(this.memory, this.address + 8); }
-  get outputDefinition(): number { return this.view().getUint32(this.address + 16, true); }
-  set outputDefinition(value: number) { this.view().setUint32(this.address + 16, value, true); }
-  get processor(): number { return this.view().getUint32(this.address + 20, true); }
-  set processor(value: number) { this.view().setUint32(this.address + 20, value, true); }
+  get href(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get absoluteUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 8); }
+  get outputDefinition(): number { return this.coreView().getUint32(this.coreAddress + 16, true); }
+  set outputDefinition(value: number) { this.coreView().setUint32(this.coreAddress + 16, value, true); }
+  get processor(): number { return this.coreView().getUint32(this.coreAddress + 20, true); }
+  set processor(value: number) { this.coreView().setUint32(this.coreAddress + 20, value, true); }
 }
 
 /** sxml_xslt_result_document_target. */
 export class XsltResultDocumentTarget extends CoreStruct {
   static readonly sizeOf = 12;
   static readonly alignOf = 4;
-  get outputStream(): OutputStream { return new OutputStream(this.memory, this.address + 0); }
-  get resultDelivery(): number { return this.view().getInt32(this.address + 8, true); }
-  set resultDelivery(value: number) { this.view().setInt32(this.address + 8, value, true); }
+  get outputStream(): OutputStream { return new OutputStream(this.coreMemory, this.coreAddress + 0); }
+  get resultDelivery(): number { return this.coreView().getInt32(this.coreAddress + 8, true); }
+  set resultDelivery(value: number) { this.coreView().setInt32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_xslt_stylesheet_configuration. */
 export class XsltStylesheetConfiguration extends CoreStruct {
   static readonly sizeOf = 124;
   static readonly alignOf = 4;
-  get processor(): number { return this.view().getUint32(this.address + 0, true); }
-  set processor(value: number) { this.view().setUint32(this.address + 0, value, true); }
-  get principalModuleText(): ByteView { return new ByteView(this.memory, this.address + 4); }
-  get principalModuleUriReference(): ByteView { return new ByteView(this.memory, this.address + 12); }
-  get packageVersion(): ByteView { return new ByteView(this.memory, this.address + 20); }
-  get sourceName(): ByteView { return new ByteView(this.memory, this.address + 28); }
-  get staticParameters(): VariableBindingView { return new VariableBindingView(this.memory, this.address + 36); }
-  get staticContext(): StaticContextConfiguration { return new StaticContextConfiguration(this.memory, this.address + 44); }
-  get principalModuleSource(): number { return this.view().getInt32(this.address + 104, true); }
-  set principalModuleSource(value: number) { this.view().setInt32(this.address + 104, value, true); }
-  get errorRecord(): number { return this.view().getUint32(this.address + 108, true); }
-  set errorRecord(value: number) { this.view().setUint32(this.address + 108, value, true); }
-  get fallsBackToUnstreamed(): boolean { return this.view().getUint8(this.address + 112) !== 0; }
-  set fallsBackToUnstreamed(value: boolean) { this.view().setUint8(this.address + 112, value ? 1 : 0); }
-  get reportSink(): SchemaReportSink { return new SchemaReportSink(this.memory, this.address + 116); }
+  get processor(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set processor(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get principalModuleText(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 4); }
+  get principalModuleUriReference(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 12); }
+  get packageVersion(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 20); }
+  get sourceName(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 28); }
+  get staticParameters(): VariableBindingView { return new VariableBindingView(this.coreMemory, this.coreAddress + 36); }
+  get staticContext(): StaticContextConfiguration { return new StaticContextConfiguration(this.coreMemory, this.coreAddress + 44); }
+  get principalModuleSource(): number { return this.coreView().getInt32(this.coreAddress + 104, true); }
+  set principalModuleSource(value: number) { this.coreView().setInt32(this.coreAddress + 104, value, true); }
+  get errorRecord(): number { return this.coreView().getUint32(this.coreAddress + 108, true); }
+  set errorRecord(value: number) { this.coreView().setUint32(this.coreAddress + 108, value, true); }
+  get fallsBackToUnstreamed(): boolean { return this.coreView().getUint8(this.coreAddress + 112) !== 0; }
+  set fallsBackToUnstreamed(value: boolean) { this.coreView().setUint8(this.coreAddress + 112, value ? 1 : 0); }
+  get reportSink(): SchemaReportSink { return new SchemaReportSink(this.coreMemory, this.coreAddress + 116); }
 }
 
 /** sxml_xslt_transformation_request. */
 export class XsltTransformationRequest extends CoreStruct {
   static readonly sizeOf = 184;
   static readonly alignOf = 8;
-  get dynamicContext(): DynamicContextConfiguration { return new DynamicContextConfiguration(this.memory, this.address + 0); }
-  get initialMatchSelection(): Sequence { return new Sequence(this.memory, this.address + 80); }
-  get templateParameters(): VariableBindingView { return new VariableBindingView(this.memory, this.address + 96); }
-  get tunnelParameters(): VariableBindingView { return new VariableBindingView(this.memory, this.address + 104); }
-  get functionArguments(): SequenceView { return new SequenceView(this.memory, this.address + 112); }
-  get streamedSourceUri(): ByteView { return new ByteView(this.memory, this.address + 120); }
-  get baseOutputUri(): ByteView { return new ByteView(this.memory, this.address + 128); }
-  get outputDefinition(): number { return this.view().getUint32(this.address + 136, true); }
-  set outputDefinition(value: number) { this.view().setUint32(this.address + 136, value, true); }
-  get outputStream(): OutputStream { return new OutputStream(this.memory, this.address + 140); }
-  get resultDocumentHandler(): XsltResultDocumentHandler { return new XsltResultDocumentHandler(this.memory, this.address + 148); }
-  get errorRecord(): number { return this.view().getUint32(this.address + 156, true); }
-  set errorRecord(value: number) { this.view().setUint32(this.address + 156, value, true); }
-  get initialModeName(): NameIdentifier { return new NameIdentifier(this.memory, this.address + 160); }
-  get initialTemplateName(): NameIdentifier { return new NameIdentifier(this.memory, this.address + 164); }
-  get initialFunctionName(): NameIdentifier { return new NameIdentifier(this.memory, this.address + 168); }
-  get invocationKind(): number { return this.view().getInt32(this.address + 172, true); }
-  set invocationKind(value: number) { this.view().setInt32(this.address + 172, value, true); }
-  get resultDelivery(): number { return this.view().getInt32(this.address + 176, true); }
-  set resultDelivery(value: number) { this.view().setInt32(this.address + 176, value, true); }
-  get hasInitialMatchSelection(): boolean { return this.view().getUint8(this.address + 180) !== 0; }
-  set hasInitialMatchSelection(value: boolean) { this.view().setUint8(this.address + 180, value ? 1 : 0); }
-  get selectsUnnamedMode(): boolean { return this.view().getUint8(this.address + 181) !== 0; }
-  set selectsUnnamedMode(value: boolean) { this.view().setUint8(this.address + 181, value ? 1 : 0); }
+  get dynamicContext(): DynamicContextConfiguration { return new DynamicContextConfiguration(this.coreMemory, this.coreAddress + 0); }
+  get initialMatchSelection(): Sequence { return new Sequence(this.coreMemory, this.coreAddress + 80); }
+  get templateParameters(): VariableBindingView { return new VariableBindingView(this.coreMemory, this.coreAddress + 96); }
+  get tunnelParameters(): VariableBindingView { return new VariableBindingView(this.coreMemory, this.coreAddress + 104); }
+  get functionArguments(): SequenceView { return new SequenceView(this.coreMemory, this.coreAddress + 112); }
+  get streamedSourceUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 120); }
+  get baseOutputUri(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 128); }
+  get outputDefinition(): number { return this.coreView().getUint32(this.coreAddress + 136, true); }
+  set outputDefinition(value: number) { this.coreView().setUint32(this.coreAddress + 136, value, true); }
+  get outputStream(): OutputStream { return new OutputStream(this.coreMemory, this.coreAddress + 140); }
+  get resultDocumentHandler(): XsltResultDocumentHandler { return new XsltResultDocumentHandler(this.coreMemory, this.coreAddress + 148); }
+  get errorRecord(): number { return this.coreView().getUint32(this.coreAddress + 156, true); }
+  set errorRecord(value: number) { this.coreView().setUint32(this.coreAddress + 156, value, true); }
+  get initialModeName(): NameIdentifier { return new NameIdentifier(this.coreMemory, this.coreAddress + 160); }
+  get initialTemplateName(): NameIdentifier { return new NameIdentifier(this.coreMemory, this.coreAddress + 164); }
+  get initialFunctionName(): NameIdentifier { return new NameIdentifier(this.coreMemory, this.coreAddress + 168); }
+  get invocationKind(): number { return this.coreView().getInt32(this.coreAddress + 172, true); }
+  set invocationKind(value: number) { this.coreView().setInt32(this.coreAddress + 172, value, true); }
+  get resultDelivery(): number { return this.coreView().getInt32(this.coreAddress + 176, true); }
+  set resultDelivery(value: number) { this.coreView().setInt32(this.coreAddress + 176, value, true); }
+  get hasInitialMatchSelection(): boolean { return this.coreView().getUint8(this.coreAddress + 180) !== 0; }
+  set hasInitialMatchSelection(value: boolean) { this.coreView().setUint8(this.coreAddress + 180, value ? 1 : 0); }
+  get selectsUnnamedMode(): boolean { return this.coreView().getUint8(this.coreAddress + 181) !== 0; }
+  set selectsUnnamedMode(value: boolean) { this.coreView().setUint8(this.coreAddress + 181, value ? 1 : 0); }
 }
 
 /** sxml_atomic_datum_datum_details. */
 export class AtomicDatumDatumDetails extends CoreStruct {
   static readonly sizeOf = 24;
   static readonly alignOf = 8;
-  get boolean(): boolean { return this.view().getUint8(this.address + 0) !== 0; }
-  set boolean(value: boolean) { this.view().setUint8(this.address + 0, value ? 1 : 0); }
-  get integer(): bigint { return this.view().getBigInt64(this.address + 0, true); }
-  set integer(value: bigint) { this.view().setBigInt64(this.address + 0, value, true); }
-  get decimalText(): ByteView { return new ByteView(this.memory, this.address + 0); }
-  get floatNumber(): number { return this.view().getFloat32(this.address + 0, true); }
-  set floatNumber(value: number) { this.view().setFloat32(this.address + 0, value, true); }
-  get doubleNumber(): number { return this.view().getFloat64(this.address + 0, true); }
-  set doubleNumber(value: number) { this.view().setFloat64(this.address + 0, value, true); }
-  get string(): String { return new String(this.memory, this.address + 0); }
-  get qname(): QnameDatum { return new QnameDatum(this.memory, this.address + 0); }
-  get dateTime(): DateTime { return new DateTime(this.memory, this.address + 0); }
-  get duration(): Duration { return new Duration(this.memory, this.address + 0); }
-  get binary(): ByteView { return new ByteView(this.memory, this.address + 0); }
+  get boolean(): boolean { return this.coreView().getUint8(this.coreAddress + 0) !== 0; }
+  set boolean(value: boolean) { this.coreView().setUint8(this.coreAddress + 0, value ? 1 : 0); }
+  get integer(): bigint { return this.coreView().getBigInt64(this.coreAddress + 0, true); }
+  set integer(value: bigint) { this.coreView().setBigInt64(this.coreAddress + 0, value, true); }
+  get decimalText(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
+  get floatNumber(): number { return this.coreView().getFloat32(this.coreAddress + 0, true); }
+  set floatNumber(value: number) { this.coreView().setFloat32(this.coreAddress + 0, value, true); }
+  get doubleNumber(): number { return this.coreView().getFloat64(this.coreAddress + 0, true); }
+  set doubleNumber(value: number) { this.coreView().setFloat64(this.coreAddress + 0, value, true); }
+  get string(): String { return new String(this.coreMemory, this.coreAddress + 0); }
+  get qname(): QnameDatum { return new QnameDatum(this.coreMemory, this.coreAddress + 0); }
+  get dateTime(): DateTime { return new DateTime(this.coreMemory, this.coreAddress + 0); }
+  get duration(): Duration { return new Duration(this.coreMemory, this.coreAddress + 0); }
+  get binary(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 0); }
 }
 
 

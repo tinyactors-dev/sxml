@@ -25,8 +25,8 @@
 # checks the size budgets of D93, D138, D189 and D272.
 
 add_library(sxml_javascript STATIC sxml_javascript_exports.c sxml_javascript_full_exports.c
-    sxml_javascript_host.c sxml_javascript_stream.c)
-target_link_libraries(sxml_javascript PUBLIC sxml_host)
+    sxml_javascript_host.c sxml_javascript_stream.c sxml_javascript_core.c)
+target_link_libraries(sxml_javascript PUBLIC sxml_host sxml_call)
 sxml_apply_project_flags(sxml_javascript)
 
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "WASI")
@@ -37,10 +37,15 @@ endif()
 # XQuery, XSLT and XSD, and every optional feature. The host shim keeps
 # its two source lists (bindings/host/CMakeLists.txt); this links both.
 add_executable(sxml_javascript_module sxml_javascript_exports.c sxml_javascript_full_exports.c
-    sxml_javascript_host.c sxml_javascript_stream.c ${SXML_HOST_CORE_SOURCES} ${SXML_HOST_FULL_SOURCES}
+    sxml_javascript_host.c sxml_javascript_stream.c sxml_javascript_core.c
+    ${SXML_HOST_CORE_SOURCES} ${SXML_HOST_FULL_SOURCES}
     "${SXML_HOST_INCLUDE_DIRECTORY}/sxml_host_full_features.c")
 target_include_directories(sxml_javascript_module PRIVATE "${SXML_HOST_INCLUDE_DIRECTORY}")
-target_link_libraries(sxml_javascript_module PRIVATE sxml)
+target_link_libraries(sxml_javascript_module PRIVATE sxml_call sxml)
+# sxml_call's entry points (bindings/host/sxml_call.h), through which
+# src/core.ts calls core.
+target_link_options(sxml_javascript_module PRIVATE -Wl,--export=sxml_call
+    -Wl,--export=sxml_call_operations -Wl,--export=sxml_call_through)
 set_target_properties(sxml_javascript_module PROPERTIES OUTPUT_NAME sxml SUFFIX ".wasm")
 # The linker map beside the module names what each object adds, for
 # javascript/size_budget's growth guard (D225).
@@ -127,6 +132,13 @@ if(SXML_BUILD_TESTS AND SXML_NODE_EXECUTABLE)
             "${CMAKE_CURRENT_SOURCE_DIR}/test/stream.test.ts"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
     set_tests_properties(javascript/streams PROPERTIES
+        ENVIRONMENT "SXML_WASM_PATH=$<TARGET_FILE:sxml_javascript_module>")
+    # A processor over core through sxml_call (test/core.test.ts, D343).
+    add_test(NAME javascript/core
+        COMMAND "${SXML_NODE_EXECUTABLE}" --expose-gc --test --test-reporter=dot
+            "${CMAKE_CURRENT_SOURCE_DIR}/test/core.test.ts"
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+    set_tests_properties(javascript/core PROPERTIES
         ENVIRONMENT "SXML_WASM_PATH=$<TARGET_FILE:sxml_javascript_module>")
     # Host API contract and shared scenarios (bindings/host/api.json).
     add_test(NAME javascript/api_scenarios

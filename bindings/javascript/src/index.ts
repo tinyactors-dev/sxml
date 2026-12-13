@@ -49,6 +49,7 @@ import {
   type Validity,
   WASM32_LAYOUT,
 } from './generated.ts';
+import { Core, type CoreExports } from './core-call.ts';
 import { linkLanguageModule } from './linker.ts';
 import {
   type ChunkSource,
@@ -931,7 +932,7 @@ export class SchemaError extends SxmlError {
 
 // -------------------------------------------------------------- The module
 
-interface Exports {
+interface Exports extends CoreExports {
   memory: WebAssembly.Memory;
   _initialize(): void;
   sxml_javascript_processor_create(request: number): number;
@@ -1241,6 +1242,8 @@ function splitName(name: string): [string, string] {
 export class Sxml {
   /** @internal */
   readonly exports: Exports;
+  /** Calls into core through sxml_call (D342). @internal */
+  readonly core: Core;
   /** The library version, such as '0.2.0'. */
   readonly version: string;
   /** The optional features of the module: all of them (D272; 'test' adds
@@ -1257,6 +1260,7 @@ export class Sxml {
   /** @internal Use load(). */
   constructor(exports: Exports) {
     this.exports = exports;
+    this.core = new Core(exports);
     this.registry = new FinalizationRegistry((held: Held) => {
       if (held.kind === 'processor') {
         held.processor.destroy();
@@ -1713,6 +1717,10 @@ export async function load(options: LoadOptions = {}): Promise<Sxml> {
         sxml === undefined ? status_ok : sxml.read(processor, request),
       release_reader: (processor: number, identifier: number): void =>
         sxml?.releaseReader(processor, identifier),
+    },
+    sxml_call: {
+      upcall: (target: number, callback: number, frame: number): void =>
+        sxml?.core.upcall(target, callback, frame),
     },
   });
   const exports = instance.exports as unknown as Exports;

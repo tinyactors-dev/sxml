@@ -518,16 +518,18 @@ declare function local:typescript-field($field as map(*)) as xs:string* {
     'f64': ('number', 'Float64') }
   return
     if ($field?kind = 'bool') then (
-      '  get ' || $name || '(): boolean { return this.view().getUint8(this.address + ' || $at || ') !== 0; }',
-      '  set ' || $name || '(value: boolean) { this.view().setUint8(this.address + ' || $at || ', value ? 1 : 0); }')
+      '  get ' || $name || '(): boolean { return this.coreView().getUint8(this.coreAddress + ' || $at || ') !== 0; }',
+      '  set ' || $name || '(value: boolean) { this.coreView().setUint8(this.coreAddress + ' || $at || ', value ? 1 : 0); }')
     else if ($field?kind = ('struct', 'union')) then
       '  get ' || $name || '(): ' || local:pascal($field?type) || ' { return new ' || local:pascal($field?type) ||
-        '(this.memory, this.address + ' || $at || '); }'
+        '(this.coreMemory, this.coreAddress + ' || $at || '); }'
     else
       let $type := $scalar($field?kind)
+      (: One byte has no byte order. :)
+      let $order := if ($field?kind = ('u8', 'i8')) then '' else ', true'
       return (
-        '  get ' || $name || '(): ' || $type[1] || ' { return this.view().get' || $type[2] || '(this.address + ' || $at || ', true); }',
-        '  set ' || $name || '(value: ' || $type[1] || ') { this.view().set' || $type[2] || '(this.address + ' || $at || ', value, true); }')
+        '  get ' || $name || '(): ' || $type[1] || ' { return this.coreView().get' || $type[2] || '(this.coreAddress + ' || $at || $order || '); }',
+        '  set ' || $name || '(value: ' || $type[1] || ') { this.coreView().set' || $type[2] || '(this.coreAddress + ' || $at || ', value' || $order || '); }')
 };
 
 declare function local:typescript-core() as xs:string {
@@ -558,7 +560,7 @@ declare function local:typescript-core() as xs:string {
     'export const CORE_ENUM = {',
     for $enum in local:enums()
     return (
-      '  ' || $enum?name || ': {',
+      '  ' || local:pascal($enum?name) || ': {',
       $enum?constants?* ! ('    ' || local:constant-name($enum?name, ?name) || ': ' || ?value || ','),
       '  },'),
     '} as const;',
@@ -586,6 +588,7 @@ switch ($target)
   case 'kotlin-core' return local:kotlin-core()
   case 'typescript-core' return local:typescript-core()
   default return error(QName('', 'CALL'), 'unknown target ' || $target)
+
 
 
 
