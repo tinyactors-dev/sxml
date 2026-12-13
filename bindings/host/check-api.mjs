@@ -141,10 +141,10 @@ try {
     },
   ];
 
-  // The glue through which bindings call core (D342), from api.xml's <core>.
+  // sxml_call, through which bindings call core (D342), from api.xml's <core>.
   targets.push(
-    { name: 'c-header', path: 'bindings/host/sxml_glue.h', extra: [], script: 'bindings/host/glue-generate.xq' },
-    { name: 'c-source', path: 'bindings/host/sxml_glue.c', extra: [], script: 'bindings/host/glue-generate.xq' },
+    { name: 'c-header', path: 'bindings/host/sxml_call.h', extra: [], script: 'bindings/host/call-generate.xq' },
+    { name: 'c-source', path: 'bindings/host/sxml_call.c', extra: [], script: 'bindings/host/call-generate.xq' },
   );
 
   let stale = 0;
