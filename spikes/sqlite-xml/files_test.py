@@ -70,8 +70,11 @@ check("xmlexists is true for a non-empty result", run("select xmlexists('//line[
 db.execute("create table orders(doc blob)")
 db.execute("insert into orders values (xmlparse(?))", (order,))
 check("the two-argument form can be indexed", run("create index o1 on orders(xmlquery('count(//line)', doc))"), [])
+# It reads files, so it is direct-only and not deterministic; SQLite names
+# whichever it checks first (3.46 checks determinism).
 check("the three-argument form cannot", run("create index o2 on orders(xmlquery('count(//line)', doc, 'docs'))"),
-      "error: unsafe use of xmlquery()")
+      lambda actual: actual in ("error: unsafe use of xmlquery()",
+                                "error: non-deterministic functions prohibited in index expressions"))
 run("create view reading as select xmlquery('1', doc, 'docs') from orders")
 check("nor be used in a view (direct-only)", run("select * from reading"), "error: unsafe use of xmlquery()")
 check("writes go through the virtual table", run("update docs set content = '<rates/>' where uri = 'rates.xml'"), [])
