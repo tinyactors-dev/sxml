@@ -102,7 +102,7 @@ try {
     .sort()
     .map(name => {
       const outPath = join(work, `core-${name}.json`);
-      writeFileSync(outPath, run(process.execPath, [describeScript, `include/sxml/${name}`, 'sxml_', 'include']), 'utf8');
+      writeFileSync(outPath, run(process.execPath, [describeScript, `include/sxml/${name}`, 'sxml_', 'include', '--layouts']), 'utf8');
       return outPath;
     });
   process.stdout.write(run(sxmlBin, [
@@ -142,9 +142,23 @@ try {
   ];
 
   // sxml_call, through which bindings call core (D342), from api.xml's <core>.
+  // The layout tables measure the frames of the header generated now, so one
+  // --update brings every file up to date.
+  const callScript = 'bindings/host/call-generate.xq';
+  const callHeader = join(work, 'sxml_call.h');
+  writeFileSync(callHeader, run(sxmlBin, [
+    'xquery', '--context-item=bindings/host/api.xml', '--param=target=c-header', '--method=text', callScript,
+  ]), 'utf8');
+  const callDescribed = join(work, 'sxml_call.json');
+  writeFileSync(callDescribed, run(process.execPath, [describeScript, callHeader, 'sxml_', 'include', '--layouts']), 'utf8');
+  const layoutsParam = `--param=described=${[callDescribed, ...coreDescribed].join(' ')}`;
   targets.push(
-    { name: 'c-header', path: 'bindings/host/sxml_call.h', extra: [], script: 'bindings/host/call-generate.xq' },
-    { name: 'c-source', path: 'bindings/host/sxml_call.c', extra: [], script: 'bindings/host/call-generate.xq' },
+    { name: 'c-header', path: 'bindings/host/sxml_call.h', extra: [], script: callScript },
+    { name: 'c-source', path: 'bindings/host/sxml_call.c', extra: [], script: callScript },
+    { name: 'kotlin-layout', path: 'bindings/kotlin/src/main/kotlin/dev/tinyactors/sxml/CoreLayout.kt',
+      extra: ['--allow-file-access', layoutsParam], script: callScript },
+    { name: 'typescript-layout', path: 'bindings/javascript/src/core-layout.ts',
+      extra: ['--allow-file-access', layoutsParam], script: callScript },
   );
 
   let stale = 0;
