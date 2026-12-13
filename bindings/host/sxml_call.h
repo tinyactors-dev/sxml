@@ -5,15 +5,23 @@
 
 #include "sxml/processor.h"
 #include "sxml/memory.h"
+#include "sxml/tree.h"
 #include "sxml/xdm.h"
 #include "sxml/types.h"
 #include "sxml/bundle.h"
+#include "sxml/exi.h"
 #include "sxml/name.h"
 #include "sxml/serialize.h"
+#include "sxml/program.h"
+#include "sxml/schema.h"
+#include "sxml/schematron.h"
 #include "sxml/status.h"
 #include "sxml/string.h"
 #include "sxml/version.h"
+#include "sxml/xml.h"
 #include "sxml/xpath.h"
+#include "sxml/xquery.h"
+#include "sxml/xslt.h"
 
 #include <stdint.h>
 
@@ -22,53 +30,126 @@ enum {
     SXML_FUNCTION_ALL_OPTIONAL_FEATURES = 0,
     SXML_FUNCTION_ALLOCATOR_ALLOCATE = 1,
     SXML_FUNCTION_ALLOCATOR_RELEASE = 2,
-    SXML_FUNCTION_ATOMIC_ITEM_MAKE = 3,
-    SXML_FUNCTION_BUILTIN_TYPE_IDENTIFIER = 4,
-    SXML_FUNCTION_BUNDLE_PROGRAM_CREATE = 5,
-    SXML_FUNCTION_BUNDLE_PROGRAM_DESTROY = 6,
-    SXML_FUNCTION_BUNDLE_RESOLVER_AS_RESOURCE_RESOLVER = 7,
-    SXML_FUNCTION_BUNDLE_RESOLVER_CREATE = 8,
-    SXML_FUNCTION_BUNDLE_RESOLVER_DESTROY = 9,
-    SXML_FUNCTION_COUNTING_ALLOCATOR_AS_ALLOCATOR = 10,
-    SXML_FUNCTION_COUNTING_ALLOCATOR_CREATE = 11,
-    SXML_FUNCTION_COUNTING_ALLOCATOR_DESTROY = 12,
-    SXML_FUNCTION_COUNTING_ALLOCATOR_READ_COUNTS = 13,
-    SXML_FUNCTION_DEFAULT_ALLOCATOR = 14,
-    SXML_FUNCTION_ITEM_HEAP_CLEAR_RAISED_ERROR = 15,
-    SXML_FUNCTION_ITEM_RELEASE = 16,
-    SXML_FUNCTION_NAME_POOL_GET_NAME_PARTS = 17,
-    SXML_FUNCTION_NAME_POOL_GET_NAMESPACE_URI = 18,
-    SXML_FUNCTION_NAME_POOL_INTERN_NAME = 19,
-    SXML_FUNCTION_NAME_POOL_INTERN_NAMESPACE_PREFIX = 20,
-    SXML_FUNCTION_NAME_POOL_INTERN_NAMESPACE_URI = 21,
-    SXML_FUNCTION_OPTIONAL_FEATURE_GET_NAME = 22,
-    SXML_FUNCTION_OPTIONAL_FEATURE_GET_NAMESPACE_BINDINGS = 23,
-    SXML_FUNCTION_OUTPUT_BUFFER_AS_OUTPUT_STREAM = 24,
-    SXML_FUNCTION_OUTPUT_BUFFER_CLEAR = 25,
-    SXML_FUNCTION_OUTPUT_BUFFER_CREATE = 26,
-    SXML_FUNCTION_OUTPUT_BUFFER_DESTROY = 27,
-    SXML_FUNCTION_OUTPUT_BUFFER_GET_BYTES = 28,
-    SXML_FUNCTION_PROCESSOR_CREATE = 29,
-    SXML_FUNCTION_PROCESSOR_DESTROY = 30,
-    SXML_FUNCTION_PROCESSOR_GET_ITEM_HEAP = 31,
-    SXML_FUNCTION_PROCESSOR_GET_NAME_POOL = 32,
-    SXML_FUNCTION_PROCESSOR_PARSE_DOCUMENT = 33,
-    SXML_FUNCTION_SEQUENCE_EMPTY = 34,
-    SXML_FUNCTION_SEQUENCE_FROM_ITEM = 35,
-    SXML_FUNCTION_SEQUENCE_RELEASE = 36,
-    SXML_FUNCTION_SERIALIZATION_PARAMETER_READER_CREATE = 37,
-    SXML_FUNCTION_SERIALIZATION_PARAMETER_READER_DESTROY = 38,
-    SXML_FUNCTION_SERIALIZATION_PARAMETER_READER_READ = 39,
-    SXML_FUNCTION_SERIALIZE_SEQUENCE = 40,
-    SXML_FUNCTION_STATUS_HAS_ERROR_RECORD = 41,
-    SXML_FUNCTION_STATUS_NAME = 42,
-    SXML_FUNCTION_STRING_FROM_UTF8 = 43,
-    SXML_FUNCTION_SYSTEM_CLOCK = 44,
-    SXML_FUNCTION_VERSION_TEXT = 45,
-    SXML_FUNCTION_XPATH_EXPRESSION_CREATE = 46,
-    SXML_FUNCTION_XPATH_EXPRESSION_DESTROY = 47,
-    SXML_FUNCTION_XPATH_EXPRESSION_EVALUATE = 48,
-    SXML_FUNCTION_COUNT = 49
+    SXML_FUNCTION_ARENA_TREE_AS_TREE_BUILDER = 3,
+    SXML_FUNCTION_ARENA_TREE_CREATE = 4,
+    SXML_FUNCTION_ARENA_TREE_DESTROY = 5,
+    SXML_FUNCTION_ARENA_TREE_FINISH = 6,
+    SXML_FUNCTION_ATOMIC_ITEM_GET_DATUM = 7,
+    SXML_FUNCTION_ATOMIC_ITEM_MAKE = 8,
+    SXML_FUNCTION_BUILTIN_TYPE_IDENTIFIER = 9,
+    SXML_FUNCTION_BUNDLE_DESTROY = 10,
+    SXML_FUNCTION_BUNDLE_ENTRY_COUNT = 11,
+    SXML_FUNCTION_BUNDLE_FIND_URI = 12,
+    SXML_FUNCTION_BUNDLE_GET_ENTRY = 13,
+    SXML_FUNCTION_BUNDLE_GET_INFO = 14,
+    SXML_FUNCTION_BUNDLE_INSPECT = 15,
+    SXML_FUNCTION_BUNDLE_OPEN = 16,
+    SXML_FUNCTION_BUNDLE_PROGRAM_CREATE = 17,
+    SXML_FUNCTION_BUNDLE_PROGRAM_DESTROY = 18,
+    SXML_FUNCTION_BUNDLE_READ_ENTRY = 19,
+    SXML_FUNCTION_BUNDLE_RESOLVER_AS_RESOURCE_RESOLVER = 20,
+    SXML_FUNCTION_BUNDLE_RESOLVER_CREATE = 21,
+    SXML_FUNCTION_BUNDLE_RESOLVER_DESTROY = 22,
+    SXML_FUNCTION_BUNDLE_WRITE = 23,
+    SXML_FUNCTION_COUNTING_ALLOCATOR_AS_ALLOCATOR = 24,
+    SXML_FUNCTION_COUNTING_ALLOCATOR_CREATE = 25,
+    SXML_FUNCTION_COUNTING_ALLOCATOR_DESTROY = 26,
+    SXML_FUNCTION_COUNTING_ALLOCATOR_READ_COUNTS = 27,
+    SXML_FUNCTION_DEFAULT_ALLOCATOR = 28,
+    SXML_FUNCTION_EXI_ENCODER_CREATE = 29,
+    SXML_FUNCTION_EXI_ENCODER_DESTROY = 30,
+    SXML_FUNCTION_EXI_ENCODER_ENCODE = 31,
+    SXML_FUNCTION_ITEM_GET_NODE = 32,
+    SXML_FUNCTION_ITEM_HEAP_CLEAR_RAISED_ERROR = 33,
+    SXML_FUNCTION_ITEM_RELEASE = 34,
+    SXML_FUNCTION_NAME_POOL_GET_NAME_PARTS = 35,
+    SXML_FUNCTION_NAME_POOL_GET_NAMESPACE_URI = 36,
+    SXML_FUNCTION_NAME_POOL_INTERN_NAME = 37,
+    SXML_FUNCTION_NAME_POOL_INTERN_NAMESPACE_PREFIX = 38,
+    SXML_FUNCTION_NAME_POOL_INTERN_NAMESPACE_URI = 39,
+    SXML_FUNCTION_NODE_DESCRIBE = 40,
+    SXML_FUNCTION_NODE_GET_LOCATION = 41,
+    SXML_FUNCTION_NODE_ITEM_MAKE = 42,
+    SXML_FUNCTION_NODE_MAKE_BASE_URI = 43,
+    SXML_FUNCTION_OPTIONAL_FEATURE_GET_NAME = 44,
+    SXML_FUNCTION_OPTIONAL_FEATURE_GET_NAMESPACE_BINDINGS = 45,
+    SXML_FUNCTION_OUTPUT_BUFFER_AS_OUTPUT_STREAM = 46,
+    SXML_FUNCTION_OUTPUT_BUFFER_CLEAR = 47,
+    SXML_FUNCTION_OUTPUT_BUFFER_CREATE = 48,
+    SXML_FUNCTION_OUTPUT_BUFFER_DESTROY = 49,
+    SXML_FUNCTION_OUTPUT_BUFFER_GET_BYTES = 50,
+    SXML_FUNCTION_PROCESSOR_CREATE = 51,
+    SXML_FUNCTION_PROCESSOR_DESTROY = 52,
+    SXML_FUNCTION_PROCESSOR_GET_ITEM_HEAP = 53,
+    SXML_FUNCTION_PROCESSOR_GET_NAME_POOL = 54,
+    SXML_FUNCTION_PROCESSOR_PARSE_DOCUMENT = 55,
+    SXML_FUNCTION_PROCESSOR_PARSE_EXI_DOCUMENT = 56,
+    SXML_FUNCTION_PROGRAM_DISASSEMBLE = 57,
+    SXML_FUNCTION_PROGRAM_IMAGE_INSPECT = 58,
+    SXML_FUNCTION_SCHEMA_CREATE = 59,
+    SXML_FUNCTION_SCHEMA_DESTROY = 60,
+    SXML_FUNCTION_SCHEMA_FIND_TYPE = 61,
+    SXML_FUNCTION_SCHEMA_VALIDATOR_AS_TREE_BUILDER = 62,
+    SXML_FUNCTION_SCHEMA_VALIDATOR_CREATE = 63,
+    SXML_FUNCTION_SCHEMA_VALIDATOR_DESTROY = 64,
+    SXML_FUNCTION_SCHEMA_VALIDATOR_GET_OUTCOME = 65,
+    SXML_FUNCTION_SCHEMATRON_CREATE = 66,
+    SXML_FUNCTION_SCHEMATRON_DESCRIBE = 67,
+    SXML_FUNCTION_SCHEMATRON_DESTROY = 68,
+    SXML_FUNCTION_SCHEMATRON_LOAD = 69,
+    SXML_FUNCTION_SCHEMATRON_PROGRAM = 70,
+    SXML_FUNCTION_SCHEMATRON_SAVE = 71,
+    SXML_FUNCTION_SCHEMATRON_VALIDATE_NODE = 72,
+    SXML_FUNCTION_SEQUENCE_COUNT = 73,
+    SXML_FUNCTION_SEQUENCE_EMPTY = 74,
+    SXML_FUNCTION_SEQUENCE_FROM_ITEM = 75,
+    SXML_FUNCTION_SEQUENCE_GET_ITEM = 76,
+    SXML_FUNCTION_SEQUENCE_RELEASE = 77,
+    SXML_FUNCTION_SEQUENCE_RETAIN = 78,
+    SXML_FUNCTION_SEQUENCE_TEST_EMPTINESS = 79,
+    SXML_FUNCTION_SERIALIZATION_PARAMETER_READER_CREATE = 80,
+    SXML_FUNCTION_SERIALIZATION_PARAMETER_READER_DESTROY = 81,
+    SXML_FUNCTION_SERIALIZATION_PARAMETER_READER_READ = 82,
+    SXML_FUNCTION_SERIALIZE_SEQUENCE = 83,
+    SXML_FUNCTION_STATUS_HAS_ERROR_RECORD = 84,
+    SXML_FUNCTION_STATUS_NAME = 85,
+    SXML_FUNCTION_STRING_FROM_UTF8 = 86,
+    SXML_FUNCTION_SYSTEM_CLOCK = 87,
+    SXML_FUNCTION_TREE_BUILDER_COPY_NODE = 88,
+    SXML_FUNCTION_TREE_RELEASE = 89,
+    SXML_FUNCTION_VERSION_TEXT = 90,
+    SXML_FUNCTION_XML_PARSER_CREATE = 91,
+    SXML_FUNCTION_XML_PARSER_DESTROY = 92,
+    SXML_FUNCTION_XML_PARSER_PARSE = 93,
+    SXML_FUNCTION_XPATH_EXPRESSION_CREATE = 94,
+    SXML_FUNCTION_XPATH_EXPRESSION_DESTROY = 95,
+    SXML_FUNCTION_XPATH_EXPRESSION_EVALUATE = 96,
+    SXML_FUNCTION_XPATH_EXPRESSION_GET_VARIABLE = 97,
+    SXML_FUNCTION_XPATH_EXPRESSION_LOAD = 98,
+    SXML_FUNCTION_XPATH_EXPRESSION_PROGRAM = 99,
+    SXML_FUNCTION_XPATH_EXPRESSION_SAVE = 100,
+    SXML_FUNCTION_XPATH_EXPRESSION_VARIABLE_COUNT = 101,
+    SXML_FUNCTION_XQUERY_QUERY_CREATE = 102,
+    SXML_FUNCTION_XQUERY_QUERY_DESTROY = 103,
+    SXML_FUNCTION_XQUERY_QUERY_EVALUATE = 104,
+    SXML_FUNCTION_XQUERY_QUERY_GET_SERIALIZATION_PARAMETERS = 105,
+    SXML_FUNCTION_XQUERY_QUERY_IS_UPDATING = 106,
+    SXML_FUNCTION_XQUERY_QUERY_LOAD = 107,
+    SXML_FUNCTION_XQUERY_QUERY_PROGRAM = 108,
+    SXML_FUNCTION_XQUERY_QUERY_SAVE = 109,
+    SXML_FUNCTION_XSLT_RESULT_DOCUMENT_COLLECTOR_AS_HANDLER = 110,
+    SXML_FUNCTION_XSLT_RESULT_DOCUMENT_COLLECTOR_CREATE = 111,
+    SXML_FUNCTION_XSLT_RESULT_DOCUMENT_COLLECTOR_DESTROY = 112,
+    SXML_FUNCTION_XSLT_RESULT_DOCUMENT_COLLECTOR_GET_RESULT_DOCUMENT = 113,
+    SXML_FUNCTION_XSLT_RESULT_DOCUMENT_COLLECTOR_GET_RESULT_DOCUMENT_COUNT = 114,
+    SXML_FUNCTION_XSLT_STYLESHEET_CREATE = 115,
+    SXML_FUNCTION_XSLT_STYLESHEET_DESTROY = 116,
+    SXML_FUNCTION_XSLT_STYLESHEET_GET_OUTPUT_DEFINITION = 117,
+    SXML_FUNCTION_XSLT_STYLESHEET_LOAD = 118,
+    SXML_FUNCTION_XSLT_STYLESHEET_PROGRAM = 119,
+    SXML_FUNCTION_XSLT_STYLESHEET_SAVE = 120,
+    SXML_FUNCTION_XSLT_STYLESHEET_TRANSFORM = 121,
+    SXML_FUNCTION_COUNT = 122
 };
 
 /* One call: the arguments in parameter order, then the returned value. */
@@ -88,6 +169,34 @@ typedef struct sxml_allocator_release_frame {
     void *memory;
 } sxml_allocator_release_frame;
 
+typedef struct sxml_arena_tree_as_tree_builder_frame {
+    sxml_arena_tree *arena_tree;
+    sxml_tree_builder returned;
+} sxml_arena_tree_as_tree_builder_frame;
+
+typedef struct sxml_arena_tree_create_frame {
+    sxml_allocator allocator;
+    const sxml_arena_tree_configuration *configuration;
+    sxml_arena_tree **arena_tree;
+    sxml_status returned;
+} sxml_arena_tree_create_frame;
+
+typedef struct sxml_arena_tree_destroy_frame {
+    sxml_arena_tree *arena_tree;
+} sxml_arena_tree_destroy_frame;
+
+typedef struct sxml_arena_tree_finish_frame {
+    sxml_arena_tree *arena_tree;
+    sxml_tree **tree;
+    sxml_status returned;
+} sxml_arena_tree_finish_frame;
+
+typedef struct sxml_atomic_item_get_datum_frame {
+    sxml_item item;
+    sxml_atomic_datum *datum;
+    sxml_status returned;
+} sxml_atomic_item_get_datum_frame;
+
 typedef struct sxml_atomic_item_make_frame {
     sxml_item_heap *item_heap;
     const sxml_atomic_item_request *request;
@@ -100,6 +209,47 @@ typedef struct sxml_builtin_type_identifier_frame {
     sxml_type_identifier returned;
 } sxml_builtin_type_identifier_frame;
 
+typedef struct sxml_bundle_destroy_frame {
+    sxml_bundle *bundle;
+} sxml_bundle_destroy_frame;
+
+typedef struct sxml_bundle_entry_count_frame {
+    const sxml_bundle *bundle;
+    size_t returned;
+} sxml_bundle_entry_count_frame;
+
+typedef struct sxml_bundle_find_uri_frame {
+    const sxml_bundle *bundle;
+    sxml_byte_view uri;
+    size_t *entry_index;
+    sxml_status returned;
+} sxml_bundle_find_uri_frame;
+
+typedef struct sxml_bundle_get_entry_frame {
+    const sxml_bundle *bundle;
+    size_t entry_index;
+    sxml_bundle_entry_info *entry;
+    sxml_status returned;
+} sxml_bundle_get_entry_frame;
+
+typedef struct sxml_bundle_get_info_frame {
+    const sxml_bundle *bundle;
+    sxml_bundle_info *info;
+    sxml_status returned;
+} sxml_bundle_get_info_frame;
+
+typedef struct sxml_bundle_inspect_frame {
+    const sxml_bundle_open_request *request;
+    sxml_bundle **bundle;
+    sxml_status returned;
+} sxml_bundle_inspect_frame;
+
+typedef struct sxml_bundle_open_frame {
+    const sxml_bundle_open_request *request;
+    sxml_bundle **bundle;
+    sxml_status returned;
+} sxml_bundle_open_frame;
+
 typedef struct sxml_bundle_program_create_frame {
     sxml_allocator allocator;
     const sxml_bundle_program_request *request;
@@ -110,6 +260,13 @@ typedef struct sxml_bundle_program_create_frame {
 typedef struct sxml_bundle_program_destroy_frame {
     sxml_bundle_program *program;
 } sxml_bundle_program_destroy_frame;
+
+typedef struct sxml_bundle_read_entry_frame {
+    const sxml_bundle *bundle;
+    size_t entry_index;
+    sxml_byte_view *bytes;
+    sxml_status returned;
+} sxml_bundle_read_entry_frame;
 
 typedef struct sxml_bundle_resolver_as_resource_resolver_frame {
     sxml_bundle_resolver *resolver;
@@ -125,6 +282,11 @@ typedef struct sxml_bundle_resolver_create_frame {
 typedef struct sxml_bundle_resolver_destroy_frame {
     sxml_bundle_resolver *resolver;
 } sxml_bundle_resolver_destroy_frame;
+
+typedef struct sxml_bundle_write_frame {
+    const sxml_bundle_write_request *request;
+    sxml_status returned;
+} sxml_bundle_write_frame;
 
 typedef struct sxml_counting_allocator_as_allocator_frame {
     sxml_counting_allocator *counting_allocator;
@@ -150,6 +312,30 @@ typedef struct sxml_counting_allocator_read_counts_frame {
 typedef struct sxml_default_allocator_frame {
     sxml_allocator returned;
 } sxml_default_allocator_frame;
+
+typedef struct sxml_exi_encoder_create_frame {
+    sxml_allocator allocator;
+    const sxml_exi_encoder_configuration *configuration;
+    sxml_exi_encoder **encoder;
+    sxml_status returned;
+} sxml_exi_encoder_create_frame;
+
+typedef struct sxml_exi_encoder_destroy_frame {
+    sxml_exi_encoder *encoder;
+} sxml_exi_encoder_destroy_frame;
+
+typedef struct sxml_exi_encoder_encode_frame {
+    sxml_exi_encoder *encoder;
+    const sxml_exi_encode_request *request;
+    sxml_output_stream output_stream;
+    sxml_status returned;
+} sxml_exi_encoder_encode_frame;
+
+typedef struct sxml_item_get_node_frame {
+    sxml_item item;
+    sxml_node_reference *node;
+    sxml_status returned;
+} sxml_item_get_node_frame;
 
 typedef struct sxml_item_heap_clear_raised_error_frame {
     sxml_item_heap *item_heap;
@@ -193,6 +379,30 @@ typedef struct sxml_name_pool_intern_namespace_uri_frame {
     sxml_namespace_uri_identifier *identifier;
     sxml_status returned;
 } sxml_name_pool_intern_namespace_uri_frame;
+
+typedef struct sxml_node_describe_frame {
+    sxml_node_reference node;
+    sxml_node_description *description;
+    sxml_status returned;
+} sxml_node_describe_frame;
+
+typedef struct sxml_node_get_location_frame {
+    sxml_node_reference node;
+    sxml_source_location *location;
+    sxml_status returned;
+} sxml_node_get_location_frame;
+
+typedef struct sxml_node_item_make_frame {
+    sxml_node_reference node;
+    sxml_item returned;
+} sxml_node_item_make_frame;
+
+typedef struct sxml_node_make_base_uri_frame {
+    sxml_item_heap *item_heap;
+    const sxml_node_value_request *request;
+    sxml_sequence *base_uri;
+    sxml_status returned;
+} sxml_node_make_base_uri_frame;
 
 typedef struct sxml_optional_feature_get_name_frame {
     sxml_optional_feature feature;
@@ -257,6 +467,114 @@ typedef struct sxml_processor_parse_document_frame {
     sxml_status returned;
 } sxml_processor_parse_document_frame;
 
+typedef struct sxml_processor_parse_exi_document_frame {
+    sxml_processor *processor;
+    const sxml_exi_decode_request *request;
+    sxml_item *document_node;
+    sxml_status returned;
+} sxml_processor_parse_exi_document_frame;
+
+typedef struct sxml_program_disassemble_frame {
+    sxml_program_view view;
+    const sxml_program_disassembly_options *options;
+    sxml_output_stream output_stream;
+    sxml_status returned;
+} sxml_program_disassemble_frame;
+
+typedef struct sxml_program_image_inspect_frame {
+    sxml_byte_view image_bytes;
+    sxml_program_header_info *header_info;
+    sxml_status returned;
+} sxml_program_image_inspect_frame;
+
+typedef struct sxml_schema_create_frame {
+    sxml_allocator allocator;
+    const sxml_schema_configuration *configuration;
+    sxml_schema **schema;
+    sxml_status returned;
+} sxml_schema_create_frame;
+
+typedef struct sxml_schema_destroy_frame {
+    sxml_schema *schema;
+} sxml_schema_destroy_frame;
+
+typedef struct sxml_schema_find_type_frame {
+    const sxml_schema *schema;
+    sxml_name_identifier type_name;
+    sxml_type_identifier *type;
+    _Bool returned;
+} sxml_schema_find_type_frame;
+
+typedef struct sxml_schema_validator_as_tree_builder_frame {
+    sxml_schema_validator *validator;
+    sxml_tree_builder returned;
+} sxml_schema_validator_as_tree_builder_frame;
+
+typedef struct sxml_schema_validator_create_frame {
+    sxml_allocator allocator;
+    const sxml_schema_validator_configuration *configuration;
+    sxml_schema_validator **validator;
+    sxml_status returned;
+} sxml_schema_validator_create_frame;
+
+typedef struct sxml_schema_validator_destroy_frame {
+    sxml_schema_validator *validator;
+} sxml_schema_validator_destroy_frame;
+
+typedef struct sxml_schema_validator_get_outcome_frame {
+    const sxml_schema_validator *validator;
+    sxml_validation_outcome *outcome;
+    sxml_status returned;
+} sxml_schema_validator_get_outcome_frame;
+
+typedef struct sxml_schematron_create_frame {
+    sxml_allocator allocator;
+    const sxml_schematron_configuration *configuration;
+    sxml_schematron **schematron;
+    sxml_status returned;
+} sxml_schematron_create_frame;
+
+typedef struct sxml_schematron_describe_frame {
+    const sxml_schematron *schematron;
+    sxml_schematron_description *description;
+} sxml_schematron_describe_frame;
+
+typedef struct sxml_schematron_destroy_frame {
+    sxml_schematron *schematron;
+} sxml_schematron_destroy_frame;
+
+typedef struct sxml_schematron_load_frame {
+    sxml_allocator allocator;
+    const sxml_program_load_request *request;
+    sxml_schematron **schematron;
+    sxml_status returned;
+} sxml_schematron_load_frame;
+
+typedef struct sxml_schematron_program_frame {
+    const sxml_schematron *schematron;
+    sxml_program_view returned;
+} sxml_schematron_program_frame;
+
+typedef struct sxml_schematron_save_frame {
+    const sxml_schematron *schematron;
+    sxml_output_stream output_stream;
+    sxml_status returned;
+} sxml_schematron_save_frame;
+
+typedef struct sxml_schematron_validate_node_frame {
+    const sxml_schematron *schematron;
+    const sxml_schematron_validation_request *request;
+    sxml_schematron_outcome *outcome;
+    sxml_status returned;
+} sxml_schematron_validate_node_frame;
+
+typedef struct sxml_sequence_count_frame {
+    sxml_sequence sequence;
+    sxml_error_record *error_record;
+    uint64_t *item_count;
+    sxml_status returned;
+} sxml_sequence_count_frame;
+
 typedef struct sxml_sequence_empty_frame {
     sxml_sequence returned;
 } sxml_sequence_empty_frame;
@@ -266,9 +584,27 @@ typedef struct sxml_sequence_from_item_frame {
     sxml_sequence returned;
 } sxml_sequence_from_item_frame;
 
+typedef struct sxml_sequence_get_item_frame {
+    sxml_sequence sequence;
+    sxml_item_request request;
+    sxml_item *item;
+    sxml_status returned;
+} sxml_sequence_get_item_frame;
+
 typedef struct sxml_sequence_release_frame {
     sxml_sequence sequence;
 } sxml_sequence_release_frame;
+
+typedef struct sxml_sequence_retain_frame {
+    sxml_sequence sequence;
+} sxml_sequence_retain_frame;
+
+typedef struct sxml_sequence_test_emptiness_frame {
+    sxml_sequence sequence;
+    sxml_error_record *error_record;
+    sxml_emptiness *emptiness;
+    sxml_status returned;
+} sxml_sequence_test_emptiness_frame;
 
 typedef struct sxml_serialization_parameter_reader_create_frame {
     sxml_allocator allocator;
@@ -315,9 +651,37 @@ typedef struct sxml_system_clock_frame {
     sxml_clock returned;
 } sxml_system_clock_frame;
 
+typedef struct sxml_tree_builder_copy_node_frame {
+    sxml_tree_builder builder;
+    const sxml_copy_request *request;
+    sxml_status returned;
+} sxml_tree_builder_copy_node_frame;
+
+typedef struct sxml_tree_release_frame {
+    sxml_tree *tree;
+} sxml_tree_release_frame;
+
 typedef struct sxml_version_text_frame {
     const char *returned;
 } sxml_version_text_frame;
+
+typedef struct sxml_xml_parser_create_frame {
+    sxml_allocator allocator;
+    const sxml_xml_parser_configuration *configuration;
+    sxml_xml_parser **parser;
+    sxml_status returned;
+} sxml_xml_parser_create_frame;
+
+typedef struct sxml_xml_parser_destroy_frame {
+    sxml_xml_parser *parser;
+} sxml_xml_parser_destroy_frame;
+
+typedef struct sxml_xml_parser_parse_frame {
+    sxml_xml_parser *parser;
+    const sxml_xml_parse_request *request;
+    sxml_tree_builder builder;
+    sxml_status returned;
+} sxml_xml_parser_parse_frame;
 
 typedef struct sxml_xpath_expression_create_frame {
     sxml_allocator allocator;
@@ -337,6 +701,153 @@ typedef struct sxml_xpath_expression_evaluate_frame {
     sxml_status returned;
 } sxml_xpath_expression_evaluate_frame;
 
+typedef struct sxml_xpath_expression_get_variable_frame {
+    const sxml_xpath_expression *expression;
+    size_t variable_index;
+    sxml_variable_declaration *declaration;
+    sxml_status returned;
+} sxml_xpath_expression_get_variable_frame;
+
+typedef struct sxml_xpath_expression_load_frame {
+    sxml_allocator allocator;
+    const sxml_program_load_request *request;
+    sxml_xpath_expression **expression;
+    sxml_status returned;
+} sxml_xpath_expression_load_frame;
+
+typedef struct sxml_xpath_expression_program_frame {
+    const sxml_xpath_expression *expression;
+    sxml_program_view returned;
+} sxml_xpath_expression_program_frame;
+
+typedef struct sxml_xpath_expression_save_frame {
+    const sxml_xpath_expression *expression;
+    sxml_output_stream output_stream;
+    sxml_status returned;
+} sxml_xpath_expression_save_frame;
+
+typedef struct sxml_xpath_expression_variable_count_frame {
+    const sxml_xpath_expression *expression;
+    size_t returned;
+} sxml_xpath_expression_variable_count_frame;
+
+typedef struct sxml_xquery_query_create_frame {
+    sxml_allocator allocator;
+    const sxml_xquery_query_configuration *configuration;
+    sxml_xquery_query **query;
+    sxml_status returned;
+} sxml_xquery_query_create_frame;
+
+typedef struct sxml_xquery_query_destroy_frame {
+    sxml_xquery_query *query;
+} sxml_xquery_query_destroy_frame;
+
+typedef struct sxml_xquery_query_evaluate_frame {
+    const sxml_xquery_query *query;
+    const sxml_xquery_evaluation_request *request;
+    sxml_sequence *result;
+    sxml_status returned;
+} sxml_xquery_query_evaluate_frame;
+
+typedef struct sxml_xquery_query_get_serialization_parameters_frame {
+    const sxml_xquery_query *query;
+    sxml_serialization_parameters returned;
+} sxml_xquery_query_get_serialization_parameters_frame;
+
+typedef struct sxml_xquery_query_is_updating_frame {
+    const sxml_xquery_query *query;
+    _Bool returned;
+} sxml_xquery_query_is_updating_frame;
+
+typedef struct sxml_xquery_query_load_frame {
+    sxml_allocator allocator;
+    const sxml_program_load_request *request;
+    sxml_xquery_query **query;
+    sxml_status returned;
+} sxml_xquery_query_load_frame;
+
+typedef struct sxml_xquery_query_program_frame {
+    const sxml_xquery_query *query;
+    sxml_program_view returned;
+} sxml_xquery_query_program_frame;
+
+typedef struct sxml_xquery_query_save_frame {
+    const sxml_xquery_query *query;
+    sxml_output_stream output_stream;
+    sxml_status returned;
+} sxml_xquery_query_save_frame;
+
+typedef struct sxml_xslt_result_document_collector_as_handler_frame {
+    sxml_xslt_result_document_collector *collector;
+    sxml_xslt_result_document_handler returned;
+} sxml_xslt_result_document_collector_as_handler_frame;
+
+typedef struct sxml_xslt_result_document_collector_create_frame {
+    sxml_allocator allocator;
+    const sxml_xslt_result_document_collector_configuration *configuration;
+    sxml_xslt_result_document_collector **collector;
+    sxml_status returned;
+} sxml_xslt_result_document_collector_create_frame;
+
+typedef struct sxml_xslt_result_document_collector_destroy_frame {
+    sxml_xslt_result_document_collector *collector;
+} sxml_xslt_result_document_collector_destroy_frame;
+
+typedef struct sxml_xslt_result_document_collector_get_result_document_frame {
+    const sxml_xslt_result_document_collector *collector;
+    size_t result_document_index;
+    sxml_xslt_collected_result_document *result_document;
+    sxml_status returned;
+} sxml_xslt_result_document_collector_get_result_document_frame;
+
+typedef struct sxml_xslt_result_document_collector_get_result_document_count_frame {
+    const sxml_xslt_result_document_collector *collector;
+    size_t returned;
+} sxml_xslt_result_document_collector_get_result_document_count_frame;
+
+typedef struct sxml_xslt_stylesheet_create_frame {
+    sxml_allocator allocator;
+    const sxml_xslt_stylesheet_configuration *configuration;
+    sxml_xslt_stylesheet **stylesheet;
+    sxml_status returned;
+} sxml_xslt_stylesheet_create_frame;
+
+typedef struct sxml_xslt_stylesheet_destroy_frame {
+    sxml_xslt_stylesheet *stylesheet;
+} sxml_xslt_stylesheet_destroy_frame;
+
+typedef struct sxml_xslt_stylesheet_get_output_definition_frame {
+    const sxml_xslt_stylesheet *stylesheet;
+    sxml_name_identifier output_definition_name;
+    sxml_xslt_output_definition *output_definition;
+    sxml_status returned;
+} sxml_xslt_stylesheet_get_output_definition_frame;
+
+typedef struct sxml_xslt_stylesheet_load_frame {
+    sxml_allocator allocator;
+    const sxml_program_load_request *request;
+    sxml_xslt_stylesheet **stylesheet;
+    sxml_status returned;
+} sxml_xslt_stylesheet_load_frame;
+
+typedef struct sxml_xslt_stylesheet_program_frame {
+    const sxml_xslt_stylesheet *stylesheet;
+    sxml_program_view returned;
+} sxml_xslt_stylesheet_program_frame;
+
+typedef struct sxml_xslt_stylesheet_save_frame {
+    const sxml_xslt_stylesheet *stylesheet;
+    sxml_output_stream output_stream;
+    sxml_status returned;
+} sxml_xslt_stylesheet_save_frame;
+
+typedef struct sxml_xslt_stylesheet_transform_frame {
+    const sxml_xslt_stylesheet *stylesheet;
+    const sxml_xslt_transformation_request *request;
+    sxml_sequence *principal_result;
+    sxml_status returned;
+} sxml_xslt_stylesheet_transform_frame;
+
 /*
  * Calls the function numbered function with the arguments in frame, a
  * frame of that function, and writes the returned value into it.
@@ -349,38 +860,50 @@ SXML_NODISCARD SXML_EXPORT sxml_status sxml_call(uint32_t function, void *frame)
 enum {
     SXML_CALLBACK_ALLOCATOR_OPERATIONS_ALLOCATE = 0,
     SXML_CALLBACK_ALLOCATOR_OPERATIONS_RELEASE = 1,
-    SXML_CALLBACK_BYTE_READER_OPERATIONS_READ = 2,
-    SXML_CALLBACK_CLOCK_OPERATIONS_READ = 3,
-    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_CANONICALIZE = 4,
-    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_CREATE_DIRECTORY = 5,
-    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_CREATE_TEMPORARY = 6,
-    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_DESCRIBE = 7,
-    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_GET_DIRECTORY = 8,
-    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_LIST = 9,
-    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_MOVE = 10,
-    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_READ = 11,
-    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_REMOVE = 12,
-    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_WRITE = 13,
-    SXML_CALLBACK_OUTPUT_STREAM_OPERATIONS_WRITE = 14,
-    SXML_CALLBACK_RESOURCE_RESOLVER_OPERATIONS_RELEASE = 15,
-    SXML_CALLBACK_RESOURCE_RESOLVER_OPERATIONS_RESOLVE = 16,
-    SXML_CALLBACK_TRACE_SINK_OPERATIONS_RECEIVE = 17,
-    SXML_CALLBACK_XML_ENTITY_RESOLVER_OPERATIONS_RELEASE = 18,
-    SXML_CALLBACK_XML_ENTITY_RESOLVER_OPERATIONS_RESOLVE = 19,
-    SXML_CALLBACK_COUNT = 20
+    SXML_CALLBACK_BUNDLE_ENTRY_FILTER_INCLUDE = 2,
+    SXML_CALLBACK_BYTE_READER_OPERATIONS_READ = 3,
+    SXML_CALLBACK_CLOCK_OPERATIONS_READ = 4,
+    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_CANONICALIZE = 5,
+    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_CREATE_DIRECTORY = 6,
+    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_CREATE_TEMPORARY = 7,
+    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_DESCRIBE = 8,
+    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_GET_DIRECTORY = 9,
+    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_LIST = 10,
+    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_MOVE = 11,
+    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_READ = 12,
+    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_REMOVE = 13,
+    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_WRITE = 14,
+    SXML_CALLBACK_OUTPUT_STREAM_OPERATIONS_WRITE = 15,
+    SXML_CALLBACK_RESOURCE_RESOLVER_OPERATIONS_RELEASE = 16,
+    SXML_CALLBACK_RESOURCE_RESOLVER_OPERATIONS_RESOLVE = 17,
+    SXML_CALLBACK_SCHEMA_REPORT_SINK_OPERATIONS_RECEIVE = 18,
+    SXML_CALLBACK_SCHEMATRON_REPORT_SINK_OPERATIONS_RECEIVE = 19,
+    SXML_CALLBACK_TRACE_SINK_OPERATIONS_RECEIVE = 20,
+    SXML_CALLBACK_XML_ENTITY_RESOLVER_OPERATIONS_RELEASE = 21,
+    SXML_CALLBACK_XML_ENTITY_RESOLVER_OPERATIONS_RESOLVE = 22,
+    SXML_CALLBACK_XQUERY_UPDATE_SINK_OPERATIONS_RECEIVE_PUT_DOCUMENT = 23,
+    SXML_CALLBACK_XQUERY_UPDATE_SINK_OPERATIONS_RECEIVE_UPDATED_TREE = 24,
+    SXML_CALLBACK_XSLT_RESULT_DOCUMENT_HANDLER_OPERATIONS_CLOSE = 25,
+    SXML_CALLBACK_XSLT_RESULT_DOCUMENT_HANDLER_OPERATIONS_OPEN = 26,
+    SXML_CALLBACK_COUNT = 27
 };
 
 /* The operations tables sxml_call_operations gives, by number. */
 enum {
     SXML_OPERATIONS_ALLOCATOR = 0,
-    SXML_OPERATIONS_BYTE_READER = 1,
-    SXML_OPERATIONS_CLOCK = 2,
-    SXML_OPERATIONS_FILE_SYSTEM = 3,
-    SXML_OPERATIONS_OUTPUT_STREAM = 4,
-    SXML_OPERATIONS_RESOURCE_RESOLVER = 5,
-    SXML_OPERATIONS_TRACE_SINK = 6,
-    SXML_OPERATIONS_XML_ENTITY_RESOLVER = 7,
-    SXML_OPERATIONS_COUNT = 8
+    SXML_OPERATIONS_BUNDLE_ENTRY_FILTER = 1,
+    SXML_OPERATIONS_BYTE_READER = 2,
+    SXML_OPERATIONS_CLOCK = 3,
+    SXML_OPERATIONS_FILE_SYSTEM = 4,
+    SXML_OPERATIONS_OUTPUT_STREAM = 5,
+    SXML_OPERATIONS_RESOURCE_RESOLVER = 6,
+    SXML_OPERATIONS_SCHEMA_REPORT_SINK = 7,
+    SXML_OPERATIONS_SCHEMATRON_REPORT_SINK = 8,
+    SXML_OPERATIONS_TRACE_SINK = 9,
+    SXML_OPERATIONS_XML_ENTITY_RESOLVER = 10,
+    SXML_OPERATIONS_XQUERY_UPDATE_SINK = 11,
+    SXML_OPERATIONS_XSLT_RESULT_DOCUMENT_HANDLER = 12,
+    SXML_OPERATIONS_COUNT = 13
 };
 
 /* One callback: the arguments in parameter order, then the value the
@@ -397,6 +920,12 @@ typedef struct sxml_allocator_operations_release_frame {
     void *state;
     void *memory;
 } sxml_allocator_operations_release_frame;
+
+typedef struct sxml_bundle_entry_filter_include_frame {
+    void *state;
+    const sxml_bundle_entry_info *entry;
+    uint32_t returned;
+} sxml_bundle_entry_filter_include_frame;
 
 typedef struct sxml_byte_reader_operations_read_frame {
     void *state;
@@ -493,6 +1022,18 @@ typedef struct sxml_resource_resolver_operations_resolve_frame {
     sxml_status returned;
 } sxml_resource_resolver_operations_resolve_frame;
 
+typedef struct sxml_schema_report_sink_operations_receive_frame {
+    void *state;
+    const sxml_schema_report *report;
+    sxml_status returned;
+} sxml_schema_report_sink_operations_receive_frame;
+
+typedef struct sxml_schematron_report_sink_operations_receive_frame {
+    void *state;
+    const sxml_schematron_report *report;
+    sxml_status returned;
+} sxml_schematron_report_sink_operations_receive_frame;
+
 typedef struct sxml_trace_sink_operations_receive_frame {
     void *state;
     const sxml_trace_event *event;
@@ -510,6 +1051,31 @@ typedef struct sxml_xml_entity_resolver_operations_resolve_frame {
     sxml_xml_external_entity *entity;
     sxml_status returned;
 } sxml_xml_entity_resolver_operations_resolve_frame;
+
+typedef struct sxml_xquery_update_sink_operations_receive_put_document_frame {
+    void *state;
+    const sxml_xquery_put_document *put_document;
+    sxml_status returned;
+} sxml_xquery_update_sink_operations_receive_put_document_frame;
+
+typedef struct sxml_xquery_update_sink_operations_receive_updated_tree_frame {
+    void *state;
+    const sxml_xquery_updated_tree *updated_tree;
+    sxml_status returned;
+} sxml_xquery_update_sink_operations_receive_updated_tree_frame;
+
+typedef struct sxml_xslt_result_document_handler_operations_close_frame {
+    void *state;
+    const sxml_xslt_result_document *result_document;
+    sxml_status returned;
+} sxml_xslt_result_document_handler_operations_close_frame;
+
+typedef struct sxml_xslt_result_document_handler_operations_open_frame {
+    void *state;
+    const sxml_xslt_result_document_request *request;
+    sxml_xslt_result_document_target *target;
+    sxml_status returned;
+} sxml_xslt_result_document_handler_operations_open_frame;
 
 typedef struct sxml_call_target sxml_call_target;
 
@@ -541,6 +1107,17 @@ struct sxml_call_target {
  */
 SXML_NODISCARD SXML_EXPORT sxml_status sxml_call_operations(uint32_t operations,
                                                             const void **table);
+
+/*
+ * Runs callback number callback of table, an operations table of the
+ * entry that callback belongs to, on frame, a frame of that callback:
+ * calls it with the arguments in frame, state first, and writes the value
+ * it returns into it. Returns SXML_STATUS_INVALID_ARGUMENT for a number
+ * out of range or a callback the table leaves NULL, else SXML_STATUS_OK:
+ * the callback’s own status is in the frame.
+ */
+SXML_NODISCARD SXML_EXPORT sxml_status sxml_call_through(uint32_t callback, const void *table,
+                                                         void *frame);
 
 #endif
 

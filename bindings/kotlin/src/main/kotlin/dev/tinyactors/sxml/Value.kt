@@ -6,11 +6,11 @@ package dev.tinyactors.sxml
  * released after it is unreachable, and closing its processor releases it
  * too.
  */
-class Value internal constructor(val processor: Processor, handle: Long) : AutoCloseable {
-    private val native = NativeHandle(this, processor, HandleKind.VALUE, handle, "value")
+class Value internal constructor(val processor: Processor, value: CoreValue) : AutoCloseable {
+    private val native = NativeHandle(this, processor, value, "value")
 
-    /** The handle, checked usable; the caller holds the processor's lock. */
-    internal fun address(): Long = native.address()
+    /** The sequence, checked usable; the caller holds the processor's lock. */
+    internal fun sequence(): Core.Sequence = native.get().sequence
 
     /** Serializes the value as fn:serialize does with [options] (method
      *  xml unless they name another; keys may be camelCase). */

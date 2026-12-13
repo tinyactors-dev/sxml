@@ -46,8 +46,8 @@ class TransformResult internal constructor(
  *
  * Golden file: the Stylesheet class of bindings/javascript/src/index.ts.
  */
-class Stylesheet internal constructor(val processor: Processor, handle: Long) : AutoCloseable {
-    private val native = NativeHandle(this, processor, HandleKind.STYLESHEET, handle, "stylesheet")
+class Stylesheet internal constructor(val processor: Processor, stylesheet: CoreStylesheet) : AutoCloseable {
+    private val native = NativeHandle(this, processor, stylesheet, "stylesheet")
 
     /**
      * Runs one transformation (XSLT 4.0, 2.3): applies templates to the
@@ -117,84 +117,73 @@ class Stylesheet internal constructor(val processor: Processor, handle: Long) : 
             "sxml: a streamed source beside a source or initial match selection"
         }
         val state = processor.state
-        var principal: String? = null
         // With a sink, the serialized results are written in chunks (D294).
-        val streams = output != null ||
-            (resultDocumentOutput != null && resultDocumentDelivery == ResultDelivery.SERIALIZED)
-        val router = if (streams) OutputRouter(output, resultDocumentOutput) else null
-        var sinkError: Throwable? = null
+        val writesDocuments = resultDocumentOutput != null && resultDocumentDelivery == ResultDelivery.SERIALIZED
+        val router = if (output != null || writesDocuments) OutputRouter(output, resultDocumentOutput) else null
+        val sideResults = ArrayList<SideResult>()
         val outcome = synchronized(state) {
             state.enter()
-            val address = native.address()
+            val stylesheet = native.get()
             val made = ArrayList<Value>()
             try {
-                fun input(data: Any?): Long = if (data == null) 0 else processor.input(data, made).address()
-                val argumentHandles = LongArray(args.size) { index -> processor.input(args[index], made).address() }
-                val serializationOptions = processor.serializationOptions(serialization)?.also { made.add(it) }
-                val invocationKind = when {
-                    initialFunction != null -> INVOCATION_CALL_FUNCTION
-                    initialTemplate != null ||
-                        (source == null && initialMatchSelection == null && streamedSource == null) ->
-                        INVOCATION_CALL_TEMPLATE
-                    else -> INVOCATION_APPLY_TEMPLATES
+                runCatching {
+                    fun input(data: Any?): Core.Sequence? = if (data == null) null else processor.input(data, made).sequence()
+                    val inputs = TransformInputs(
+                        context = input(source),
+                        selection = input(initialMatchSelection),
+                        stylesheetParameters = processor.inputs(parameters, made),
+                        templateParameters = processor.inputs(templateParameters, made),
+                        tunnelParameters = processor.inputs(tunnelParameters, made),
+                        arguments = args.map { processor.input(it, made).sequence() },
+                        modeName = (initialMode as? InitialMode.Named)?.name,
+                        templateName = initialTemplate,
+                        functionName = initialFunction,
+                        baseOutputUri = baseOutputUri ?: "",
+                        serializationOptions = processor.serializationOptions(serialization)?.also { made.add(it) }?.sequence(),
+                        invocationKind = when {
+                            initialFunction != null -> CoreEnum.XsltInvocationKind.CALL_FUNCTION
+                            initialTemplate != null ||
+                                (source == null && initialMatchSelection == null && streamedSource == null) ->
+                                CoreEnum.XsltInvocationKind.CALL_TEMPLATE
+                            else -> CoreEnum.XsltInvocationKind.APPLY_TEMPLATES
+                        },
+                        delivery = delivery.number,
+                        resultDocumentDelivery = resultDocumentDelivery.number,
+                        selectsUnnamedMode = initialMode == InitialMode.Unnamed,
+                        streamedSourceUri = streamedSource,
+                        writesDocuments = writesDocuments,
+                    )
+                    processor.transformWith(stylesheet, inputs, processor.chunked(router), sideResults)
                 }
-                val names = ArrayList<ByteArray>()
-                for (name in listOf((initialMode as? InitialMode.Named)?.name, initialTemplate, initialFunction)) {
-                    val (namespaceUri, localName) = if (name == null) "" to "" else splitName(name)
-                    names.add(namespaceUri.encodeToByteArray())
-                    names.add(localName.encodeToByteArray())
-                }
-                val request = TransformRequest(
-                    state.processor,
-                    address,
-                    input(source),
-                    input(initialMatchSelection),
-                    processor.bindings(parameters, made),
-                    processor.bindings(templateParameters, made),
-                    processor.bindings(tunnelParameters, made),
-                    argumentHandles,
-                    (baseOutputUri ?: "").encodeToByteArray(),
-                    serializationOptions?.address() ?: 0,
-                    names.toTypedArray(),
-                    invocationKind,
-                    delivery.number,
-                    resultDocumentDelivery.number,
-                    initialMode == InitialMode.Unnamed,
-                )
-                request.streamedSourceUri = streamedSource?.encodeToByteArray()
-                sinkError = processor.streaming(router, request, { request.handle == 0L }) {
-                    Native.transform(request)
-                }
-                if (output == null) {
-                    principal = if (router != null && request.output != null) {
-                        router.principalOutput
-                    } else {
-                        request.output?.decodeToString()
-                    }
-                }
-                processor.outcome(request)
             } finally {
                 for (value in made) {
                     value.close()
                 }
             }
         }
-        deliverMessages(outcome.sideResults, messages)
+        // The sinks end with the call: aborted when it failed.
+        val sinkError = router?.let { runCatching { it.finish(outcome.exceptionOrNull()) }.exceptionOrNull() }
+        deliverMessages(sideResults, messages)
         val resultDocuments = (router?.gathered ?: emptyList()) +
-            outcome.sideResults.filter { it.kind == SideResult.RESULT_DOCUMENT }.map { side ->
+            sideResults.filter { it.kind == SideResult.RESULT_DOCUMENT }.map { side ->
                 ResultDocument(side.uri, if (side.first == null) side.text else null, side.first)
             }
-        val value = outcome.value
-        val failure = sinkError ?: outcome.failure
-        if (value == null || failure != null) {
-            value?.close()
+        val failure = sinkError ?: outcome.exceptionOrNull()
+        if (failure != null) {
+            outcome.getOrNull()?.first?.close()
             for (document in resultDocuments) {
                 document.value?.close()
             }
-            throw failure!!
+            throw failure
         }
+        val (value, bytes) = outcome.getOrThrow()
         if (delivery == ResultDelivery.SERIALIZED) {
             value.close()
+            val principal = when {
+                output != null -> null
+                router != null -> router.principalOutput
+                else -> bytes.decodeToString()
+            }
             return TransformResult(principal, null, resultDocuments)
         }
         return TransformResult(null, value, resultDocuments)
@@ -203,12 +192,217 @@ class Stylesheet internal constructor(val processor: Processor, handle: Long) : 
     /** Releases the stylesheet. Idempotent. */
     override fun close() = native.close()
 
-    internal fun address(): Long = native.address()
+    internal fun stylesheet(): CoreStylesheet = native.get()
+}
 
-    private companion object {
-        /** sxml_xslt_invocation_kind. */
-        const val INVOCATION_APPLY_TEMPLATES = 0
-        const val INVOCATION_CALL_TEMPLATE = 1
-        const val INVOCATION_CALL_FUNCTION = 2
+/** A compiled stylesheet. */
+internal class CoreStylesheet(private val core: CoreProcessor, val stylesheet: Long) : CoreOwned {
+    override fun release() {
+        core.memory.call(Core.XsltStylesheetDestroyFrame) { stylesheet = this@CoreStylesheet.stylesheet }
+    }
+}
+
+/** Compiles a stylesheet whose principal module is [text], with its
+ *  static parameters (XSLT 4.0, 9.6). */
+internal fun CoreProcessor.compileStylesheet(text: ByteArray, baseUri: String, parameters: Map<String, Core.Sequence>): CoreStylesheet =
+    calling {
+        val (bindings, bindingCount) = variableBindings(this, parameters)
+        val slot = arena.allocate(8)
+        check(arena.call(Core.XsltStylesheetCreateFrame) {
+            allocator.copyFrom(this@compileStylesheet.allocator)
+            configuration = arena.allocate(Core.XsltStylesheetConfiguration).apply {
+                processor = this@compileStylesheet.processor
+                arena.put(principalModuleText, text)
+                staticParameters.variableBindings = bindings
+                staticParameters.variableBindingCount = bindingCount
+                arena.put(staticContext.staticBaseUri, baseUri)
+                principalModuleSource = CoreEnum.XsltPrincipalModuleSource.TEXT
+                errorRecord = record.coreAddress
+            }.coreAddress
+            stylesheet = slot.address
+        }.returned)
+        CoreStylesheet(this@compileStylesheet, slot.buffer.getLong(0))
+    }
+
+/** What one transformation reads, as values of its processor. */
+internal class TransformInputs(
+    val context: Core.Sequence?,
+    val selection: Core.Sequence?,
+    val stylesheetParameters: Map<String, Core.Sequence>,
+    val templateParameters: Map<String, Core.Sequence>,
+    val tunnelParameters: Map<String, Core.Sequence>,
+    val arguments: List<Core.Sequence>,
+    val modeName: String?,
+    val templateName: String?,
+    val functionName: String?,
+    val baseOutputUri: String,
+    /** Replace the unnamed output definition's serialization parameters,
+     *  method included, as sxml transform's --method replaces its method. */
+    val serializationOptions: Core.Sequence?,
+    val invocationKind: Int,
+    val delivery: Int,
+    val resultDocumentDelivery: Int,
+    val selectsUnnamedMode: Boolean,
+    val streamedSourceUri: String?,
+    /** Serialized result documents go to [output] between their opened
+     *  and closed events (D294); otherwise the collector keeps them. */
+    val writesDocuments: Boolean,
+)
+
+/**
+ * Runs one transformation and returns the principal result and its bytes
+ * (none when it goes to [output], or is not serialized). Adds to
+ * [sideResults] each trace event and each result document the collector
+ * kept, also when it fails: those completed before the failure.
+ */
+internal fun Processor.transformWith(
+    stylesheet: CoreStylesheet,
+    inputs: TransformInputs,
+    output: ChunkedOutput?,
+    sideResults: MutableList<SideResult>,
+): Pair<Value, ByteArray> {
+    val core = state.processor
+    return core.calling {
+        val (stylesheetParameters, stylesheetParameterCount) = core.variableBindings(this, inputs.stylesheetParameters)
+        val (templateParameters, templateParameterCount) = core.variableBindings(this, inputs.templateParameters)
+        val (tunnelParameters, tunnelParameterCount) = core.variableBindings(this, inputs.tunnelParameters)
+        val (arguments, argumentElements) = arena.array(Core.Sequence, inputs.arguments.size)
+        for ((element, argument) in argumentElements.zip(inputs.arguments)) element.copyFrom(argument)
+        fun name(name: String?): Int = if (name == null) 0 else core.internName(this, name)
+        val definition = arena.allocate(Core.XsltOutputDefinition)
+        check(arena.call(Core.XsltStylesheetGetOutputDefinitionFrame) {
+            this.stylesheet = stylesheet.stylesheet
+            outputDefinition = definition.coreAddress
+        }.returned)
+        if (inputs.serializationOptions != null) {
+            check(core.readSerializationParameters(this, inputs.serializationOptions, definition.serializationParameters))
+            definition.hasSerializationMethod = true
+        }
+        val slot = arena.allocate(8)
+        check(arena.call(Core.XsltResultDocumentCollectorCreateFrame) {
+            allocator.copyFrom(core.allocator)
+            configuration = arena.allocate(Core.XsltResultDocumentCollectorConfiguration).apply {
+                allocator.copyFrom(core.allocator)
+                resultDelivery = inputs.resultDocumentDelivery
+            }.coreAddress
+            collector = slot.address
+        }.returned)
+        val collector = slot.buffer.getLong(0)
+        val result = arena.allocate(Core.Sequence)
+        try {
+            val bytes = core.writing(this, output) { stream ->
+                val handler = if (inputs.writesDocuments && output != null) {
+                    documentWriter(this, output, stream)
+                } else {
+                    arena.call(Core.XsltResultDocumentCollectorAsHandlerFrame) { this.collector = collector }.returned
+                }
+                val status = arena.call(Core.XsltStylesheetTransformFrame) {
+                    this.stylesheet = stylesheet.stylesheet
+                    request = arena.allocate(Core.XsltTransformationRequest).apply {
+                        if (inputs.context != null) {
+                            dynamicContext.hasContextValue = true
+                            dynamicContext.contextValue.copyFrom(inputs.context)
+                        }
+                        dynamicContext.variableBindings.variableBindings = stylesheetParameters
+                        dynamicContext.variableBindings.variableBindingCount = stylesheetParameterCount
+                        dynamicContext.traceSink.copyFrom(core.traceSink(this@calling, sideResults))
+                        if (inputs.selection != null) {
+                            hasInitialMatchSelection = true
+                            initialMatchSelection.copyFrom(inputs.selection)
+                        }
+                        this.templateParameters.variableBindings = templateParameters
+                        this.templateParameters.variableBindingCount = templateParameterCount
+                        this.tunnelParameters.variableBindings = tunnelParameters
+                        this.tunnelParameters.variableBindingCount = tunnelParameterCount
+                        functionArguments.sequences = arguments
+                        functionArguments.sequenceCount = inputs.arguments.size.toLong()
+                        inputs.streamedSourceUri?.let { arena.put(streamedSourceUri, it) }
+                        arena.put(baseOutputUri, inputs.baseOutputUri)
+                        outputDefinition = definition.coreAddress
+                        outputStream.copyFrom(stream)
+                        resultDocumentHandler.copyFrom(handler)
+                        errorRecord = record.coreAddress
+                        initialModeName.index = name(inputs.modeName)
+                        initialTemplateName.index = name(inputs.templateName)
+                        initialFunctionName.index = name(inputs.functionName)
+                        invocationKind = inputs.invocationKind
+                        resultDelivery = inputs.delivery
+                        selectsUnnamedMode = inputs.selectsUnnamedMode
+                    }.coreAddress
+                    principalResult = result.coreAddress
+                }.returned
+                // Result documents closed before a failure stay with the
+                // collector (xslt.h): the host sees them with the error.
+                addResultDocuments(this, collector, inputs.resultDocumentDelivery, sideResults)
+                status
+            }
+            Value(this@transformWith, core.value(result)) to bytes
+        } finally {
+            arena.call(Core.XsltResultDocumentCollectorDestroyFrame) { this.collector = collector }
+        }
+    }
+}
+
+/** A result document handler that serializes each result document into
+ *  [stream] between its opened and closed events (D294). */
+private fun Processor.documentWriter(call: CoreCall, output: ChunkedOutput, stream: Core.OutputStream): Core.XsltResultDocumentHandler {
+    val core = state.processor
+    val target = CoreTarget(call.arena, CoreCallbacks { callback, address ->
+        when (callback) {
+            CoreCallback.XSLT_RESULT_DOCUMENT_HANDLER_OPERATIONS_OPEN -> {
+                val frame = Core.XsltResultDocumentHandlerOperationsOpenFrame.of(address)
+                val request = Core.XsltResultDocumentRequest.of(frame.request)
+                val target = Core.XsltResultDocumentTarget.of(frame.target)
+                target.outputStream.copyFrom(stream)
+                target.resultDelivery = CoreEnum.XsltResultDelivery.SERIALIZED
+                frame.returned = core.callback {
+                    output.mark(OutputRouter.EVENT_RESULT_DOCUMENT_OPENED, request.absoluteUri.toByteArray(), false)
+                }
+            }
+            CoreCallback.XSLT_RESULT_DOCUMENT_HANDLER_OPERATIONS_CLOSE -> {
+                val frame = Core.XsltResultDocumentHandlerOperationsCloseFrame.of(address)
+                val document = Core.XsltResultDocument.of(frame.resultDocument)
+                frame.returned = core.callback {
+                    output.mark(OutputRouter.EVENT_RESULT_DOCUMENT_CLOSED, document.absoluteUri.toByteArray(), document.isAbandoned)
+                }
+            }
+        }
+    })
+    call.closing(target)
+    return call.arena.allocate(Core.XsltResultDocumentHandler).apply {
+        state = target.address
+        operations = Native.coreOperations(CoreOperations.XSLT_RESULT_DOCUMENT_HANDLER)
+    }
+}
+
+/** Adds each result document [collector] holds as a RESULT_DOCUMENT side
+ *  result: its URI, and its bytes or its value (XSLT 4.0, 26.2). */
+private fun Processor.addResultDocuments(call: CoreCall, collector: Long, delivery: Int, sideResults: MutableList<SideResult>) {
+    val core = state.processor
+    val count = call.arena.call(Core.XsltResultDocumentCollectorGetResultDocumentCountFrame) {
+        this.collector = collector
+    }.returned
+    for (index in 0 until count) {
+        val document = call.arena.allocate(Core.XsltCollectedResultDocument)
+        call.check(call.arena.call(Core.XsltResultDocumentCollectorGetResultDocumentFrame) {
+            this.collector = collector
+            resultDocumentIndex = index
+            resultDocument = document.coreAddress
+        }.returned)
+        val value = if (delivery == CoreEnum.XsltResultDelivery.SERIALIZED) null
+        else Value(this, core.retained(call, document.value))
+        sideResults.add(
+            SideResult(
+                SideResult.RESULT_DOCUMENT,
+                document.absoluteUri.toByteArray().decodeToString(),
+                document.serializedBytes.toByteArray().decodeToString(),
+                "",
+                value,
+                null,
+                0,
+                0,
+                false,
+            ),
+        )
     }
 }

@@ -140,6 +140,27 @@ static void test_spike_path_runs_through_frames(sxml_test_state *state) {
     SXML_TEST_REQUIRE(state, call_function(SXML_FUNCTION_SERIALIZE_SEQUENCE, &serialize));
     SXML_TEST_EXPECT(state, serialize.returned != SXML_STATUS_OK);
 
+    /* A binding writes to core's own stream through its table: the bytes
+       follow those the first serialization wrote. */
+    sxml_output_stream_operations_write_frame write = {.state = stream.returned.state,
+                                                       .bytes = TEXT("!")};
+    SXML_TEST_REQUIRE(state, sxml_call_through(SXML_CALLBACK_OUTPUT_STREAM_OPERATIONS_WRITE,
+                                               stream.returned.operations,
+                                               &write) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, write.returned == SXML_STATUS_OK);
+    SXML_TEST_REQUIRE(state, call_function(SXML_FUNCTION_OUTPUT_BUFFER_GET_BYTES, &bytes));
+    SXML_TEST_EXPECT(state, bytes.returned.byte_count == 3 &&
+                                memcmp(bytes.returned.bytes, "35!", 3) == 0);
+
+    /* Through a generated table, the call reaches the binding's upcall. */
+    expected_output again = {.text = TEXT("!")};
+    sxml_call_target answering = {.upcall = compare_output, .object = &again};
+    write = (sxml_output_stream_operations_write_frame){.state = &answering, .bytes = TEXT("!")};
+    SXML_TEST_REQUIRE(state, sxml_call_through(SXML_CALLBACK_OUTPUT_STREAM_OPERATIONS_WRITE,
+                                               operations, &write) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, write.returned == SXML_STATUS_OK && !again.differs &&
+                                again.matched_byte_count == 1);
+
     sxml_output_buffer_destroy_frame drop_buffer = {.output_buffer = buffer};
     SXML_TEST_EXPECT(state, call_function(SXML_FUNCTION_OUTPUT_BUFFER_DESTROY, &drop_buffer));
     sxml_sequence_release_frame drop_value = {.sequence = value};
@@ -161,6 +182,12 @@ static void test_call_refuses_an_unknown_function(sxml_test_state *state) {
     const void *operations = NULL;
     SXML_TEST_EXPECT(state, sxml_call_operations(SXML_OPERATIONS_COUNT, &operations) ==
                                 SXML_STATUS_INVALID_ARGUMENT);
+    const sxml_output_stream_operations unset = {0};
+    sxml_output_stream_operations_write_frame write = {0};
+    SXML_TEST_EXPECT(state, sxml_call_through(SXML_CALLBACK_COUNT, &unset, &write) ==
+                                SXML_STATUS_INVALID_ARGUMENT);
+    SXML_TEST_EXPECT(state, sxml_call_through(SXML_CALLBACK_OUTPUT_STREAM_OPERATIONS_WRITE,
+                                              &unset, &write) == SXML_STATUS_INVALID_ARGUMENT);
 }
 
 static const sxml_test_case call_test_cases[] = {

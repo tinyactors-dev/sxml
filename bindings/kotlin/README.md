@@ -427,9 +427,9 @@ processor take turns; separate processors run in parallel. Callbacks
 
 ## Development
 
-The binding lives in `bindings/kotlin/` of the sxml repository: the JNI
-glue (`src/main/c/sxml_kotlin_jni.c`, over the host shim of
-`bindings/host`), the Kotlin sources and the tests. The tests have the
+The binding lives in `bindings/kotlin/` of the sxml repository: the
+natives that call core through `sxml_call` (`src/main/c/sxml_kotlin_core.c`,
+over `bindings/host/sxml_call.c`), the Kotlin sources and the tests. The tests have the
 names of the JavaScript package's `test/package.test.ts` and
 `test/full.test.ts`, plus the binding's own. ctest builds the library and
 runs them with kotlinc and `kotlin.test`, without Gradle or network, under

@@ -1,17 +1,20 @@
 /*
- * The Kotlin binding's calls into core (D342): three natives that know no
- * core function. Kotlin fills a frame of the function it calls, laid out as
- * CoreLayout.kt says (generated from clang's layouts), in native memory it
+ * The Kotlin binding's calls into core (D342): natives that know no core
+ * function. Kotlin fills a frame of the function it calls, laid out as
+ * CoreTypes.kt says (generated from clang's layouts), in native memory it
  * holds as a direct ByteBuffer, and coreCall runs the function through
  * sxml_call (bindings/host/sxml_call.h). coreAddress gives the address of a
  * direct buffer, for the pointers a frame holds; coreView wraps memory core
  * hands out, such as an output buffer's bytes, for Kotlin to read.
+ * coreTarget and coreOperations let core call Kotlin back; coreThrough
+ * lets Kotlin call an interface core made.
  */
 #include "sxml_call.h"
 
 #include <jni.h>
 #include <stdint.h>
 
+JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *machine, void *reserved);
 JNIEXPORT jint JNICALL Java_dev_tinyactors_sxml_Native_coreCall(JNIEnv *environment, jclass owner,
                                                                 jint function, jlong frame);
 JNIEXPORT jlong JNICALL Java_dev_tinyactors_sxml_Native_coreAddress(JNIEnv *environment,
@@ -27,6 +30,16 @@ JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_coreTargetRelease(JNIEnv 
 JNIEXPORT jlong JNICALL Java_dev_tinyactors_sxml_Native_coreOperations(JNIEnv *environment,
                                                                        jclass owner,
                                                                        jint operations);
+JNIEXPORT jint JNICALL Java_dev_tinyactors_sxml_Native_coreThrough(JNIEnv *environment,
+                                                                   jclass owner, jint callback,
+                                                                   jlong table, jlong frame);
+
+/* The JNI version the natives need; JNI 1.6 is what Android supports. */
+JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *machine, void *reserved) {
+    (void)machine;
+    (void)reserved;
+    return JNI_VERSION_1_6;
+}
 
 /* Runs core function number function on the frame at frame. Returns
    sxml_call's status; the function's own is in the frame. */
@@ -109,6 +122,21 @@ JNIEXPORT jlong JNICALL Java_dev_tinyactors_sxml_Native_coreOperations(JNIEnv *e
         return 0;
     }
     return (jlong)(intptr_t)table;
+}
+
+/* Runs callback number callback of the operations table at table on the
+   frame at frame, as sxml_call_through does: how Kotlin calls an interface
+   core made, such as a bundle's resolver. */
+JNIEXPORT jint JNICALL Java_dev_tinyactors_sxml_Native_coreThrough(JNIEnv *environment,
+                                                                   jclass owner, jint callback,
+                                                                   jlong table, jlong frame) {
+    (void)environment;
+    (void)owner;
+    if (callback < 0) {
+        return (jint)SXML_STATUS_INVALID_ARGUMENT;
+    }
+    return (jint)sxml_call_through((uint32_t)callback, (const void *)(intptr_t)table,
+                                   (void *)(intptr_t)frame);
 }
 
 /* A direct buffer over byte_count bytes at address, which Kotlin reads

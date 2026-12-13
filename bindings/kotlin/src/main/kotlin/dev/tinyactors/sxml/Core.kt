@@ -14,14 +14,17 @@ internal class CoreArena : AutoCloseable {
     private val buffers = ArrayList<ByteBuffer>()
 
     /** A zeroed block of [size] bytes. */
-    fun allocate(size: Long): CoreBlock {
-        val buffer = ByteBuffer.allocateDirect(maxOf(size, 1L).toInt()).order(ByteOrder.nativeOrder())
-        buffers.add(buffer)
-        return CoreBlock(buffer, Native.coreAddress(buffer))
-    }
+    fun allocate(size: Long): CoreBlock = CoreBlock.allocate(size).also { buffers.add(it.buffer) }
 
     /** A zeroed struct of [type]. */
     fun <T : CoreStruct> allocate(type: CoreType<T>): T = type.at(allocate(type.sizeOf), 0)
+
+    /** A zeroed array of [count] structs of [type]: its address (that of
+     *  a one-byte block for none) and its elements. */
+    fun <T : CoreStruct> array(type: CoreType<T>, count: Int): Pair<Long, List<T>> {
+        val block = allocate(type.sizeOf * count)
+        return block.address to List(count) { index -> type.at(block, index * type.sizeOf) }
+    }
 
     /** [bytes] copied into native memory and viewed by [view]. */
     fun put(view: Core.ByteView, bytes: ByteArray) {
@@ -36,10 +39,12 @@ internal class CoreArena : AutoCloseable {
 
     /**
      * Runs the core function of a frame of [type], which [fill] fills, and
-     * returns the frame with what the function wrote into it.
+     * returns the frame with what the function wrote into it. The frame is
+     * a block of its own, since core keeps no pointer to it: what fill
+     * allocates from the arena stays as long as the arena.
      */
     fun <T : CoreStruct> call(type: CoreType<T>, fill: T.() -> Unit = {}): T {
-        val frame = allocate(type)
+        val frame = type.owned()
         frame.fill()
         val status = Native.coreCall(frame.coreFunction, frame.coreAddress)
         check(status == 0) { "sxml_call refused function ${frame.coreFunction} with status $status" }
@@ -54,6 +59,14 @@ internal class CoreArena : AutoCloseable {
 /** A block of native memory, read and written at byte offsets. */
 internal class CoreBlock(val buffer: ByteBuffer, val address: Long) {
     companion object {
+        /** A zeroed block of [size] bytes that lives as long as it is
+         *  reachable: for a struct core takes by value, never by pointer
+         *  past the call, such as a sequence a value owns. */
+        fun allocate(size: Long): CoreBlock {
+            val buffer = ByteBuffer.allocateDirect(maxOf(size, 1L).toInt()).order(ByteOrder.nativeOrder())
+            return CoreBlock(buffer, Native.coreAddress(buffer))
+        }
+
         /** The [size] bytes at [address], memory core owns and keeps valid. */
         fun at(address: Long, size: Long): CoreBlock =
             CoreBlock(Native.coreView(address, size).order(ByteOrder.nativeOrder()), address)
@@ -108,6 +121,26 @@ internal open class CoreType<T : CoreStruct>(
 ) {
     /** The struct at [address], memory core owns and keeps valid. */
     fun of(address: Long): T = at(CoreBlock.at(address, sizeOf), 0)
+
+    /** A zeroed struct in a block of its own, as [CoreBlock.allocate]. */
+    fun owned(): T = at(CoreBlock.allocate(sizeOf), 0)
+
+    /** The [index]th struct of an array at [address] that core owns. */
+    fun of(address: Long, index: Long): T = of(address + index * sizeOf)
+
+    /**
+     * Runs callback number [callback] (CoreCallback) of the operations
+     * table at [table], an interface core made, on a frame of this type,
+     * which [fill] fills, as sxml_call_through does; returns the frame
+     * with what the callback wrote into it.
+     */
+    fun through(callback: Int, table: Long, fill: T.() -> Unit): T {
+        val frame = owned()
+        frame.fill()
+        val status = Native.coreThrough(callback, table, frame.coreAddress)
+        check(status == 0) { "sxml_call_through refused callback $callback with status $status" }
+        return frame
+    }
 }
 
 /** The bytes a view shows, copied; empty for no bytes. */

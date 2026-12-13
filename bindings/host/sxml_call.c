@@ -17,6 +17,31 @@ static void sxml_call_allocator_release(void *memory) {
     sxml_allocator_release(frame->allocator, frame->memory);
 }
 
+static void sxml_call_arena_tree_as_tree_builder(void *memory) {
+    sxml_arena_tree_as_tree_builder_frame *frame = memory;
+    frame->returned = sxml_arena_tree_as_tree_builder(frame->arena_tree);
+}
+
+static void sxml_call_arena_tree_create(void *memory) {
+    sxml_arena_tree_create_frame *frame = memory;
+    frame->returned = sxml_arena_tree_create(frame->allocator, frame->configuration, frame->arena_tree);
+}
+
+static void sxml_call_arena_tree_destroy(void *memory) {
+    sxml_arena_tree_destroy_frame *frame = memory;
+    sxml_arena_tree_destroy(frame->arena_tree);
+}
+
+static void sxml_call_arena_tree_finish(void *memory) {
+    sxml_arena_tree_finish_frame *frame = memory;
+    frame->returned = sxml_arena_tree_finish(frame->arena_tree, frame->tree);
+}
+
+static void sxml_call_atomic_item_get_datum(void *memory) {
+    sxml_atomic_item_get_datum_frame *frame = memory;
+    frame->returned = sxml_atomic_item_get_datum(frame->item, frame->datum);
+}
+
 static void sxml_call_atomic_item_make(void *memory) {
     sxml_atomic_item_make_frame *frame = memory;
     frame->returned = sxml_atomic_item_make(frame->item_heap, frame->request, frame->item);
@@ -27,6 +52,41 @@ static void sxml_call_builtin_type_identifier(void *memory) {
     frame->returned = sxml_builtin_type_identifier(frame->builtin_type);
 }
 
+static void sxml_call_bundle_destroy(void *memory) {
+    sxml_bundle_destroy_frame *frame = memory;
+    sxml_bundle_destroy(frame->bundle);
+}
+
+static void sxml_call_bundle_entry_count(void *memory) {
+    sxml_bundle_entry_count_frame *frame = memory;
+    frame->returned = sxml_bundle_entry_count(frame->bundle);
+}
+
+static void sxml_call_bundle_find_uri(void *memory) {
+    sxml_bundle_find_uri_frame *frame = memory;
+    frame->returned = sxml_bundle_find_uri(frame->bundle, frame->uri, frame->entry_index);
+}
+
+static void sxml_call_bundle_get_entry(void *memory) {
+    sxml_bundle_get_entry_frame *frame = memory;
+    frame->returned = sxml_bundle_get_entry(frame->bundle, frame->entry_index, frame->entry);
+}
+
+static void sxml_call_bundle_get_info(void *memory) {
+    sxml_bundle_get_info_frame *frame = memory;
+    frame->returned = sxml_bundle_get_info(frame->bundle, frame->info);
+}
+
+static void sxml_call_bundle_inspect(void *memory) {
+    sxml_bundle_inspect_frame *frame = memory;
+    frame->returned = sxml_bundle_inspect(frame->request, frame->bundle);
+}
+
+static void sxml_call_bundle_open(void *memory) {
+    sxml_bundle_open_frame *frame = memory;
+    frame->returned = sxml_bundle_open(frame->request, frame->bundle);
+}
+
 static void sxml_call_bundle_program_create(void *memory) {
     sxml_bundle_program_create_frame *frame = memory;
     frame->returned = sxml_bundle_program_create(frame->allocator, frame->request, frame->program);
@@ -35,6 +95,11 @@ static void sxml_call_bundle_program_create(void *memory) {
 static void sxml_call_bundle_program_destroy(void *memory) {
     sxml_bundle_program_destroy_frame *frame = memory;
     sxml_bundle_program_destroy(frame->program);
+}
+
+static void sxml_call_bundle_read_entry(void *memory) {
+    sxml_bundle_read_entry_frame *frame = memory;
+    frame->returned = sxml_bundle_read_entry(frame->bundle, frame->entry_index, frame->bytes);
 }
 
 static void sxml_call_bundle_resolver_as_resource_resolver(void *memory) {
@@ -50,6 +115,11 @@ static void sxml_call_bundle_resolver_create(void *memory) {
 static void sxml_call_bundle_resolver_destroy(void *memory) {
     sxml_bundle_resolver_destroy_frame *frame = memory;
     sxml_bundle_resolver_destroy(frame->resolver);
+}
+
+static void sxml_call_bundle_write(void *memory) {
+    sxml_bundle_write_frame *frame = memory;
+    frame->returned = sxml_bundle_write(frame->request);
 }
 
 static void sxml_call_counting_allocator_as_allocator(void *memory) {
@@ -75,6 +145,26 @@ static void sxml_call_counting_allocator_read_counts(void *memory) {
 static void sxml_call_default_allocator(void *memory) {
     sxml_default_allocator_frame *frame = memory;
     frame->returned = sxml_default_allocator();
+}
+
+static void sxml_call_exi_encoder_create(void *memory) {
+    sxml_exi_encoder_create_frame *frame = memory;
+    frame->returned = sxml_exi_encoder_create(frame->allocator, frame->configuration, frame->encoder);
+}
+
+static void sxml_call_exi_encoder_destroy(void *memory) {
+    sxml_exi_encoder_destroy_frame *frame = memory;
+    sxml_exi_encoder_destroy(frame->encoder);
+}
+
+static void sxml_call_exi_encoder_encode(void *memory) {
+    sxml_exi_encoder_encode_frame *frame = memory;
+    frame->returned = sxml_exi_encoder_encode(frame->encoder, frame->request, frame->output_stream);
+}
+
+static void sxml_call_item_get_node(void *memory) {
+    sxml_item_get_node_frame *frame = memory;
+    frame->returned = sxml_item_get_node(frame->item, frame->node);
 }
 
 static void sxml_call_item_heap_clear_raised_error(void *memory) {
@@ -110,6 +200,26 @@ static void sxml_call_name_pool_intern_namespace_prefix(void *memory) {
 static void sxml_call_name_pool_intern_namespace_uri(void *memory) {
     sxml_name_pool_intern_namespace_uri_frame *frame = memory;
     frame->returned = sxml_name_pool_intern_namespace_uri(frame->name_pool, frame->namespace_uri, frame->identifier);
+}
+
+static void sxml_call_node_describe(void *memory) {
+    sxml_node_describe_frame *frame = memory;
+    frame->returned = sxml_node_describe(frame->node, frame->description);
+}
+
+static void sxml_call_node_get_location(void *memory) {
+    sxml_node_get_location_frame *frame = memory;
+    frame->returned = sxml_node_get_location(frame->node, frame->location);
+}
+
+static void sxml_call_node_item_make(void *memory) {
+    sxml_node_item_make_frame *frame = memory;
+    frame->returned = sxml_node_item_make(frame->node);
+}
+
+static void sxml_call_node_make_base_uri(void *memory) {
+    sxml_node_make_base_uri_frame *frame = memory;
+    frame->returned = sxml_node_make_base_uri(frame->item_heap, frame->request, frame->base_uri);
 }
 
 static void sxml_call_optional_feature_get_name(void *memory) {
@@ -172,6 +282,96 @@ static void sxml_call_processor_parse_document(void *memory) {
     frame->returned = sxml_processor_parse_document(frame->processor, frame->request, frame->document_node);
 }
 
+static void sxml_call_processor_parse_exi_document(void *memory) {
+    sxml_processor_parse_exi_document_frame *frame = memory;
+    frame->returned = sxml_processor_parse_exi_document(frame->processor, frame->request, frame->document_node);
+}
+
+static void sxml_call_program_disassemble(void *memory) {
+    sxml_program_disassemble_frame *frame = memory;
+    frame->returned = sxml_program_disassemble(frame->view, frame->options, frame->output_stream);
+}
+
+static void sxml_call_program_image_inspect(void *memory) {
+    sxml_program_image_inspect_frame *frame = memory;
+    frame->returned = sxml_program_image_inspect(frame->image_bytes, frame->header_info);
+}
+
+static void sxml_call_schema_create(void *memory) {
+    sxml_schema_create_frame *frame = memory;
+    frame->returned = sxml_schema_create(frame->allocator, frame->configuration, frame->schema);
+}
+
+static void sxml_call_schema_destroy(void *memory) {
+    sxml_schema_destroy_frame *frame = memory;
+    sxml_schema_destroy(frame->schema);
+}
+
+static void sxml_call_schema_find_type(void *memory) {
+    sxml_schema_find_type_frame *frame = memory;
+    frame->returned = sxml_schema_find_type(frame->schema, frame->type_name, frame->type);
+}
+
+static void sxml_call_schema_validator_as_tree_builder(void *memory) {
+    sxml_schema_validator_as_tree_builder_frame *frame = memory;
+    frame->returned = sxml_schema_validator_as_tree_builder(frame->validator);
+}
+
+static void sxml_call_schema_validator_create(void *memory) {
+    sxml_schema_validator_create_frame *frame = memory;
+    frame->returned = sxml_schema_validator_create(frame->allocator, frame->configuration, frame->validator);
+}
+
+static void sxml_call_schema_validator_destroy(void *memory) {
+    sxml_schema_validator_destroy_frame *frame = memory;
+    sxml_schema_validator_destroy(frame->validator);
+}
+
+static void sxml_call_schema_validator_get_outcome(void *memory) {
+    sxml_schema_validator_get_outcome_frame *frame = memory;
+    frame->returned = sxml_schema_validator_get_outcome(frame->validator, frame->outcome);
+}
+
+static void sxml_call_schematron_create(void *memory) {
+    sxml_schematron_create_frame *frame = memory;
+    frame->returned = sxml_schematron_create(frame->allocator, frame->configuration, frame->schematron);
+}
+
+static void sxml_call_schematron_describe(void *memory) {
+    sxml_schematron_describe_frame *frame = memory;
+    sxml_schematron_describe(frame->schematron, frame->description);
+}
+
+static void sxml_call_schematron_destroy(void *memory) {
+    sxml_schematron_destroy_frame *frame = memory;
+    sxml_schematron_destroy(frame->schematron);
+}
+
+static void sxml_call_schematron_load(void *memory) {
+    sxml_schematron_load_frame *frame = memory;
+    frame->returned = sxml_schematron_load(frame->allocator, frame->request, frame->schematron);
+}
+
+static void sxml_call_schematron_program(void *memory) {
+    sxml_schematron_program_frame *frame = memory;
+    frame->returned = sxml_schematron_program(frame->schematron);
+}
+
+static void sxml_call_schematron_save(void *memory) {
+    sxml_schematron_save_frame *frame = memory;
+    frame->returned = sxml_schematron_save(frame->schematron, frame->output_stream);
+}
+
+static void sxml_call_schematron_validate_node(void *memory) {
+    sxml_schematron_validate_node_frame *frame = memory;
+    frame->returned = sxml_schematron_validate_node(frame->schematron, frame->request, frame->outcome);
+}
+
+static void sxml_call_sequence_count(void *memory) {
+    sxml_sequence_count_frame *frame = memory;
+    frame->returned = sxml_sequence_count(frame->sequence, frame->error_record, frame->item_count);
+}
+
 static void sxml_call_sequence_empty(void *memory) {
     sxml_sequence_empty_frame *frame = memory;
     frame->returned = sxml_sequence_empty();
@@ -182,9 +382,24 @@ static void sxml_call_sequence_from_item(void *memory) {
     frame->returned = sxml_sequence_from_item(frame->item);
 }
 
+static void sxml_call_sequence_get_item(void *memory) {
+    sxml_sequence_get_item_frame *frame = memory;
+    frame->returned = sxml_sequence_get_item(frame->sequence, frame->request, frame->item);
+}
+
 static void sxml_call_sequence_release(void *memory) {
     sxml_sequence_release_frame *frame = memory;
     sxml_sequence_release(frame->sequence);
+}
+
+static void sxml_call_sequence_retain(void *memory) {
+    sxml_sequence_retain_frame *frame = memory;
+    sxml_sequence_retain(frame->sequence);
+}
+
+static void sxml_call_sequence_test_emptiness(void *memory) {
+    sxml_sequence_test_emptiness_frame *frame = memory;
+    frame->returned = sxml_sequence_test_emptiness(frame->sequence, frame->error_record, frame->emptiness);
 }
 
 static void sxml_call_serialization_parameter_reader_create(void *memory) {
@@ -227,9 +442,34 @@ static void sxml_call_system_clock(void *memory) {
     frame->returned = sxml_system_clock();
 }
 
+static void sxml_call_tree_builder_copy_node(void *memory) {
+    sxml_tree_builder_copy_node_frame *frame = memory;
+    frame->returned = sxml_tree_builder_copy_node(frame->builder, frame->request);
+}
+
+static void sxml_call_tree_release(void *memory) {
+    sxml_tree_release_frame *frame = memory;
+    sxml_tree_release(frame->tree);
+}
+
 static void sxml_call_version_text(void *memory) {
     sxml_version_text_frame *frame = memory;
     frame->returned = sxml_version_text();
+}
+
+static void sxml_call_xml_parser_create(void *memory) {
+    sxml_xml_parser_create_frame *frame = memory;
+    frame->returned = sxml_xml_parser_create(frame->allocator, frame->configuration, frame->parser);
+}
+
+static void sxml_call_xml_parser_destroy(void *memory) {
+    sxml_xml_parser_destroy_frame *frame = memory;
+    sxml_xml_parser_destroy(frame->parser);
+}
+
+static void sxml_call_xml_parser_parse(void *memory) {
+    sxml_xml_parser_parse_frame *frame = memory;
+    frame->returned = sxml_xml_parser_parse(frame->parser, frame->request, frame->builder);
 }
 
 static void sxml_call_xpath_expression_create(void *memory) {
@@ -247,24 +487,167 @@ static void sxml_call_xpath_expression_evaluate(void *memory) {
     frame->returned = sxml_xpath_expression_evaluate(frame->expression, frame->request, frame->result);
 }
 
+static void sxml_call_xpath_expression_get_variable(void *memory) {
+    sxml_xpath_expression_get_variable_frame *frame = memory;
+    frame->returned = sxml_xpath_expression_get_variable(frame->expression, frame->variable_index, frame->declaration);
+}
+
+static void sxml_call_xpath_expression_load(void *memory) {
+    sxml_xpath_expression_load_frame *frame = memory;
+    frame->returned = sxml_xpath_expression_load(frame->allocator, frame->request, frame->expression);
+}
+
+static void sxml_call_xpath_expression_program(void *memory) {
+    sxml_xpath_expression_program_frame *frame = memory;
+    frame->returned = sxml_xpath_expression_program(frame->expression);
+}
+
+static void sxml_call_xpath_expression_save(void *memory) {
+    sxml_xpath_expression_save_frame *frame = memory;
+    frame->returned = sxml_xpath_expression_save(frame->expression, frame->output_stream);
+}
+
+static void sxml_call_xpath_expression_variable_count(void *memory) {
+    sxml_xpath_expression_variable_count_frame *frame = memory;
+    frame->returned = sxml_xpath_expression_variable_count(frame->expression);
+}
+
+static void sxml_call_xquery_query_create(void *memory) {
+    sxml_xquery_query_create_frame *frame = memory;
+    frame->returned = sxml_xquery_query_create(frame->allocator, frame->configuration, frame->query);
+}
+
+static void sxml_call_xquery_query_destroy(void *memory) {
+    sxml_xquery_query_destroy_frame *frame = memory;
+    sxml_xquery_query_destroy(frame->query);
+}
+
+static void sxml_call_xquery_query_evaluate(void *memory) {
+    sxml_xquery_query_evaluate_frame *frame = memory;
+    frame->returned = sxml_xquery_query_evaluate(frame->query, frame->request, frame->result);
+}
+
+static void sxml_call_xquery_query_get_serialization_parameters(void *memory) {
+    sxml_xquery_query_get_serialization_parameters_frame *frame = memory;
+    frame->returned = sxml_xquery_query_get_serialization_parameters(frame->query);
+}
+
+static void sxml_call_xquery_query_is_updating(void *memory) {
+    sxml_xquery_query_is_updating_frame *frame = memory;
+    frame->returned = sxml_xquery_query_is_updating(frame->query);
+}
+
+static void sxml_call_xquery_query_load(void *memory) {
+    sxml_xquery_query_load_frame *frame = memory;
+    frame->returned = sxml_xquery_query_load(frame->allocator, frame->request, frame->query);
+}
+
+static void sxml_call_xquery_query_program(void *memory) {
+    sxml_xquery_query_program_frame *frame = memory;
+    frame->returned = sxml_xquery_query_program(frame->query);
+}
+
+static void sxml_call_xquery_query_save(void *memory) {
+    sxml_xquery_query_save_frame *frame = memory;
+    frame->returned = sxml_xquery_query_save(frame->query, frame->output_stream);
+}
+
+static void sxml_call_xslt_result_document_collector_as_handler(void *memory) {
+    sxml_xslt_result_document_collector_as_handler_frame *frame = memory;
+    frame->returned = sxml_xslt_result_document_collector_as_handler(frame->collector);
+}
+
+static void sxml_call_xslt_result_document_collector_create(void *memory) {
+    sxml_xslt_result_document_collector_create_frame *frame = memory;
+    frame->returned = sxml_xslt_result_document_collector_create(frame->allocator, frame->configuration, frame->collector);
+}
+
+static void sxml_call_xslt_result_document_collector_destroy(void *memory) {
+    sxml_xslt_result_document_collector_destroy_frame *frame = memory;
+    sxml_xslt_result_document_collector_destroy(frame->collector);
+}
+
+static void sxml_call_xslt_result_document_collector_get_result_document(void *memory) {
+    sxml_xslt_result_document_collector_get_result_document_frame *frame = memory;
+    frame->returned = sxml_xslt_result_document_collector_get_result_document(frame->collector, frame->result_document_index, frame->result_document);
+}
+
+static void sxml_call_xslt_result_document_collector_get_result_document_count(void *memory) {
+    sxml_xslt_result_document_collector_get_result_document_count_frame *frame = memory;
+    frame->returned = sxml_xslt_result_document_collector_get_result_document_count(frame->collector);
+}
+
+static void sxml_call_xslt_stylesheet_create(void *memory) {
+    sxml_xslt_stylesheet_create_frame *frame = memory;
+    frame->returned = sxml_xslt_stylesheet_create(frame->allocator, frame->configuration, frame->stylesheet);
+}
+
+static void sxml_call_xslt_stylesheet_destroy(void *memory) {
+    sxml_xslt_stylesheet_destroy_frame *frame = memory;
+    sxml_xslt_stylesheet_destroy(frame->stylesheet);
+}
+
+static void sxml_call_xslt_stylesheet_get_output_definition(void *memory) {
+    sxml_xslt_stylesheet_get_output_definition_frame *frame = memory;
+    frame->returned = sxml_xslt_stylesheet_get_output_definition(frame->stylesheet, frame->output_definition_name, frame->output_definition);
+}
+
+static void sxml_call_xslt_stylesheet_load(void *memory) {
+    sxml_xslt_stylesheet_load_frame *frame = memory;
+    frame->returned = sxml_xslt_stylesheet_load(frame->allocator, frame->request, frame->stylesheet);
+}
+
+static void sxml_call_xslt_stylesheet_program(void *memory) {
+    sxml_xslt_stylesheet_program_frame *frame = memory;
+    frame->returned = sxml_xslt_stylesheet_program(frame->stylesheet);
+}
+
+static void sxml_call_xslt_stylesheet_save(void *memory) {
+    sxml_xslt_stylesheet_save_frame *frame = memory;
+    frame->returned = sxml_xslt_stylesheet_save(frame->stylesheet, frame->output_stream);
+}
+
+static void sxml_call_xslt_stylesheet_transform(void *memory) {
+    sxml_xslt_stylesheet_transform_frame *frame = memory;
+    frame->returned = sxml_xslt_stylesheet_transform(frame->stylesheet, frame->request, frame->principal_result);
+}
+
 typedef void (*sxml_call_function)(void *memory);
 
 static const sxml_call_function sxml_call_functions[SXML_FUNCTION_COUNT] = {
     sxml_call_all_optional_features,
     sxml_call_allocator_allocate,
     sxml_call_allocator_release,
+    sxml_call_arena_tree_as_tree_builder,
+    sxml_call_arena_tree_create,
+    sxml_call_arena_tree_destroy,
+    sxml_call_arena_tree_finish,
+    sxml_call_atomic_item_get_datum,
     sxml_call_atomic_item_make,
     sxml_call_builtin_type_identifier,
+    sxml_call_bundle_destroy,
+    sxml_call_bundle_entry_count,
+    sxml_call_bundle_find_uri,
+    sxml_call_bundle_get_entry,
+    sxml_call_bundle_get_info,
+    sxml_call_bundle_inspect,
+    sxml_call_bundle_open,
     sxml_call_bundle_program_create,
     sxml_call_bundle_program_destroy,
+    sxml_call_bundle_read_entry,
     sxml_call_bundle_resolver_as_resource_resolver,
     sxml_call_bundle_resolver_create,
     sxml_call_bundle_resolver_destroy,
+    sxml_call_bundle_write,
     sxml_call_counting_allocator_as_allocator,
     sxml_call_counting_allocator_create,
     sxml_call_counting_allocator_destroy,
     sxml_call_counting_allocator_read_counts,
     sxml_call_default_allocator,
+    sxml_call_exi_encoder_create,
+    sxml_call_exi_encoder_destroy,
+    sxml_call_exi_encoder_encode,
+    sxml_call_item_get_node,
     sxml_call_item_heap_clear_raised_error,
     sxml_call_item_release,
     sxml_call_name_pool_get_name_parts,
@@ -272,6 +655,10 @@ static const sxml_call_function sxml_call_functions[SXML_FUNCTION_COUNT] = {
     sxml_call_name_pool_intern_name,
     sxml_call_name_pool_intern_namespace_prefix,
     sxml_call_name_pool_intern_namespace_uri,
+    sxml_call_node_describe,
+    sxml_call_node_get_location,
+    sxml_call_node_item_make,
+    sxml_call_node_make_base_uri,
     sxml_call_optional_feature_get_name,
     sxml_call_optional_feature_get_namespace_bindings,
     sxml_call_output_buffer_as_output_stream,
@@ -284,9 +671,30 @@ static const sxml_call_function sxml_call_functions[SXML_FUNCTION_COUNT] = {
     sxml_call_processor_get_item_heap,
     sxml_call_processor_get_name_pool,
     sxml_call_processor_parse_document,
+    sxml_call_processor_parse_exi_document,
+    sxml_call_program_disassemble,
+    sxml_call_program_image_inspect,
+    sxml_call_schema_create,
+    sxml_call_schema_destroy,
+    sxml_call_schema_find_type,
+    sxml_call_schema_validator_as_tree_builder,
+    sxml_call_schema_validator_create,
+    sxml_call_schema_validator_destroy,
+    sxml_call_schema_validator_get_outcome,
+    sxml_call_schematron_create,
+    sxml_call_schematron_describe,
+    sxml_call_schematron_destroy,
+    sxml_call_schematron_load,
+    sxml_call_schematron_program,
+    sxml_call_schematron_save,
+    sxml_call_schematron_validate_node,
+    sxml_call_sequence_count,
     sxml_call_sequence_empty,
     sxml_call_sequence_from_item,
+    sxml_call_sequence_get_item,
     sxml_call_sequence_release,
+    sxml_call_sequence_retain,
+    sxml_call_sequence_test_emptiness,
     sxml_call_serialization_parameter_reader_create,
     sxml_call_serialization_parameter_reader_destroy,
     sxml_call_serialization_parameter_reader_read,
@@ -295,10 +703,40 @@ static const sxml_call_function sxml_call_functions[SXML_FUNCTION_COUNT] = {
     sxml_call_status_name,
     sxml_call_string_from_utf8,
     sxml_call_system_clock,
+    sxml_call_tree_builder_copy_node,
+    sxml_call_tree_release,
     sxml_call_version_text,
+    sxml_call_xml_parser_create,
+    sxml_call_xml_parser_destroy,
+    sxml_call_xml_parser_parse,
     sxml_call_xpath_expression_create,
     sxml_call_xpath_expression_destroy,
     sxml_call_xpath_expression_evaluate,
+    sxml_call_xpath_expression_get_variable,
+    sxml_call_xpath_expression_load,
+    sxml_call_xpath_expression_program,
+    sxml_call_xpath_expression_save,
+    sxml_call_xpath_expression_variable_count,
+    sxml_call_xquery_query_create,
+    sxml_call_xquery_query_destroy,
+    sxml_call_xquery_query_evaluate,
+    sxml_call_xquery_query_get_serialization_parameters,
+    sxml_call_xquery_query_is_updating,
+    sxml_call_xquery_query_load,
+    sxml_call_xquery_query_program,
+    sxml_call_xquery_query_save,
+    sxml_call_xslt_result_document_collector_as_handler,
+    sxml_call_xslt_result_document_collector_create,
+    sxml_call_xslt_result_document_collector_destroy,
+    sxml_call_xslt_result_document_collector_get_result_document,
+    sxml_call_xslt_result_document_collector_get_result_document_count,
+    sxml_call_xslt_stylesheet_create,
+    sxml_call_xslt_stylesheet_destroy,
+    sxml_call_xslt_stylesheet_get_output_definition,
+    sxml_call_xslt_stylesheet_load,
+    sxml_call_xslt_stylesheet_program,
+    sxml_call_xslt_stylesheet_save,
+    sxml_call_xslt_stylesheet_transform,
 };
 
 sxml_status sxml_call(uint32_t function, void *frame) {
@@ -311,144 +749,170 @@ sxml_status sxml_call(uint32_t function, void *frame) {
 
 static sxml_status sxml_call_allocator_operations_allocate(void *state, sxml_allocation_request request, void **memory) {
     sxml_allocator_operations_allocate_frame frame = {.state = state, .request = request, .memory = memory, .returned = SXML_STATUS_INPUT_OUTPUT_FAILED};
-    const sxml_call_target *target = state;
-    target->upcall(target, SXML_CALLBACK_ALLOCATOR_OPERATIONS_ALLOCATE, &frame);
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_ALLOCATOR_OPERATIONS_ALLOCATE, &frame);
     return frame.returned;
 }
 
 static void sxml_call_allocator_operations_release(void *state, void *memory) {
     sxml_allocator_operations_release_frame frame = {.state = state, .memory = memory};
-    const sxml_call_target *target = state;
-    target->upcall(target, SXML_CALLBACK_ALLOCATOR_OPERATIONS_RELEASE, &frame);
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_ALLOCATOR_OPERATIONS_RELEASE, &frame);
+}
+
+static uint32_t sxml_call_bundle_entry_filter_include(void *state, const sxml_bundle_entry_info *entry) {
+    sxml_bundle_entry_filter_include_frame frame = {.state = state, .entry = entry};
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_BUNDLE_ENTRY_FILTER_INCLUDE, &frame);
+    return frame.returned;
 }
 
 static sxml_status sxml_call_byte_reader_operations_read(void *state, sxml_memory_view buffer, sxml_byte_reading *reading) {
     sxml_byte_reader_operations_read_frame frame = {.state = state, .buffer = buffer, .reading = reading, .returned = SXML_STATUS_INPUT_OUTPUT_FAILED};
-    const sxml_call_target *target = state;
-    target->upcall(target, SXML_CALLBACK_BYTE_READER_OPERATIONS_READ, &frame);
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_BYTE_READER_OPERATIONS_READ, &frame);
     return frame.returned;
 }
 
 static sxml_status sxml_call_clock_operations_read(void *state, sxml_clock_reading *reading) {
     sxml_clock_operations_read_frame frame = {.state = state, .reading = reading, .returned = SXML_STATUS_INPUT_OUTPUT_FAILED};
-    const sxml_call_target *target = state;
-    target->upcall(target, SXML_CALLBACK_CLOCK_OPERATIONS_READ, &frame);
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_CLOCK_OPERATIONS_READ, &frame);
     return frame.returned;
 }
 
 static sxml_status sxml_call_file_system_operations_canonicalize(void *state, sxml_byte_view path, sxml_byte_view *canonical_path) {
     sxml_file_system_operations_canonicalize_frame frame = {.state = state, .path = path, .canonical_path = canonical_path, .returned = SXML_STATUS_INPUT_OUTPUT_FAILED};
-    const sxml_call_target *target = state;
-    target->upcall(target, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_CANONICALIZE, &frame);
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_CANONICALIZE, &frame);
     return frame.returned;
 }
 
 static sxml_status sxml_call_file_system_operations_create_directory(void *state, sxml_byte_view path) {
     sxml_file_system_operations_create_directory_frame frame = {.state = state, .path = path, .returned = SXML_STATUS_INPUT_OUTPUT_FAILED};
-    const sxml_call_target *target = state;
-    target->upcall(target, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_CREATE_DIRECTORY, &frame);
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_CREATE_DIRECTORY, &frame);
     return frame.returned;
 }
 
 static sxml_status sxml_call_file_system_operations_create_temporary(void *state, const sxml_file_temporary_request *request, sxml_byte_view *created_path) {
     sxml_file_system_operations_create_temporary_frame frame = {.state = state, .request = request, .created_path = created_path, .returned = SXML_STATUS_INPUT_OUTPUT_FAILED};
-    const sxml_call_target *target = state;
-    target->upcall(target, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_CREATE_TEMPORARY, &frame);
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_CREATE_TEMPORARY, &frame);
     return frame.returned;
 }
 
 static sxml_status sxml_call_file_system_operations_describe(void *state, sxml_byte_view path, sxml_file_description *description) {
     sxml_file_system_operations_describe_frame frame = {.state = state, .path = path, .description = description, .returned = SXML_STATUS_INPUT_OUTPUT_FAILED};
-    const sxml_call_target *target = state;
-    target->upcall(target, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_DESCRIBE, &frame);
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_DESCRIBE, &frame);
     return frame.returned;
 }
 
 static sxml_status sxml_call_file_system_operations_get_directory(void *state, sxml_file_directory_kind directory_kind, sxml_byte_view *path) {
     sxml_file_system_operations_get_directory_frame frame = {.state = state, .directory_kind = directory_kind, .path = path, .returned = SXML_STATUS_INPUT_OUTPUT_FAILED};
-    const sxml_call_target *target = state;
-    target->upcall(target, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_GET_DIRECTORY, &frame);
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_GET_DIRECTORY, &frame);
     return frame.returned;
 }
 
 static sxml_status sxml_call_file_system_operations_list(void *state, const sxml_file_list_request *request) {
     sxml_file_system_operations_list_frame frame = {.state = state, .request = request, .returned = SXML_STATUS_INPUT_OUTPUT_FAILED};
-    const sxml_call_target *target = state;
-    target->upcall(target, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_LIST, &frame);
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_LIST, &frame);
     return frame.returned;
 }
 
 static sxml_status sxml_call_file_system_operations_move(void *state, const sxml_file_move_request *request) {
     sxml_file_system_operations_move_frame frame = {.state = state, .request = request, .returned = SXML_STATUS_INPUT_OUTPUT_FAILED};
-    const sxml_call_target *target = state;
-    target->upcall(target, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_MOVE, &frame);
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_MOVE, &frame);
     return frame.returned;
 }
 
 static sxml_status sxml_call_file_system_operations_read(void *state, const sxml_file_read_request *request) {
     sxml_file_system_operations_read_frame frame = {.state = state, .request = request, .returned = SXML_STATUS_INPUT_OUTPUT_FAILED};
-    const sxml_call_target *target = state;
-    target->upcall(target, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_READ, &frame);
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_READ, &frame);
     return frame.returned;
 }
 
 static sxml_status sxml_call_file_system_operations_remove(void *state, sxml_byte_view path) {
     sxml_file_system_operations_remove_frame frame = {.state = state, .path = path, .returned = SXML_STATUS_INPUT_OUTPUT_FAILED};
-    const sxml_call_target *target = state;
-    target->upcall(target, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_REMOVE, &frame);
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_REMOVE, &frame);
     return frame.returned;
 }
 
 static sxml_status sxml_call_file_system_operations_write(void *state, const sxml_file_write_request *request) {
     sxml_file_system_operations_write_frame frame = {.state = state, .request = request, .returned = SXML_STATUS_INPUT_OUTPUT_FAILED};
-    const sxml_call_target *target = state;
-    target->upcall(target, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_WRITE, &frame);
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_WRITE, &frame);
     return frame.returned;
 }
 
 static sxml_status sxml_call_output_stream_operations_write(void *state, sxml_byte_view bytes) {
     sxml_output_stream_operations_write_frame frame = {.state = state, .bytes = bytes, .returned = SXML_STATUS_INPUT_OUTPUT_FAILED};
-    const sxml_call_target *target = state;
-    target->upcall(target, SXML_CALLBACK_OUTPUT_STREAM_OPERATIONS_WRITE, &frame);
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_OUTPUT_STREAM_OPERATIONS_WRITE, &frame);
     return frame.returned;
 }
 
 static void sxml_call_resource_resolver_operations_release(void *state, const sxml_resource *resource) {
     sxml_resource_resolver_operations_release_frame frame = {.state = state, .resource = resource};
-    const sxml_call_target *target = state;
-    target->upcall(target, SXML_CALLBACK_RESOURCE_RESOLVER_OPERATIONS_RELEASE, &frame);
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_RESOURCE_RESOLVER_OPERATIONS_RELEASE, &frame);
 }
 
 static sxml_status sxml_call_resource_resolver_operations_resolve(void *state, const sxml_resource_request *request, sxml_resource *resource) {
     sxml_resource_resolver_operations_resolve_frame frame = {.state = state, .request = request, .resource = resource, .returned = SXML_STATUS_INPUT_OUTPUT_FAILED};
-    const sxml_call_target *target = state;
-    target->upcall(target, SXML_CALLBACK_RESOURCE_RESOLVER_OPERATIONS_RESOLVE, &frame);
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_RESOURCE_RESOLVER_OPERATIONS_RESOLVE, &frame);
+    return frame.returned;
+}
+
+static sxml_status sxml_call_schema_report_sink_operations_receive(void *state, const sxml_schema_report *report) {
+    sxml_schema_report_sink_operations_receive_frame frame = {.state = state, .report = report, .returned = SXML_STATUS_INPUT_OUTPUT_FAILED};
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_SCHEMA_REPORT_SINK_OPERATIONS_RECEIVE, &frame);
+    return frame.returned;
+}
+
+static sxml_status sxml_call_schematron_report_sink_operations_receive(void *state, const sxml_schematron_report *report) {
+    sxml_schematron_report_sink_operations_receive_frame frame = {.state = state, .report = report, .returned = SXML_STATUS_INPUT_OUTPUT_FAILED};
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_SCHEMATRON_REPORT_SINK_OPERATIONS_RECEIVE, &frame);
     return frame.returned;
 }
 
 static sxml_status sxml_call_trace_sink_operations_receive(void *state, const sxml_trace_event *event) {
     sxml_trace_sink_operations_receive_frame frame = {.state = state, .event = event, .returned = SXML_STATUS_INPUT_OUTPUT_FAILED};
-    const sxml_call_target *target = state;
-    target->upcall(target, SXML_CALLBACK_TRACE_SINK_OPERATIONS_RECEIVE, &frame);
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_TRACE_SINK_OPERATIONS_RECEIVE, &frame);
     return frame.returned;
 }
 
 static void sxml_call_xml_entity_resolver_operations_release(void *state, const sxml_xml_external_entity *entity) {
     sxml_xml_entity_resolver_operations_release_frame frame = {.state = state, .entity = entity};
-    const sxml_call_target *target = state;
-    target->upcall(target, SXML_CALLBACK_XML_ENTITY_RESOLVER_OPERATIONS_RELEASE, &frame);
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_XML_ENTITY_RESOLVER_OPERATIONS_RELEASE, &frame);
 }
 
 static sxml_status sxml_call_xml_entity_resolver_operations_resolve(void *state, const sxml_xml_external_entity_request *request, sxml_xml_external_entity *entity) {
     sxml_xml_entity_resolver_operations_resolve_frame frame = {.state = state, .request = request, .entity = entity, .returned = SXML_STATUS_INPUT_OUTPUT_FAILED};
-    const sxml_call_target *target = state;
-    target->upcall(target, SXML_CALLBACK_XML_ENTITY_RESOLVER_OPERATIONS_RESOLVE, &frame);
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_XML_ENTITY_RESOLVER_OPERATIONS_RESOLVE, &frame);
+    return frame.returned;
+}
+
+static sxml_status sxml_call_xquery_update_sink_operations_receive_put_document(void *state, const sxml_xquery_put_document *put_document) {
+    sxml_xquery_update_sink_operations_receive_put_document_frame frame = {.state = state, .put_document = put_document, .returned = SXML_STATUS_INPUT_OUTPUT_FAILED};
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_XQUERY_UPDATE_SINK_OPERATIONS_RECEIVE_PUT_DOCUMENT, &frame);
+    return frame.returned;
+}
+
+static sxml_status sxml_call_xquery_update_sink_operations_receive_updated_tree(void *state, const sxml_xquery_updated_tree *updated_tree) {
+    sxml_xquery_update_sink_operations_receive_updated_tree_frame frame = {.state = state, .updated_tree = updated_tree, .returned = SXML_STATUS_INPUT_OUTPUT_FAILED};
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_XQUERY_UPDATE_SINK_OPERATIONS_RECEIVE_UPDATED_TREE, &frame);
+    return frame.returned;
+}
+
+static sxml_status sxml_call_xslt_result_document_handler_operations_close(void *state, const sxml_xslt_result_document *result_document) {
+    sxml_xslt_result_document_handler_operations_close_frame frame = {.state = state, .result_document = result_document, .returned = SXML_STATUS_INPUT_OUTPUT_FAILED};
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_XSLT_RESULT_DOCUMENT_HANDLER_OPERATIONS_CLOSE, &frame);
+    return frame.returned;
+}
+
+static sxml_status sxml_call_xslt_result_document_handler_operations_open(void *state, const sxml_xslt_result_document_request *request, sxml_xslt_result_document_target *target) {
+    sxml_xslt_result_document_handler_operations_open_frame frame = {.state = state, .request = request, .target = target, .returned = SXML_STATUS_INPUT_OUTPUT_FAILED};
+    ((const sxml_call_target *)state)->upcall(state, SXML_CALLBACK_XSLT_RESULT_DOCUMENT_HANDLER_OPERATIONS_OPEN, &frame);
     return frame.returned;
 }
 
 static const sxml_allocator_operations sxml_call_allocator_operations = {
     .allocate = sxml_call_allocator_operations_allocate,
     .release = sxml_call_allocator_operations_release,
+};
+
+static const sxml_bundle_entry_filter sxml_call_bundle_entry_filter = {
+    .include = sxml_call_bundle_entry_filter_include,
 };
 
 static const sxml_byte_reader_operations sxml_call_byte_reader_operations = {
@@ -481,6 +945,14 @@ static const sxml_resource_resolver_operations sxml_call_resource_resolver_opera
     .release = sxml_call_resource_resolver_operations_release,
 };
 
+static const sxml_schema_report_sink_operations sxml_call_schema_report_sink_operations = {
+    .receive = sxml_call_schema_report_sink_operations_receive,
+};
+
+static const sxml_schematron_report_sink_operations sxml_call_schematron_report_sink_operations = {
+    .receive = sxml_call_schematron_report_sink_operations_receive,
+};
+
 static const sxml_trace_sink_operations sxml_call_trace_sink_operations = {
     .receive = sxml_call_trace_sink_operations_receive,
 };
@@ -490,15 +962,30 @@ static const sxml_xml_entity_resolver_operations sxml_call_xml_entity_resolver_o
     .release = sxml_call_xml_entity_resolver_operations_release,
 };
 
+static const sxml_xquery_update_sink_operations sxml_call_xquery_update_sink_operations = {
+    .receive_updated_tree = sxml_call_xquery_update_sink_operations_receive_updated_tree,
+    .receive_put_document = sxml_call_xquery_update_sink_operations_receive_put_document,
+};
+
+static const sxml_xslt_result_document_handler_operations sxml_call_xslt_result_document_handler_operations = {
+    .open = sxml_call_xslt_result_document_handler_operations_open,
+    .close = sxml_call_xslt_result_document_handler_operations_close,
+};
+
 static const void *const sxml_call_operations_tables[SXML_OPERATIONS_COUNT] = {
     &sxml_call_allocator_operations,
+    &sxml_call_bundle_entry_filter,
     &sxml_call_byte_reader_operations,
     &sxml_call_clock_operations,
     &sxml_call_file_system_operations,
     &sxml_call_output_stream_operations,
     &sxml_call_resource_resolver_operations,
+    &sxml_call_schema_report_sink_operations,
+    &sxml_call_schematron_report_sink_operations,
     &sxml_call_trace_sink_operations,
     &sxml_call_xml_entity_resolver_operations,
+    &sxml_call_xquery_update_sink_operations,
+    &sxml_call_xslt_result_document_handler_operations,
 };
 
 sxml_status sxml_call_operations(uint32_t operations, const void **table) {
@@ -507,5 +994,314 @@ sxml_status sxml_call_operations(uint32_t operations, const void **table) {
     }
     *table = sxml_call_operations_tables[operations];
     return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_allocator_operations_allocate(const void *table, void *memory) {
+    const sxml_allocator_operations *operations = table;
+    if (operations->allocate == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_allocator_operations_allocate_frame *frame = memory;
+    frame->returned = operations->allocate(frame->state, frame->request, frame->memory);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_allocator_operations_release(const void *table, void *memory) {
+    const sxml_allocator_operations *operations = table;
+    if (operations->release == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_allocator_operations_release_frame *frame = memory;
+    operations->release(frame->state, frame->memory);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_bundle_entry_filter_include(const void *table, void *memory) {
+    const sxml_bundle_entry_filter *operations = table;
+    if (operations->include == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_bundle_entry_filter_include_frame *frame = memory;
+    frame->returned = operations->include(frame->state, frame->entry);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_byte_reader_operations_read(const void *table, void *memory) {
+    const sxml_byte_reader_operations *operations = table;
+    if (operations->read == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_byte_reader_operations_read_frame *frame = memory;
+    frame->returned = operations->read(frame->state, frame->buffer, frame->reading);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_clock_operations_read(const void *table, void *memory) {
+    const sxml_clock_operations *operations = table;
+    if (operations->read == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_clock_operations_read_frame *frame = memory;
+    frame->returned = operations->read(frame->state, frame->reading);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_file_system_operations_canonicalize(const void *table, void *memory) {
+    const sxml_file_system_operations *operations = table;
+    if (operations->canonicalize == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_file_system_operations_canonicalize_frame *frame = memory;
+    frame->returned = operations->canonicalize(frame->state, frame->path, frame->canonical_path);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_file_system_operations_create_directory(const void *table, void *memory) {
+    const sxml_file_system_operations *operations = table;
+    if (operations->create_directory == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_file_system_operations_create_directory_frame *frame = memory;
+    frame->returned = operations->create_directory(frame->state, frame->path);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_file_system_operations_create_temporary(const void *table, void *memory) {
+    const sxml_file_system_operations *operations = table;
+    if (operations->create_temporary == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_file_system_operations_create_temporary_frame *frame = memory;
+    frame->returned = operations->create_temporary(frame->state, frame->request, frame->created_path);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_file_system_operations_describe(const void *table, void *memory) {
+    const sxml_file_system_operations *operations = table;
+    if (operations->describe == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_file_system_operations_describe_frame *frame = memory;
+    frame->returned = operations->describe(frame->state, frame->path, frame->description);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_file_system_operations_get_directory(const void *table, void *memory) {
+    const sxml_file_system_operations *operations = table;
+    if (operations->get_directory == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_file_system_operations_get_directory_frame *frame = memory;
+    frame->returned = operations->get_directory(frame->state, frame->directory_kind, frame->path);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_file_system_operations_list(const void *table, void *memory) {
+    const sxml_file_system_operations *operations = table;
+    if (operations->list == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_file_system_operations_list_frame *frame = memory;
+    frame->returned = operations->list(frame->state, frame->request);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_file_system_operations_move(const void *table, void *memory) {
+    const sxml_file_system_operations *operations = table;
+    if (operations->move == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_file_system_operations_move_frame *frame = memory;
+    frame->returned = operations->move(frame->state, frame->request);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_file_system_operations_read(const void *table, void *memory) {
+    const sxml_file_system_operations *operations = table;
+    if (operations->read == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_file_system_operations_read_frame *frame = memory;
+    frame->returned = operations->read(frame->state, frame->request);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_file_system_operations_remove(const void *table, void *memory) {
+    const sxml_file_system_operations *operations = table;
+    if (operations->remove == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_file_system_operations_remove_frame *frame = memory;
+    frame->returned = operations->remove(frame->state, frame->path);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_file_system_operations_write(const void *table, void *memory) {
+    const sxml_file_system_operations *operations = table;
+    if (operations->write == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_file_system_operations_write_frame *frame = memory;
+    frame->returned = operations->write(frame->state, frame->request);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_output_stream_operations_write(const void *table, void *memory) {
+    const sxml_output_stream_operations *operations = table;
+    if (operations->write == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_output_stream_operations_write_frame *frame = memory;
+    frame->returned = operations->write(frame->state, frame->bytes);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_resource_resolver_operations_release(const void *table, void *memory) {
+    const sxml_resource_resolver_operations *operations = table;
+    if (operations->release == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_resource_resolver_operations_release_frame *frame = memory;
+    operations->release(frame->state, frame->resource);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_resource_resolver_operations_resolve(const void *table, void *memory) {
+    const sxml_resource_resolver_operations *operations = table;
+    if (operations->resolve == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_resource_resolver_operations_resolve_frame *frame = memory;
+    frame->returned = operations->resolve(frame->state, frame->request, frame->resource);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_schema_report_sink_operations_receive(const void *table, void *memory) {
+    const sxml_schema_report_sink_operations *operations = table;
+    if (operations->receive == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_schema_report_sink_operations_receive_frame *frame = memory;
+    frame->returned = operations->receive(frame->state, frame->report);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_schematron_report_sink_operations_receive(const void *table, void *memory) {
+    const sxml_schematron_report_sink_operations *operations = table;
+    if (operations->receive == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_schematron_report_sink_operations_receive_frame *frame = memory;
+    frame->returned = operations->receive(frame->state, frame->report);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_trace_sink_operations_receive(const void *table, void *memory) {
+    const sxml_trace_sink_operations *operations = table;
+    if (operations->receive == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_trace_sink_operations_receive_frame *frame = memory;
+    frame->returned = operations->receive(frame->state, frame->event);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_xml_entity_resolver_operations_release(const void *table, void *memory) {
+    const sxml_xml_entity_resolver_operations *operations = table;
+    if (operations->release == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_xml_entity_resolver_operations_release_frame *frame = memory;
+    operations->release(frame->state, frame->entity);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_xml_entity_resolver_operations_resolve(const void *table, void *memory) {
+    const sxml_xml_entity_resolver_operations *operations = table;
+    if (operations->resolve == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_xml_entity_resolver_operations_resolve_frame *frame = memory;
+    frame->returned = operations->resolve(frame->state, frame->request, frame->entity);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_xquery_update_sink_operations_receive_put_document(const void *table, void *memory) {
+    const sxml_xquery_update_sink_operations *operations = table;
+    if (operations->receive_put_document == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_xquery_update_sink_operations_receive_put_document_frame *frame = memory;
+    frame->returned = operations->receive_put_document(frame->state, frame->put_document);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_xquery_update_sink_operations_receive_updated_tree(const void *table, void *memory) {
+    const sxml_xquery_update_sink_operations *operations = table;
+    if (operations->receive_updated_tree == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_xquery_update_sink_operations_receive_updated_tree_frame *frame = memory;
+    frame->returned = operations->receive_updated_tree(frame->state, frame->updated_tree);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_xslt_result_document_handler_operations_close(const void *table, void *memory) {
+    const sxml_xslt_result_document_handler_operations *operations = table;
+    if (operations->close == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_xslt_result_document_handler_operations_close_frame *frame = memory;
+    frame->returned = operations->close(frame->state, frame->result_document);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_call_through_xslt_result_document_handler_operations_open(const void *table, void *memory) {
+    const sxml_xslt_result_document_handler_operations *operations = table;
+    if (operations->open == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_xslt_result_document_handler_operations_open_frame *frame = memory;
+    frame->returned = operations->open(frame->state, frame->request, frame->target);
+    return SXML_STATUS_OK;
+}
+
+typedef sxml_status (*sxml_call_through_function)(const void *table, void *memory);
+
+static const sxml_call_through_function sxml_call_through_functions[SXML_CALLBACK_COUNT] = {
+    sxml_call_through_allocator_operations_allocate,
+    sxml_call_through_allocator_operations_release,
+    sxml_call_through_bundle_entry_filter_include,
+    sxml_call_through_byte_reader_operations_read,
+    sxml_call_through_clock_operations_read,
+    sxml_call_through_file_system_operations_canonicalize,
+    sxml_call_through_file_system_operations_create_directory,
+    sxml_call_through_file_system_operations_create_temporary,
+    sxml_call_through_file_system_operations_describe,
+    sxml_call_through_file_system_operations_get_directory,
+    sxml_call_through_file_system_operations_list,
+    sxml_call_through_file_system_operations_move,
+    sxml_call_through_file_system_operations_read,
+    sxml_call_through_file_system_operations_remove,
+    sxml_call_through_file_system_operations_write,
+    sxml_call_through_output_stream_operations_write,
+    sxml_call_through_resource_resolver_operations_release,
+    sxml_call_through_resource_resolver_operations_resolve,
+    sxml_call_through_schema_report_sink_operations_receive,
+    sxml_call_through_schematron_report_sink_operations_receive,
+    sxml_call_through_trace_sink_operations_receive,
+    sxml_call_through_xml_entity_resolver_operations_release,
+    sxml_call_through_xml_entity_resolver_operations_resolve,
+    sxml_call_through_xquery_update_sink_operations_receive_put_document,
+    sxml_call_through_xquery_update_sink_operations_receive_updated_tree,
+    sxml_call_through_xslt_result_document_handler_operations_close,
+    sxml_call_through_xslt_result_document_handler_operations_open,
+};
+
+sxml_status sxml_call_through(uint32_t callback, const void *table, void *frame) {
+    if (callback >= SXML_CALLBACK_COUNT || table == NULL || frame == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    return sxml_call_through_functions[callback](table, frame);
 }
 

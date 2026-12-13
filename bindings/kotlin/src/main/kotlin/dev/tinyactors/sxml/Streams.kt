@@ -6,8 +6,8 @@ import java.io.OutputStream
 /*
  * Streamed output and input (D294, D341): sinks that receive serialized
  * output a chunk at a time, chunk sources a resolver answers with
- * ([Resource.Chunks]), and the routing of the shim's output events
- * (bindings/host/sxml_host.h, "Streams") under them. Golden:
+ * ([Resource.Chunks]), and the routing of a call's output events to
+ * them. Golden:
  * bindings/javascript/src/stream.ts.
  *
  * A call runs synchronously, so a sink is called during the call that
@@ -55,7 +55,7 @@ internal fun InputStream.chunks(chunkByteCount: Int): Sequence<ByteArray> {
     }
 }
 
-/** Reads one chunk source into the buffers the shim lends. */
+/** Reads one chunk source into the buffers core lends. */
 internal class ChunkReader(private val source: Resource.Chunks) {
     private val iterator = source.chunks.iterator()
     private var pending = EMPTY
@@ -166,46 +166,71 @@ internal class OutputRouter(
         if (failure != null) principal?.abort(failure) else principal?.close()
     }
 
-    private companion object {
-        /** sxml_host_output_event_kind. */
+    companion object {
+        /** The output events of a call: bytes, and a result document
+         *  opened or closed. */
         const val EVENT_BYTES = 0
         const val EVENT_RESULT_DOCUMENT_OPENED = 1
+        const val EVENT_RESULT_DOCUMENT_CLOSED = 2
 
         /** What a result document's sink is aborted with when the
          *  transformation abandoned it (as the JavaScript package's). */
-        fun abandoned(uri: String) =
+        private fun abandoned(uri: String) =
             SxmlException(Status.DYNAMIC_ERROR, "", "", "", "the result document $uri was abandoned", "", 0, 0)
     }
 }
 
 /**
- * Runs call, an entry point that serializes, with its output written to
- * router's sinks (or as before without a router), and ends them as the
- * call ends: aborted when failed says it failed. Returns what a sink's
- * close threw. The caller holds the processor's lock.
+ * Gathers the serializer's writes into chunks of [capacity] bytes for
+ * [router] (D294, D343: chunking is each binding's): a chunk is handed on
+ * when it is full, and what is left when the output ends or a result
+ * document opens or closes.
  */
-internal fun Processor.streaming(
-    router: OutputRouter?,
-    request: NativeRequest,
-    failed: () -> Boolean,
-    call: () -> Unit,
-): Throwable? {
-    if (router == null) {
+internal class ChunkedOutput(private val router: OutputRouter, capacity: Int) {
+    private val chunk = ByteArray(capacity)
+    private var count = 0
+
+    fun write(bytes: ByteArray) {
+        var offset = 0
+        while (offset < bytes.size) {
+            val copied = minOf(bytes.size - offset, chunk.size - count)
+            bytes.copyInto(chunk, count, offset, offset + copied)
+            count += copied
+            offset += copied
+            if (count == chunk.size) flush()
+        }
+    }
+
+    /** Hands on the bytes gathered, if any. */
+    fun flush() {
+        if (count == 0) return
+        val bytes = chunk.copyOf(count)
+        count = 0
+        router.event(OutputRouter.EVENT_BYTES, bytes, false)
+    }
+
+    /** A result document opened ([OutputRouter.EVENT_RESULT_DOCUMENT_OPENED],
+     *  its URI) or closed: the bytes gathered go first, or are dropped when
+     *  the document was abandoned. */
+    fun mark(kind: Int, uri: ByteArray, isAbandoned: Boolean) {
+        if (isAbandoned) count = 0 else flush()
+        router.event(kind, uri, isAbandoned)
+    }
+}
+
+/**
+ * Runs [call], which serializes into this router's sinks, and ends them as
+ * it ends: aborted with its failure, which is rethrown (what an abort
+ * throws is dropped), or closed, when what a close throws is thrown.
+ */
+internal inline fun <R> OutputRouter?.finishing(call: () -> R): R {
+    if (this == null) return call()
+    val result = try {
         call()
-        return null
+    } catch (failure: Throwable) {
+        runCatching { finish(failure) }
+        throw failure
     }
-    Native.setOutput(OutputRequest(state.processor, state.outputChunkByteCount))
-    state.router = router
-    try {
-        call()
-    } finally {
-        state.router = null
-        Native.setOutput(OutputRequest(state.processor, 0))
-    }
-    return try {
-        router.finish(if (failed()) state.peekFailure(request) else null)
-        null
-    } catch (exception: Throwable) {
-        exception
-    }
+    finish(null)
+    return result
 }

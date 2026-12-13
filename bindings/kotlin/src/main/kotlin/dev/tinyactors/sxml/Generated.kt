@@ -240,12 +240,3 @@ enum class BundleCompression {
     GZIP,
 }
 
-/** Values of `sxml_host_side_result_kind`. */
-internal object SideResultKind {
-    const val UPDATED_TREE = 0
-    const val PUT_DOCUMENT = 1
-    const val RESULT_DOCUMENT = 2
-    const val MESSAGE = 3
-    const val SCHEMA_REPORT = 4
-}
-

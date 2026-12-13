@@ -51,6 +51,8 @@ while(sxml_swift_pending)
         endif()
     endforeach()
 endwhile()
+# SwiftPM links them into shared objects (the test bundle).
+set_target_properties(${sxml_swift_archives} PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # One archive, so that the manifest names one library whatever sxml links
 # (GNU ar and llvm-ar read the MRI script).

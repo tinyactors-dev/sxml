@@ -495,7 +495,7 @@ One spelling per concept. Identifiers use these words exactly. Add a term
 | `ixml_mark` | How a rule, nonterminal or terminal appears in the XML of a parse: as an element (`^`), an attribute (`@`) or hidden (`-`; the Specification's "deleted") |
 | `javascript_package` | The hand-written TypeScript package in `bindings/javascript/` (npm name `@tinyactors/sxml`, D239) that loads `sxml.wasm` in Node.js and browsers (D10, D138) |
 | `javascript_shim` | The export files of the JavaScript package (`bindings/javascript/sxml_javascript_exports.c`, `sxml_javascript_full_exports.c` and the resolver over the import `sxml_host.resolve` in `sxml_javascript_host.c`): the names under which `sxml.wasm` and `sxml-full.wasm` export the `host_shim` (D138, D240) |
-| `jni_glue` | The one C file of the Kotlin binding (`bindings/kotlin/src/main/c/sxml_kotlin_jni.c`): JNI entry points that turn native requests into host shim requests (D238) |
+| `jni_glue` | The one C file of the Kotlin binding (`bindings/kotlin/src/main/c/sxml_kotlin_core.c`): natives that call core through sxml_call and run its callbacks, knowing no core function (D238, D342) |
 | `join` / `split` | Concatenate two array trees, keeping balance / cut an array tree before a member index into two |
 | `json_event` | One step of walking a JSON text: the start or end of an object or array, a key, or a scalar; what a JSON sink receives |
 | `json_key` | The ·jkey· of a JNode: the map key or 1-based array or sequence position under its parent |
@@ -604,7 +604,7 @@ One spelling per concept. Identifiers use these words exactly. Add a term
 | `namespace_uri_identifier` | Identifier of an interned namespace URI; 0 is "no namespace" |
 | `native_cleaner` | The Kotlin binding's backstop for objects never closed: a PhantomReference per object and one daemon thread that runs its release action under the processor's lock, as `java.lang.ref.Cleaner` does on the JVM (D247) |
 | `native_function` | A function written in C, described by one row of static data (name, parameters, result type, properties, body) |
-| `native_request` | The internal Kotlin object a JNI entry point takes as its one argument besides the environment and class: the inputs of one host shim call, and fields the call writes back (handle, error, side results) |
+| `native_request` | The internal Kotlin object a JNI entry point took as its one argument until the Kotlin binding left the `host_shim` (D343): the inputs of one host shim call, and fields the call wrote back |
 | `native_step` | One run of a resumable native body. It can finish with a value, ask the evaluator to call a function item or evaluate a unit, or read or yield an item through a `sequence_cursor` (D75). |
 | `navigational` | Of a step E2 in E1/E2 (XPath 4.0, section 4.7.3): ".", an axis step, a path, or a union, sequence, filter, conditional or let made only of navigational expressions |
 | `nesting_depth` | How many modules lie between a stylesheet module and the principal module in the module tree |

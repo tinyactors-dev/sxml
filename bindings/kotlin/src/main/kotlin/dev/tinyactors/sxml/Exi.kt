@@ -38,48 +38,61 @@ data class ExiEncodeOptions(
     val selfContainedNames: List<String> = emptyList(),
 )
 
-internal object ExiFlags {
-    const val PRESERVE_COMMENTS = 1 shl 0
-    const val PRESERVE_PI = 1 shl 1
-    const val PRESERVE_DTD = 1 shl 2
-    const val PRESERVE_PREFIXES = 1 shl 3
-    const val PRESERVE_LEXICAL_VALUES = 1 shl 4
-    const val IS_FRAGMENT = 1 shl 5
-    const val IS_STRICT = 1 shl 6
-    const val ALLOWS_SELF_CONTAINED = 1 shl 7
-    const val HAS_BLOCK_SIZE = 1 shl 8
-    const val HAS_VALUE_MAX_LENGTH = 1 shl 9
-    const val HAS_VALUE_PARTITION_CAPACITY = 1 shl 10
-    const val INCLUDES_COOKIE = 1 shl 11
-    const val INCLUDES_OPTIONS = 1 shl 12
-    const val IS_CANONICAL = 1 shl 13
-    const val INCLUDES_SCHEMA_ID = 1 shl 14
-    const val OMITS_OPTIONS_DOCUMENT = 1 shl 15
-    const val USES_UTC_TIME = 1 shl 16
-
-    fun of(options: ExiOptions, encode: ExiEncodeOptions? = null): Int {
-        var mask = 0
-        if (options.preserve.comments) mask = mask or PRESERVE_COMMENTS
-        if (options.preserve.processingInstructions) mask = mask or PRESERVE_PI
-        if (options.preserve.dtd) mask = mask or PRESERVE_DTD
-        if (options.preserve.prefixes) mask = mask or PRESERVE_PREFIXES
-        if (options.preserve.lexicalValues) mask = mask or PRESERVE_LEXICAL_VALUES
-        if (options.fragment) mask = mask or IS_FRAGMENT
-        if (options.strict) mask = mask or IS_STRICT
-        if (options.selfContained) mask = mask or ALLOWS_SELF_CONTAINED
-        if (options.blockSize != null) mask = mask or HAS_BLOCK_SIZE
-        if (options.valueMaxLength != null) mask = mask or HAS_VALUE_MAX_LENGTH
-        if (options.valuePartitionCapacity != null) mask = mask or HAS_VALUE_PARTITION_CAPACITY
-        if (encode != null) {
-            if (encode.cookie) mask = mask or INCLUDES_COOKIE
-            if (encode.includeOptions) mask = mask or INCLUDES_OPTIONS
-            if (encode.canonical) mask = mask or IS_CANONICAL
-            if (encode.includeSchemaId) mask = mask or INCLUDES_SCHEMA_ID
-            if (encode.omitOptionsDocument) mask = mask or OMITS_OPTIONS_DOCUMENT
-            if (encode.utcTime) mask = mask or USES_UTC_TIME
+/** [options] as core's, in [arena]; the schema they name is passed apart. */
+private fun coreExiOptions(arena: CoreArena, options: ExiOptions): Core.ExiOptions =
+    arena.allocate(Core.ExiOptions).apply {
+        alignment = options.alignment.ordinal
+        fidelity.preservesComments = options.preserve.comments
+        fidelity.preservesProcessingInstructions = options.preserve.processingInstructions
+        fidelity.preservesDtd = options.preserve.dtd
+        fidelity.preservesPrefixes = options.preserve.prefixes
+        fidelity.preservesLexicalValues = options.preserve.lexicalValues
+        isFragment = options.fragment
+        isStrict = options.strict
+        allowsSelfContained = options.selfContained
+        options.blockSize?.let {
+            hasBlockSize = true
+            blockSize = it
         }
-        return mask
+        options.valueMaxLength?.let {
+            hasValueMaxLength = true
+            valueMaxLength = it
+        }
+        options.valuePartitionCapacity?.let {
+            hasValuePartitionCapacity = true
+            valuePartitionCapacity = it
+        }
+        schemaIdentifier.schemaIdentifierKind = CoreEnum.ExiSchemaIdentifierKind.EXI_SCHEMA_IDENTIFIER_ABSENT
     }
+
+/** The compiled schema [options] name, 0 for none, checked to be of [processor]. */
+private fun exiSchema(processor: Processor, options: ExiOptions): Long {
+    val schema = options.schema ?: return 0
+    require(schema.processor === processor) { "sxml: schema belongs to a different processor" }
+    return schema.schema().schema
+}
+
+private fun invalidArgument(description: String) =
+    SxmlException(Status.INVALID_ARGUMENT, "", "", "", description, "", 0, 0)
+
+/** One name of selfContainedNames: an NCName in no namespace or an EQName
+ *  Q{uri}local. */
+private fun selfContainedName(core: CoreProcessor, call: CoreCall, name: String): Int {
+    var namespaceUri = ""
+    var localName = name
+    if (name.length > 2 && name.startsWith("Q{")) {
+        val close = name.indexOf('}', 2)
+        if (close < 0) {
+            localName = ""
+        } else {
+            namespaceUri = name.substring(2, close)
+            localName = name.substring(close + 1)
+        }
+    }
+    if (localName.isEmpty() || ':' in localName || '{' in localName) {
+        throw invalidArgument("a self-contained element is named by an NCName or Q{uri}local")
+    }
+    return core.internName(call, namespaceUri, localName)
 }
 
 internal fun encodeExiWith(processor: Processor, node: Value, encode: ExiEncodeOptions): ByteArray =
@@ -88,28 +101,60 @@ internal fun encodeExiWith(processor: Processor, node: Value, encode: ExiEncodeO
         state.enter()
         processor.checkOwn(node)
         val options = encode.options
-        val schema = options.schema
-        if (schema != null) {
-            require(schema.processor === processor) { "sxml: schema belongs to a different processor" }
+        val schema = exiSchema(processor, options)
+        val core = state.processor
+        core.calling {
+            // The encoder takes one document or element node (exi.h).
+            val count = arena.allocate(8)
+            check(arena.call(Core.SequenceCountFrame) {
+                sequence.copyFrom(node.sequence())
+                errorRecord = record.coreAddress
+                itemCount = count.address
+            }.returned)
+            val root = if (count.buffer.getLong(0) == 1L) core.firstNode(this, node.sequence()) else null
+            val description = arena.allocate(Core.NodeDescription)
+            if (root == null || arena.call(Core.NodeDescribeFrame) {
+                    this.node.copyFrom(root)
+                    this.description = description.coreAddress
+                }.returned != CoreEnum.Status.OK ||
+                (description.nodeKind != CoreEnum.NodeKind.DOCUMENT && description.nodeKind != CoreEnum.NodeKind.ELEMENT)
+            ) {
+                throw invalidArgument("EXI encodes one document or element node")
+            }
+            val (names, elements) = arena.array(Core.NameIdentifier, encode.selfContainedNames.size)
+            for ((element, name) in elements.zip(encode.selfContainedNames)) element.index = selfContainedName(core, this, name)
+            val slot = arena.allocate(8)
+            check(arena.call(Core.ExiEncoderCreateFrame) {
+                allocator.copyFrom(core.allocator)
+                configuration = arena.allocate(Core.ExiEncoderConfiguration).apply { allocator.copyFrom(core.allocator) }.coreAddress
+                encoder = slot.address
+            }.returned)
+            val encoder = slot.buffer.getLong(0)
+            try {
+                core.writing(this, null) { stream ->
+                    arena.call(Core.ExiEncoderEncodeFrame) {
+                        this.encoder = encoder
+                        request = arena.allocate(Core.ExiEncodeRequest).apply {
+                            this.root.copyFrom(root)
+                            this.options = coreExiOptions(arena, options).coreAddress
+                            this.schema = schema
+                            headerOptions.includesCookie = encode.cookie
+                            headerOptions.includesOptions = encode.includeOptions
+                            headerOptions.includesSchemaIdentifier = encode.includeSchemaId
+                            canonicalization.isCanonical = encode.canonical
+                            canonicalization.omitsOptionsDocument = encode.omitOptionsDocument
+                            canonicalization.usesUtcTime = encode.utcTime
+                            selfContainedElements.elementNames = names
+                            selfContainedElements.elementNameCount = encode.selfContainedNames.size.toLong()
+                            diagnostic = record.diagnostic.coreAddress
+                        }.coreAddress
+                        outputStream.copyFrom(stream)
+                    }.returned
+                }
+            } finally {
+                arena.call(Core.ExiEncoderDestroyFrame) { this.encoder = encoder }
+            }
         }
-        val names = Array(encode.selfContainedNames.size) { index ->
-            encode.selfContainedNames[index].encodeToByteArray()
-        }
-        val request = ExiRequest(
-            processor = state.processor,
-            node = node.address(),
-            data = null,
-            uri = ByteArray(0),
-            alignment = options.alignment.ordinal,
-            flags = ExiFlags.of(options, encode),
-            blockSize = options.blockSize ?: 0,
-            valueMaxLength = options.valueMaxLength ?: 0,
-            valuePartitionCapacity = options.valuePartitionCapacity ?: 0,
-            schema = schema?.address() ?: 0L,
-            selfContainedNames = names,
-        )
-        Native.exiEncode(request)
-        request.output ?: throw state.failure(request)
     }
 
 internal fun parseExiWith(
@@ -120,26 +165,23 @@ internal fun parseExiWith(
 ): Value = synchronized(processor.state) {
     val state = processor.state
     state.enter()
-    val schema = options.schema
-    if (schema != null) {
-        require(schema.processor === processor) { "sxml: schema belongs to a different processor" }
+    val schema = exiSchema(processor, options)
+    val core = state.processor
+    val document = core.calling {
+        val node = arena.allocate(Core.Item)
+        check(arena.call(Core.ProcessorParseExiDocumentFrame) {
+            this.processor = core.processor
+            request = arena.allocate(Core.ExiDecodeRequest).apply {
+                arena.put(input, data)
+                this.options = coreExiOptions(arena, options).coreAddress
+                this.schema = schema
+                arena.put(documentUri, uri ?: "")
+                arena.put(baseUri, uri ?: "")
+                diagnostic = record.diagnostic.coreAddress
+            }.coreAddress
+            documentNode = node.coreAddress
+        }.returned)
+        core.valueOf(this, node)
     }
-    val request = ExiRequest(
-        processor = state.processor,
-        node = 0L,
-        data = data,
-        uri = (uri ?: "").encodeToByteArray(),
-        alignment = options.alignment.ordinal,
-        flags = ExiFlags.of(options),
-        blockSize = options.blockSize ?: 0,
-        valueMaxLength = options.valueMaxLength ?: 0,
-        valuePartitionCapacity = options.valuePartitionCapacity ?: 0,
-        schema = schema?.address() ?: 0L,
-        selfContainedNames = emptyArray(),
-    )
-    Native.exiParse(request)
-    if (request.handle == 0L) {
-        throw state.failure(request)
-    }
-    Value(processor, request.handle)
+    Value(processor, document)
 }

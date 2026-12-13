@@ -8,12 +8,12 @@ package dev.tinyactors.sxml
  */
 class XQuery internal constructor(
     val processor: Processor,
-    handle: Long,
+    query: CoreQuery,
+) : AutoCloseable {
     /** Whether its body is an updating expression (XQUF 3.0, 2.2): its
      *  result is then empty and its changes go to the update sink. */
-    val isUpdating: Boolean,
-) : AutoCloseable {
-    private val native = NativeHandle(this, processor, HandleKind.QUERY, handle, "query")
+    val isUpdating: Boolean = query.isUpdating
+    private val native = NativeHandle(this, processor, query, "query")
 
     /**
      * Evaluates the query; the result is a new value.
@@ -38,30 +38,25 @@ class XQuery internal constructor(
         messages: ((Message) -> Unit)? = null,
     ): Value {
         val state = processor.state
+        val sideResults = ArrayList<SideResult>()
         val outcome = synchronized(state) {
             state.enter()
-            val address = native.address()
+            val query = native.get()
             val made = ArrayList<Value>()
             try {
-                val contextHandle = if (context == null) 0 else processor.input(context, made).address()
-                val request = QueryEvaluateRequest(
-                    state.processor,
-                    address,
-                    contextHandle,
-                    processor.bindings(variables, made),
-                    updates?.putDocument != null,
-                )
-                Native.queryEvaluate(request)
-                processor.outcome(request)
+                runCatching {
+                    val contextValue = if (context == null) null else processor.input(context, made).sequence()
+                    Value(processor, processor.evaluateQuery(query, contextValue, processor.inputs(variables, made), updates?.putDocument != null, sideResults))
+                }
             } finally {
                 for (value in made) {
                     value.close()
                 }
             }
         }
-        deliverMessages(outcome.sideResults, messages)
-        deliverUpdates(outcome.sideResults, updates)
-        return outcome.value ?: throw outcome.failure!!
+        deliverMessages(sideResults, messages)
+        deliverUpdates(sideResults, updates)
+        return outcome.getOrThrow()
     }
 
     /** Serializes a value with the serialization parameters the query's
@@ -79,13 +74,10 @@ class XQuery internal constructor(
         val state = processor.state
         state.enter()
         processor.checkOwn(value)
-        val request = QuerySerializeRequest(state.processor, native.address(), value.address())
-        val sinkError = processor.streaming(sink?.let { OutputRouter(it) }, request, { request.output == null }) {
-            Native.querySerialize(request)
-        }
-        val output = request.output ?: throw state.failure(request)
-        if (sinkError != null) {
-            throw sinkError
+        val query = native.get()
+        val router = sink?.let { OutputRouter(it) }
+        val output = router.finishing {
+            state.processor.serializeQueryOutput(query, value.sequence(), processor.chunked(router))
         }
         if (sink == null) output.decodeToString() else ""
     }
@@ -111,7 +103,122 @@ class XQuery internal constructor(
     /** Releases the query. Idempotent. */
     override fun close() = native.close()
 
-    internal fun address(): Long = native.address()
+    internal fun query(): CoreQuery = native.get()
+}
+
+/** A compiled query and whether its body is an updating expression. */
+internal class CoreQuery(private val core: CoreProcessor, val query: Long) : CoreOwned {
+    val isUpdating: Boolean = core.memory.call(Core.XqueryQueryIsUpdatingFrame) { query = this@CoreQuery.query }.returned
+
+    override fun release() {
+        core.memory.call(Core.XqueryQueryDestroyFrame) { query = this@CoreQuery.query }
+    }
+}
+
+/** Compiles an XQuery 4.0 main module with [namespaces] added to the
+ *  predeclared prefixes and those of the processor's features. */
+internal fun CoreProcessor.compileQuery(query: String, namespaces: Map<String, String>, baseUri: String): CoreQuery = calling {
+    val (bindings, bindingCount) = namespaceBindings(this, namespaces)
+    val slot = arena.allocate(8)
+    check(arena.call(Core.XqueryQueryCreateFrame) {
+        allocator.copyFrom(this@compileQuery.allocator)
+        configuration = arena.allocate(Core.XqueryQueryConfiguration).apply {
+            processor = this@compileQuery.processor
+            arena.put(expressionText, query)
+            arena.put(sourceName, "query")
+            staticContext.namespaceBindings.namespaceBindings = bindings
+            staticContext.namespaceBindings.namespaceBindingCount = bindingCount
+            arena.put(staticContext.staticBaseUri, baseUri)
+            errorRecord = record.coreAddress
+        }.coreAddress
+        this.query = slot.address
+    }.returned)
+    CoreQuery(this@compileQuery, slot.buffer.getLong(0))
+}
+
+/**
+ * Evaluates [query]; adds to [sideResults] each trace event, each tree an
+ * updating query changed and, when [acceptsPutDocuments], each document
+ * fn:put stores (without, fn:put raises FOUP0002), also when it fails.
+ */
+internal fun Processor.evaluateQuery(
+    query: CoreQuery,
+    context: Core.Sequence?,
+    variables: Map<String, Core.Sequence>,
+    acceptsPutDocuments: Boolean,
+    sideResults: MutableList<SideResult>,
+): CoreValue {
+    val core = state.processor
+    return core.calling {
+        val (bindings, bindingCount) = core.variableBindings(this, variables)
+        val sink = CoreTarget(arena, CoreCallbacks { callback, address ->
+            when (callback) {
+                CoreCallback.XQUERY_UPDATE_SINK_OPERATIONS_RECEIVE_UPDATED_TREE -> {
+                    val frame = Core.XqueryUpdateSinkOperationsReceiveUpdatedTreeFrame.of(address)
+                    val tree = Core.XqueryUpdatedTree.of(frame.updatedTree)
+                    frame.returned = core.callback {
+                        val original = Value(this@evaluateQuery, core.retained(this, tree.originalRoot))
+                        val updated = Value(this@evaluateQuery, core.retained(this, tree.updatedRoot))
+                        sideResults.add(SideResult(SideResult.UPDATED_TREE, "", "", "", original, updated, 0, 0, false))
+                    }
+                }
+                CoreCallback.XQUERY_UPDATE_SINK_OPERATIONS_RECEIVE_PUT_DOCUMENT -> {
+                    val frame = Core.XqueryUpdateSinkOperationsReceivePutDocumentFrame.of(address)
+                    val document = Core.XqueryPutDocument.of(frame.putDocument)
+                    frame.returned = core.callback {
+                        val node = Value(this@evaluateQuery, core.retained(this, document.node))
+                        val parameters = if (core.isEmpty(this, document.serializationParameters)) null
+                        else Value(this@evaluateQuery, core.retained(this, document.serializationParameters))
+                        sideResults.add(
+                            SideResult(SideResult.PUT_DOCUMENT, document.uri.toByteArray().decodeToString(), "", "", node, parameters, 0, 0, false),
+                        )
+                    }
+                }
+            }
+        })
+        closing(sink)
+        // Without receive_put_document, fn:put fails with FOUP0002 (xquery.h).
+        val operations = arena.allocate(Core.XqueryUpdateSinkOperations).apply {
+            copyFrom(Core.XqueryUpdateSinkOperations.of(Native.coreOperations(CoreOperations.XQUERY_UPDATE_SINK)))
+            if (!acceptsPutDocuments) receivePutDocument = 0
+        }
+        val result = arena.allocate(Core.Sequence)
+        check(arena.call(Core.XqueryQueryEvaluateFrame) {
+            this.query = query.query
+            request = arena.allocate(Core.XqueryEvaluationRequest).apply {
+                if (context != null) {
+                    dynamicContext.hasContextValue = true
+                    dynamicContext.contextValue.copyFrom(context)
+                }
+                dynamicContext.variableBindings.variableBindings = bindings
+                dynamicContext.variableBindings.variableBindingCount = bindingCount
+                dynamicContext.traceSink.copyFrom(core.traceSink(this@calling, sideResults))
+                errorRecord = record.coreAddress
+                updateSink.state = sink.address
+                updateSink.operations = operations.coreAddress
+            }.coreAddress
+            this.result = result.coreAddress
+        }.returned)
+        core.value(result)
+    }
+}
+
+/** Serializes [value] with the parameters of [query]'s output
+ *  declarations, as [CoreProcessor.serialize] does. */
+internal fun CoreProcessor.serializeQueryOutput(query: CoreQuery, value: Core.Sequence, output: ChunkedOutput?): ByteArray = calling {
+    val request = arena.allocate(Core.SerializationRequest)
+    request.value.copyFrom(value)
+    request.serializationParameters.copyFrom(
+        arena.call(Core.XqueryQueryGetSerializationParametersFrame) { this.query = query.query }.returned,
+    )
+    request.errorRecord = record.coreAddress
+    writing(this, output) { stream ->
+        arena.call(Core.SerializeSequenceFrame) {
+            itemHeap = this@serializeQueryOutput.itemHeap
+            this.request = request.coreAddress
+            outputStream.copyFrom(stream)
+        }.returned
+    }
 }
 
 /**

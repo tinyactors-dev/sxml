@@ -10,7 +10,9 @@
    reviewed entry gets a frame and a C function that packs its arguments
    into it and runs one upcall, the binding's, which the interface's state
    (an sxml_call_target) names. sxml_call_operations gives each entry's
-   table of those functions.
+   table of those functions, and sxml_call_through runs a callback of any
+   table, the binding's or core's, on the same frame: how a binding calls
+   an interface core made, such as a bundle's resolver it falls back from.
 
    The functions are those reviewed against the headers (no seeded
    attribute), numbered in name order.
@@ -167,6 +169,17 @@ declare function local:header() as xs:string {
     'SXML_NODISCARD SXML_EXPORT sxml_status sxml_call_operations(uint32_t operations,',
     '                                                            const void **table);',
     '',
+    '/*',
+    ' * Runs callback number callback of table, an operations table of the',
+    ' * entry that callback belongs to, on frame, a frame of that callback:',
+    ' * calls it with the arguments in frame, state first, and writes the value',
+    ' * it returns into it. Returns SXML_STATUS_INVALID_ARGUMENT for a number',
+    ' * out of range or a callback the table leaves NULL, else SXML_STATUS_OK:',
+    ' * the callback' || codepoints-to-string(8217) || 's own status is in the frame.',
+    ' */',
+    'SXML_NODISCARD SXML_EXPORT sxml_status sxml_call_through(uint32_t callback, const void *table,',
+    '                                                         void *frame);',
+    '',
     '#endif',
     ''), $nl)
 };
@@ -214,8 +227,8 @@ declare function local:source() as xs:string {
       '    ' || local:callback-frame($field) || ' frame = {' ||
         string-join(($field/param ! ('.' || @name || ' = ' || @name),
           if ($returns = 'sxml_status') then '.returned = SXML_STATUS_INPUT_OUTPUT_FAILED' else ()), ', ') || '};',
-      '    const sxml_call_target *target = ' || $state/@name || ';',
-      '    target->upcall(target, SXML_CALLBACK_' || upper-case(local:callback-name($field)) || ', &amp;frame);',
+      '    ((const sxml_call_target *)' || $state/@name || ')->upcall(' || $state/@name || ', SXML_CALLBACK_' ||
+        upper-case(local:callback-name($field)) || ', &amp;frame);',
       if ($returns ne 'void') then '    return frame.returned;' else (),
       '}',
       ''),
@@ -235,6 +248,35 @@ declare function local:source() as xs:string {
     '    }',
     '    *table = sxml_call_operations_tables[operations];',
     '    return SXML_STATUS_OK;',
+    '}',
+    '',
+    (: Through: the other direction of a callback, from its frame to the
+       table's function. :)
+    for $field in $callbacks
+    let $returns := local:callback-returns($field)
+    let $call := 'operations->' || $field/@name || '(' || string-join($field/param ! ('frame->' || @name), ', ') || ')'
+    return (
+      'static sxml_status sxml_call_through_' || local:callback-name($field) || '(const void *table, void *memory) {',
+      '    const ' || $field/../@type || ' *operations = table;',
+      '    if (operations->' || $field/@name || ' == NULL) {',
+      '        return SXML_STATUS_INVALID_ARGUMENT;',
+      '    }',
+      '    ' || local:callback-frame($field) || ' *frame = memory;',
+      '    ' || (if ($returns ne 'void') then 'frame->returned = ' else '') || $call || ';',
+      '    return SXML_STATUS_OK;',
+      '}',
+      ''),
+    'typedef sxml_status (*sxml_call_through_function)(const void *table, void *memory);',
+    '',
+    'static const sxml_call_through_function sxml_call_through_functions[SXML_CALLBACK_COUNT] = {',
+    $callbacks ! ('    sxml_call_through_' || local:callback-name(.) || ','),
+    '};',
+    '',
+    'sxml_status sxml_call_through(uint32_t callback, const void *table, void *frame) {',
+    '    if (callback >= SXML_CALLBACK_COUNT || table == NULL || frame == NULL) {',
+    '        return SXML_STATUS_INVALID_ARGUMENT;',
+    '    }',
+    '    return sxml_call_through_functions[callback](table, frame);',
     '}',
     ''), $nl)
 };
@@ -544,6 +586,8 @@ switch ($target)
   case 'kotlin-core' return local:kotlin-core()
   case 'typescript-core' return local:typescript-core()
   default return error(QName('', 'CALL'), 'unknown target ' || $target)
+
+
 
 
 

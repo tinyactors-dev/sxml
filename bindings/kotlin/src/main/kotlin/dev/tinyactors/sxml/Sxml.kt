@@ -15,21 +15,25 @@ object Sxml {
     val features: List<String>
 
     init {
-        val request = LibraryRequest()
-        Native.library(request)
-        version = request.version?.decodeToString() ?: ""
-        features = request.features?.map { it.decodeToString() } ?: emptyList()
-    }
-
-    /** The bit mask of the named features for the host shim. */
-    internal fun featureMask(names: Collection<String>): Int {
-        var mask = 0
-        for (name in names) {
-            val index = features.indexOf(name)
-            require(index >= 0) { "sxml: this library has no optional feature '$name'" }
-            mask = mask or (1 shl index)
+        CoreArena().use { arena ->
+            // sxml_version_text: a NUL-terminated string of static storage.
+            val text = arena.call(Core.VersionTextFrame).returned
+            val bytes = java.io.ByteArrayOutputStream()
+            var offset = 0L
+            while (true) {
+                val byte = Native.coreView(text + offset, 1).get(0)
+                if (byte == 0.toByte()) break
+                bytes.write(byte.toInt())
+                offset += 1
+            }
+            version = bytes.toByteArray().decodeToString()
+            val all = arena.call(Core.AllOptionalFeaturesFrame).returned
+            features = (0 until all.optionalFeatureCount).map { index ->
+                val feature = Core.OptionalFeature.of(all.optionalFeatures, index)
+                arena.call(Core.OptionalFeatureGetNameFrame) { this.feature.copyFrom(feature) }
+                    .returned.toByteArray().decodeToString()
+            }
         }
-        return mask
     }
 
     /** The DUCET shipped beside the library, read once. */

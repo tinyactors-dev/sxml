@@ -26,8 +26,7 @@ data class Message(
     val columnNumber: Int,
 )
 
-/** A side result as the call wrote it (sxml_host_side_result), its values
- *  adopted. */
+/** A side result a call's callbacks gathered, its values owned. */
 internal class SideResult(
     val kind: Int,
     val uri: String,
@@ -46,17 +45,14 @@ internal class SideResult(
     }
 
     companion object {
-        /** sxml_host_side_result_kind (generated in Generated.kt). */
-        const val UPDATED_TREE = SideResultKind.UPDATED_TREE
-        const val PUT_DOCUMENT = SideResultKind.PUT_DOCUMENT
-        const val RESULT_DOCUMENT = SideResultKind.RESULT_DOCUMENT
-        const val MESSAGE = SideResultKind.MESSAGE
-        const val SCHEMA_REPORT = SideResultKind.SCHEMA_REPORT
+        /** The kinds of side result. */
+        const val UPDATED_TREE = 0
+        const val PUT_DOCUMENT = 1
+        const val RESULT_DOCUMENT = 2
+        const val MESSAGE = 3
+        const val SCHEMA_REPORT = 4
     }
 }
-
-/** What a call that writes side results made: its value or failure. */
-internal class CallOutcome(val value: Value?, val failure: Throwable?, val sideResults: List<SideResult>)
 
 /** Hands the MESSAGE side results to receive. */
 internal fun deliverMessages(results: List<SideResult>, receive: ((Message) -> Unit)?) {

@@ -1,4 +1,4 @@
 <term id="native_request">
   <name>native_request</name>
-  <definition>The internal Kotlin object a JNI entry point takes as its one argument besides the environment and class: the inputs of one host shim call, and fields the call writes back (handle, error, side results)</definition>
+  <definition>The internal Kotlin object a JNI entry point took as its one argument until the Kotlin binding left the <term name="host_shim"/> (<ref kind="decision" to="D343"/>): the inputs of one host shim call, and fields the call wrote back</definition>
 </term>

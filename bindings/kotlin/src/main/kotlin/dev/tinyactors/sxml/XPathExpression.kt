@@ -4,12 +4,12 @@ package dev.tinyactors.sxml
  *  times. [Processor.compile] makes it. */
 class XPathExpression internal constructor(
     val processor: Processor,
-    handle: Long,
+    expression: CoreExpression,
     variables: List<String>,
 ) : AutoCloseable {
     /** The external variables, in the order compile was given them. */
     val variables: List<String> = variables.toList()
-    private val native = NativeHandle(this, processor, HandleKind.EXPRESSION, handle, "expression")
+    private val native = NativeHandle(this, processor, expression, "expression")
 
     /**
      * Evaluates the expression; the result is a new value.
@@ -22,15 +22,14 @@ class XPathExpression internal constructor(
     fun evaluate(context: Any? = null, variables: Map<String, Any?> = emptyMap()): Value =
         synchronized(processor.state) {
             processor.state.enter()
-            val address = native.address()
+            val expression = native.get()
             val made = ArrayList<Value>()
             try {
-                val contextHandle = if (context == null) 0 else processor.input(context, made).address()
-                val values = LongArray(this.variables.size) { index ->
-                    val name = this.variables[index]
-                    if (variables.containsKey(name)) processor.input(variables[name], made).address() else 0
+                val contextValue = if (context == null) null else processor.input(context, made).sequence()
+                val values = this.variables.map { name ->
+                    if (variables.containsKey(name)) processor.input(variables[name], made).sequence() else null
                 }
-                processor.evaluateHandle(address, contextHandle, values)
+                processor.evaluateValue(expression, contextValue, values)
             } finally {
                 for (value in made) {
                     value.close()
@@ -41,5 +40,5 @@ class XPathExpression internal constructor(
     /** Releases the expression. Idempotent. */
     override fun close() = native.close()
 
-    internal fun address(): Long = native.address()
+    internal fun expression(): CoreExpression = native.get()
 }

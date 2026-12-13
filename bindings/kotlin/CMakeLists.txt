@@ -2,8 +2,8 @@
 # package dev.tinyactors.sxml over libsxml_kotlin.so.
 #
 #   sxml_kotlin   libsxml_kotlin.so: the library with every optional
-#                 feature but EXPath File, the host shim (sxml_host) and
-#                 the JNI glue (src/main/c/sxml_kotlin_jni.c), linked
+#                 feature but EXPath File, sxml_call and the natives that
+#                 call through it (src/main/c/sxml_kotlin_core.c), linked
 #                 statically; only the JNI entry points are exported
 #                 (sxml_kotlin.map). Built where JNI's headers are found
 #                 (a JDK, or the Android NDK's sysroot).
@@ -36,13 +36,13 @@ else()
 endif()
 
 if(sxml_kotlin_has_jni)
-    add_library(sxml_kotlin SHARED src/main/c/sxml_kotlin_jni.c src/main/c/sxml_kotlin_core.c)
+    add_library(sxml_kotlin SHARED src/main/c/sxml_kotlin_core.c)
     if(NOT ANDROID)
         target_include_directories(sxml_kotlin SYSTEM PRIVATE ${JNI_INCLUDE_DIRS})
     endif()
-    target_link_libraries(sxml_kotlin PRIVATE sxml_host sxml_call)
-    # The static libraries linked into a shared one.
-    set_target_properties(sxml_host sxml_call PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    target_link_libraries(sxml_kotlin PRIVATE sxml_call)
+    # The static library linked into a shared one.
+    set_target_properties(sxml_call PROPERTIES POSITION_INDEPENDENT_CODE ON)
     set_target_properties(sxml_kotlin PROPERTIES
         C_VISIBILITY_PRESET hidden
         LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/sxml_kotlin.map")

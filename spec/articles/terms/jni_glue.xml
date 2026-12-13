@@ -1,4 +1,4 @@
 <term id="jni_glue">
   <name>jni_glue</name>
-  <definition>The one C file of the Kotlin binding (<code>bindings/kotlin/src/main/c/sxml_kotlin_jni.c</code>): JNI entry points that turn native requests into host shim requests (<ref kind="decision" to="D238"/>)</definition>
+  <definition>The one C file of the Kotlin binding (<code>bindings/kotlin/src/main/c/sxml_kotlin_core.c</code>): natives that call core through sxml_call and run its callbacks, knowing no core function (<ref kind="decision" to="D238"/>, <ref kind="decision" to="D342"/>)</definition>
 </term>

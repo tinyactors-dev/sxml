@@ -91,12 +91,15 @@ data class ProgramDisassembly(
 )
 
 /** Validates a `.sxmlc` container header and CRC-32 checksum without needing a [Processor]. */
-fun Sxml.inspectProgram(image: ByteArray): ProgramInfo {
-    val request = ProgramInspectRequest(image)
-    Native.programInspect(request)
-    if (request.status != Status.OK.ordinal) {
+fun Sxml.inspectProgram(image: ByteArray): ProgramInfo = CoreArena().use { arena ->
+    val header = arena.allocate(Core.ProgramHeaderInfo)
+    val status = arena.call(Core.ProgramImageInspectFrame) {
+        arena.put(imageBytes, image)
+        headerInfo = header.coreAddress
+    }.returned
+    if (status != CoreEnum.Status.OK) {
         throw SxmlException(
-            status = Status.of(request.status),
+            status = Status.of(status),
             code = "",
             codeNamespaceUri = "",
             codeLocalName = "",
@@ -106,87 +109,121 @@ fun Sxml.inspectProgram(image: ByteArray): ProgramInfo {
             columnNumber = 0,
         )
     }
-    return ProgramInfo(
-        language = ProgramLanguage.of(request.language),
-        codeFormat = ProgramCodeFormat.of(request.codeFormat),
-        formatVersion = request.formatVersion,
-        requiredOptionalFeaturesMask = request.requiredOptionalFeaturesMask,
-        payloadByteCount = request.payloadByteCount,
-        nativeTableFingerprint = request.nativeTableFingerprint,
-        featuresFingerprint = request.featuresFingerprint,
+    ProgramInfo(
+        language = ProgramLanguage.of(header.language),
+        codeFormat = ProgramCodeFormat.of(header.codeFormat),
+        formatVersion = header.formatVersion,
+        requiredOptionalFeaturesMask = header.requiredOptionalFeaturesMask,
+        payloadByteCount = header.payloadByteCount,
+        nativeTableFingerprint = header.nativeTableFingerprint,
+        featuresFingerprint = header.featuresFingerprint,
     )
 }
 
-/** Validates a `.sxmlc` container header and CRC-32 checksum and returns its metadata. */
+/** Reads [Sxml.inspectProgram]. */
 fun Processor.inspectProgram(image: ByteArray): ProgramInfo = Sxml.inspectProgram(image)
 
-/** Loads a precompiled XPath 4.0 expression from a `.sxmlc` container image. */
+/** Loads a precompiled XPath expression (.sxmlc). */
 fun Processor.loadExpression(image: ByteArray): XPathExpression = synchronized(state) {
     state.enter()
-    val request = ProgramLoadRequest(state.processor, HandleKind.EXPRESSION, image)
-    Native.programLoad(request)
-    if (request.handle == 0L) {
-        throw state.failure(request)
+    val core = state.processor
+    val (expression, variables) = core.calling {
+        val slot = arena.allocate(8)
+        check(arena.call(Core.XpathExpressionLoadFrame) {
+            allocator.copyFrom(core.allocator)
+            request = loadRequest(this@calling, image).coreAddress
+            expression = slot.address
+        }.returned)
+        core.expressionOf(this, slot.buffer.getLong(0))
     }
-    val raw = request.variables ?: emptyArray()
-    val variables = ArrayList<String>(raw.size / 2)
-    var index = 0
-    while (index + 1 < raw.size) {
-        val uri = raw[index].decodeToString()
-        val local = raw[index + 1].decodeToString()
-        variables.add(if (uri.isEmpty()) local else "Q{$uri}$local")
-        index += 2
-    }
-    XPathExpression(this, request.handle, variables)
+    XPathExpression(this, expression, variables)
 }
 
-/** Loads a precompiled XQuery 4.0 main module from a `.sxmlc` container image. */
+/** The expression [loaded], which a call made, and the names of its
+ *  variables, NCName or Q{uri}local; destroyed when they cannot be read. */
+internal fun CoreProcessor.expressionOf(call: CoreCall, loaded: Long): Pair<CoreExpression, List<String>> {
+    val count = call.arena.call(Core.XpathExpressionVariableCountFrame) { expression = loaded }.returned
+    val names = IntArray(count.toInt())
+    val variables = runCatching {
+        names.indices.map { index ->
+            val declaration = call.arena.allocate(Core.VariableDeclaration)
+            call.check(call.arena.call(Core.XpathExpressionGetVariableFrame) {
+                expression = loaded
+                variableIndex = index.toLong()
+                this.declaration = declaration.coreAddress
+            }.returned)
+            names[index] = declaration.variableName.index
+            val (namespaceUri, localName) = nameParts(call, names[index])
+            if (namespaceUri.isEmpty()) localName else "Q{$namespaceUri}$localName"
+        }
+    }.getOrElse { failure ->
+        call.arena.call(Core.XpathExpressionDestroyFrame) { expression = loaded }
+        throw failure
+    }
+    return CoreExpression(this, loaded, names) to variables
+}
+
+/** Loads a precompiled XQuery main module (.sxmlc). */
 fun Processor.loadQuery(image: ByteArray): XQuery = synchronized(state) {
     state.enter()
-    val request = ProgramLoadRequest(state.processor, HandleKind.QUERY, image)
-    Native.programLoad(request)
-    if (request.handle == 0L) {
-        throw state.failure(request)
+    val core = state.processor
+    val loaded = core.calling {
+        val slot = arena.allocate(8)
+        check(arena.call(Core.XqueryQueryLoadFrame) {
+            allocator.copyFrom(core.allocator)
+            request = loadRequest(this@calling, image).coreAddress
+            query = slot.address
+        }.returned)
+        slot.buffer.getLong(0)
     }
-    XQuery(this, request.handle, request.isUpdating)
+    XQuery(this, CoreQuery(core, loaded))
 }
 
-/** Loads a precompiled XSLT 4.0 stylesheet from a `.sxmlc` container image. */
+/** Loads a precompiled XSLT stylesheet (.sxmlc). */
 fun Processor.loadStylesheet(image: ByteArray): Stylesheet = synchronized(state) {
     state.enter()
-    val request = ProgramLoadRequest(state.processor, HandleKind.STYLESHEET, image)
-    Native.programLoad(request)
-    if (request.handle == 0L) {
-        throw state.failure(request)
+    val core = state.processor
+    val loaded = core.calling {
+        val slot = arena.allocate(8)
+        check(arena.call(Core.XsltStylesheetLoadFrame) {
+            allocator.copyFrom(core.allocator)
+            request = loadRequest(this@calling, image).coreAddress
+            stylesheet = slot.address
+        }.returned)
+        slot.buffer.getLong(0)
     }
-    Stylesheet(this, request.handle)
+    Stylesheet(this, CoreStylesheet(core, loaded))
 }
 
-/** Loads a precompiled ISO Schematron schema from a `.sxmlc` container image. */
+/** Loads a precompiled Schematron schema (.sxmlc). */
 fun Processor.loadSchematron(image: ByteArray): Schematron = synchronized(state) {
     state.enter()
-    val request = ProgramLoadRequest(state.processor, HandleKind.SCHEMATRON, image)
-    Native.programLoad(request)
-    if (request.handle == 0L) {
-        throw state.failure(request)
+    val core = state.processor
+    val loaded = core.calling {
+        val slot = arena.allocate(8)
+        check(arena.call(Core.SchematronLoadFrame) {
+            allocator.copyFrom(core.allocator)
+            request = loadRequest(this@calling, image).coreAddress
+            schematron = slot.address
+        }.returned)
+        slot.buffer.getLong(0)
     }
-    Schematron(
-        processor = this,
-        handle = request.handle,
-        title = request.title?.decodeToString() ?: "",
-        schemaVersion = request.schemaVersion?.decodeToString() ?: "",
-        schematronEdition = request.schematronEdition?.decodeToString() ?: "",
-        queryBinding = request.queryBinding?.decodeToString() ?: "",
-        phase = request.effectivePhase?.decodeToString() ?: "",
-    )
+    Schematron(this, CoreSchematron(core, loaded))
 }
 
-/** Serializes this compiled XPath expression into a portable `.sxmlc` container. */
-fun XPathExpression.save(): ByteArray = saveProgram(processor, HandleKind.EXPRESSION) { address() }
+/** The request that loads [image] into the processor of [call]. */
+private fun loadRequest(call: CoreCall, image: ByteArray): Core.ProgramLoadRequest =
+    call.arena.allocate(Core.ProgramLoadRequest).apply {
+        processor = call.core.processor
+        call.arena.put(imageBytes, image)
+        diagnostic = call.record.diagnostic.coreAddress
+    }
+
+fun XPathExpression.save(): ByteArray = saveProgram(processor) { expression() }
 
 /** Streams this compiled XPath expression's `.sxmlc` container bytes in chunks. */
 fun XPathExpression.saveTo(chunkSize: Int = 0, onChunk: (ByteArray) -> Unit) =
-    saveProgramTo(processor, HandleKind.EXPRESSION, chunkSize, onChunk) { address() }
+    saveProgramTo(processor, chunkSize, onChunk) { expression() }
 
 /** Streams this compiled XPath expression's `.sxmlc` container bytes to an [OutputStream]. */
 fun XPathExpression.saveTo(output: OutputStream, chunkSize: Int = 0) =
@@ -194,14 +231,14 @@ fun XPathExpression.saveTo(output: OutputStream, chunkSize: Int = 0) =
 
 /** Disassembles this expression's bytecode in text, JSON, or XML format. */
 fun XPathExpression.disassemble(options: DisassembleOptions = DisassembleOptions()): String =
-    disassembleProgram(processor, HandleKind.EXPRESSION, options) { address() }
+    disassembleProgram(processor, options) { expression() }
 
 /** Streams this expression's UTF-8 bytecode disassembly in chunks. */
 fun XPathExpression.disassembleTo(
     options: DisassembleOptions = DisassembleOptions(),
     chunkSize: Int = 0,
     onChunk: (ByteArray) -> Unit,
-) = disassembleProgramTo(processor, HandleKind.EXPRESSION, options, chunkSize, onChunk) { address() }
+) = disassembleProgramTo(processor, options, chunkSize, onChunk) { expression() }
 
 /** Streams this expression's UTF-8 bytecode disassembly to an [OutputStream]. */
 fun XPathExpression.disassembleTo(
@@ -227,11 +264,11 @@ fun XPathExpression.inspectBytecode(
 )
 
 /** Serializes this compiled XQuery module into a portable `.sxmlc` container. */
-fun XQuery.save(): ByteArray = saveProgram(processor, HandleKind.QUERY) { address() }
+fun XQuery.save(): ByteArray = saveProgram(processor) { query() }
 
 /** Streams this compiled XQuery module's `.sxmlc` container bytes in chunks. */
 fun XQuery.saveTo(chunkSize: Int = 0, onChunk: (ByteArray) -> Unit) =
-    saveProgramTo(processor, HandleKind.QUERY, chunkSize, onChunk) { address() }
+    saveProgramTo(processor, chunkSize, onChunk) { query() }
 
 /** Streams this compiled XQuery module's `.sxmlc` container bytes to an [OutputStream]. */
 fun XQuery.saveTo(output: OutputStream, chunkSize: Int = 0) =
@@ -239,14 +276,14 @@ fun XQuery.saveTo(output: OutputStream, chunkSize: Int = 0) =
 
 /** Disassembles this query's bytecode in text, JSON, or XML format. */
 fun XQuery.disassemble(options: DisassembleOptions = DisassembleOptions()): String =
-    disassembleProgram(processor, HandleKind.QUERY, options) { address() }
+    disassembleProgram(processor, options) { query() }
 
 /** Streams this query's UTF-8 bytecode disassembly in chunks. */
 fun XQuery.disassembleTo(
     options: DisassembleOptions = DisassembleOptions(),
     chunkSize: Int = 0,
     onChunk: (ByteArray) -> Unit,
-) = disassembleProgramTo(processor, HandleKind.QUERY, options, chunkSize, onChunk) { address() }
+) = disassembleProgramTo(processor, options, chunkSize, onChunk) { query() }
 
 /** Streams this query's UTF-8 bytecode disassembly to an [OutputStream]. */
 fun XQuery.disassembleTo(
@@ -272,11 +309,11 @@ fun XQuery.inspectBytecode(
 )
 
 /** Serializes this compiled XSLT stylesheet into a portable `.sxmlc` container. */
-fun Stylesheet.save(): ByteArray = saveProgram(processor, HandleKind.STYLESHEET) { address() }
+fun Stylesheet.save(): ByteArray = saveProgram(processor) { stylesheet() }
 
 /** Streams this compiled XSLT stylesheet's `.sxmlc` container bytes in chunks. */
 fun Stylesheet.saveTo(chunkSize: Int = 0, onChunk: (ByteArray) -> Unit) =
-    saveProgramTo(processor, HandleKind.STYLESHEET, chunkSize, onChunk) { address() }
+    saveProgramTo(processor, chunkSize, onChunk) { stylesheet() }
 
 /** Streams this compiled XSLT stylesheet's `.sxmlc` container bytes to an [OutputStream]. */
 fun Stylesheet.saveTo(output: OutputStream, chunkSize: Int = 0) =
@@ -284,14 +321,14 @@ fun Stylesheet.saveTo(output: OutputStream, chunkSize: Int = 0) =
 
 /** Disassembles this stylesheet's bytecode in text, JSON, or XML format. */
 fun Stylesheet.disassemble(options: DisassembleOptions = DisassembleOptions()): String =
-    disassembleProgram(processor, HandleKind.STYLESHEET, options) { address() }
+    disassembleProgram(processor, options) { stylesheet() }
 
 /** Streams this stylesheet's UTF-8 bytecode disassembly in chunks. */
 fun Stylesheet.disassembleTo(
     options: DisassembleOptions = DisassembleOptions(),
     chunkSize: Int = 0,
     onChunk: (ByteArray) -> Unit,
-) = disassembleProgramTo(processor, HandleKind.STYLESHEET, options, chunkSize, onChunk) { address() }
+) = disassembleProgramTo(processor, options, chunkSize, onChunk) { stylesheet() }
 
 /** Streams this stylesheet's UTF-8 bytecode disassembly to an [OutputStream]. */
 fun Stylesheet.disassembleTo(
@@ -317,11 +354,11 @@ fun Stylesheet.inspectBytecode(
 )
 
 /** Serializes this compiled Schematron schema into a portable `.sxmlc` container. */
-fun Schematron.save(): ByteArray = saveProgram(processor, HandleKind.SCHEMATRON) { address() }
+fun Schematron.save(): ByteArray = saveProgram(processor) { schematron() }
 
 /** Streams this compiled Schematron schema's `.sxmlc` container bytes in chunks. */
 fun Schematron.saveTo(chunkSize: Int = 0, onChunk: (ByteArray) -> Unit) =
-    saveProgramTo(processor, HandleKind.SCHEMATRON, chunkSize, onChunk) { address() }
+    saveProgramTo(processor, chunkSize, onChunk) { schematron() }
 
 /** Streams this compiled Schematron schema's `.sxmlc` container bytes to an [OutputStream]. */
 fun Schematron.saveTo(output: OutputStream, chunkSize: Int = 0) =
@@ -329,14 +366,14 @@ fun Schematron.saveTo(output: OutputStream, chunkSize: Int = 0) =
 
 /** Disassembles this Schematron schema's bytecode in text, JSON, or XML format. */
 fun Schematron.disassemble(options: DisassembleOptions = DisassembleOptions()): String =
-    disassembleProgram(processor, HandleKind.SCHEMATRON, options) { address() }
+    disassembleProgram(processor, options) { schematron() }
 
 /** Streams this Schematron schema's UTF-8 bytecode disassembly in chunks. */
 fun Schematron.disassembleTo(
     options: DisassembleOptions = DisassembleOptions(),
     chunkSize: Int = 0,
     onChunk: (ByteArray) -> Unit,
-) = disassembleProgramTo(processor, HandleKind.SCHEMATRON, options, chunkSize, onChunk) { address() }
+) = disassembleProgramTo(processor, options, chunkSize, onChunk) { schematron() }
 
 /** Streams this Schematron schema's UTF-8 bytecode disassembly to an [OutputStream]. */
 fun Schematron.disassembleTo(
@@ -361,82 +398,83 @@ fun Schematron.inspectBytecode(
     ),
 )
 
-private fun saveProgram(processor: Processor, kind: Int, addressOf: () -> Long): ByteArray =
-    synchronized(processor.state) {
-        processor.state.enter()
-        val request = ProgramSaveRequest(processor.state.processor, kind, addressOf(), null, 0)
-        Native.programSave(request)
-        request.output ?: throw processor.state.failure(request)
-    }
-
-private fun saveProgramTo(
-    processor: Processor,
-    kind: Int,
-    chunkSize: Int,
-    onChunk: (ByteArray) -> Unit,
-    addressOf: () -> Long,
-) = synchronized(processor.state) {
-    processor.state.enter()
-    val request = ProgramSaveRequest(
-        processor.state.processor,
-        kind,
-        addressOf(),
-        ProgramChunkSink { chunk -> onChunk(chunk) },
-        chunkSize,
-    )
-    Native.programSave(request)
-    if (request.error.status != Status.OK.ordinal) {
-        throw processor.state.failure(request)
-    }
+/** The program view of a compiled expression, query, stylesheet or
+ *  Schematron schema. */
+private fun programView(arena: CoreArena, program: CoreOwned): Core.ProgramView = when (program) {
+    is CoreExpression -> arena.call(Core.XpathExpressionProgramFrame) { expression = program.expression }.returned
+    is CoreQuery -> arena.call(Core.XqueryQueryProgramFrame) { query = program.query }.returned
+    is CoreStylesheet -> arena.call(Core.XsltStylesheetProgramFrame) { stylesheet = program.stylesheet }.returned
+    is CoreSchematron -> arena.call(Core.SchematronProgramFrame) { schematron = program.schematron }.returned
+    else -> throw IllegalArgumentException("sxml: not a program")
 }
 
-private fun disassembleProgram(
-    processor: Processor,
-    kind: Int,
-    options: DisassembleOptions,
-    addressOf: () -> Long,
-): String = synchronized(processor.state) {
-    processor.state.enter()
-    val request = ProgramDisassembleRequest(
-        processor = processor.state.processor,
-        kind = kind,
-        target = addressOf(),
-        format = options.format.ordinal,
-        omitSourceLocations = options.omitSourceLocations,
-        omitConstants = options.omitConstants,
-        functionIndex = options.functionIndex,
-        sink = null,
-        chunkSize = 0,
-    )
-    Native.programDisassemble(request)
-    val output = request.output ?: throw processor.state.failure(request)
-    output.decodeToString()
+/** Saves [program] as .sxmlc into [stream]; returns the status. */
+private fun saveInto(arena: CoreArena, program: CoreOwned, stream: Core.OutputStream): Int = when (program) {
+    is CoreExpression -> arena.call(Core.XpathExpressionSaveFrame) {
+        expression = program.expression
+        outputStream.copyFrom(stream)
+    }.returned
+    is CoreQuery -> arena.call(Core.XqueryQuerySaveFrame) {
+        query = program.query
+        outputStream.copyFrom(stream)
+    }.returned
+    is CoreStylesheet -> arena.call(Core.XsltStylesheetSaveFrame) {
+        stylesheet = program.stylesheet
+        outputStream.copyFrom(stream)
+    }.returned
+    is CoreSchematron -> arena.call(Core.SchematronSaveFrame) {
+        schematron = program.schematron
+        outputStream.copyFrom(stream)
+    }.returned
+    else -> throw IllegalArgumentException("sxml: not a program")
 }
+
+/** The chunks of [chunkSize] bytes (65,536 for 0) [onChunk] receives. */
+private fun programChunks(chunkSize: Int, onChunk: (ByteArray) -> Unit): ChunkedOutput =
+    ChunkedOutput(OutputRouter(OutputSink { chunk -> onChunk(chunk) }), if (chunkSize > 0) chunkSize else 65536)
+
+/** Writes what [write] writes into [output], or returns it without. */
+private fun programOutput(
+    processor: Processor,
+    output: ChunkedOutput?,
+    write: CoreCall.(Core.OutputStream) -> Int,
+): ByteArray = synchronized(processor.state) {
+    processor.state.enter()
+    val core = processor.state.processor
+    core.calling { core.writing(this, output) { stream -> write(stream) } }
+}
+
+private fun saveProgram(processor: Processor, programOf: () -> CoreOwned): ByteArray =
+    programOutput(processor, null) { stream -> saveInto(arena, programOf(), stream) }
+
+private fun saveProgramTo(processor: Processor, chunkSize: Int, onChunk: (ByteArray) -> Unit, programOf: () -> CoreOwned) {
+    programOutput(processor, programChunks(chunkSize, onChunk)) { stream -> saveInto(arena, programOf(), stream) }
+}
+
+/** Disassembles [program] into [stream] with [options]; returns the status. */
+private fun disassembleInto(call: CoreCall, program: CoreOwned, options: DisassembleOptions, stream: Core.OutputStream): Int =
+    call.arena.call(Core.ProgramDisassembleFrame) {
+        view.copyFrom(programView(call.arena, program))
+        this.options = call.arena.allocate(Core.ProgramDisassemblyOptions).apply {
+            format = options.format.ordinal
+            omitSourceLocations = options.omitSourceLocations
+            omitConstants = options.omitConstants
+            functionIndex = options.functionIndex
+        }.coreAddress
+        outputStream.copyFrom(stream)
+    }.returned
+
+private fun disassembleProgram(processor: Processor, options: DisassembleOptions, programOf: () -> CoreOwned): String =
+    programOutput(processor, null) { stream -> disassembleInto(this, programOf(), options, stream) }.decodeToString()
 
 private fun disassembleProgramTo(
     processor: Processor,
-    kind: Int,
     options: DisassembleOptions,
     chunkSize: Int,
     onChunk: (ByteArray) -> Unit,
-    addressOf: () -> Long,
-) = synchronized(processor.state) {
-    processor.state.enter()
-    val request = ProgramDisassembleRequest(
-        processor = processor.state.processor,
-        kind = kind,
-        target = addressOf(),
-        format = options.format.ordinal,
-        omitSourceLocations = options.omitSourceLocations,
-        omitConstants = options.omitConstants,
-        functionIndex = options.functionIndex,
-        sink = ProgramChunkSink { chunk -> onChunk(chunk) },
-        chunkSize = chunkSize,
-    )
-    Native.programDisassemble(request)
-    if (request.error.status != Status.OK.ordinal) {
-        throw processor.state.failure(request)
-    }
+    programOf: () -> CoreOwned,
+) {
+    programOutput(processor, programChunks(chunkSize, onChunk)) { stream -> disassembleInto(this, programOf(), options, stream) }
 }
 
 private fun parseProgramLanguageName(name: String): ProgramLanguage = when (name) {

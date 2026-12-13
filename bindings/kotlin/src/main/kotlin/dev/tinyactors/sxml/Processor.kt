@@ -38,7 +38,6 @@ class Processor(
     init {
         require(outputChunkByteCount >= 1) { "sxml: an outputChunkByteCount of $outputChunkByteCount" }
         val selected = features ?: Sxml.features
-        val featureMask = Sxml.featureMask(selected)
         val collationBytes: () -> ByteArray? = when (collationData) {
             CollationData.Bundled -> { -> Sxml.bundledCollationData }
             CollationData.None -> { -> null }
@@ -47,18 +46,19 @@ class Processor(
                 { -> bytes }
             }
         }
-        state = ProcessorState(resolver, collationBytes, outputChunkByteCount)
-        val request = ProcessorRequest()
-        request.failingAllocationNumber = failingAllocationNumber
-        request.featureMask = featureMask
-        request.locations = locations.ordinal
-        request.stepLimit = stepLimit
-        request.state = state
-        Native.processorCreate(request)
-        if (request.processor == 0L) {
-            throw request.error.toException()
-        }
-        state.processor = request.processor
+        state = ProcessorState(outputChunkByteCount)
+        state.open(
+            CoreProcessor(
+                CoreProcessorConfiguration(
+                    resolver = resolver,
+                    features = selected,
+                    collationData = collationBytes,
+                    failingAllocationNumber = failingAllocationNumber.toLong(),
+                    locations = locations.ordinal,
+                    stepLimit = stepLimit,
+                ),
+            ),
+        )
         val processorState = state
         registration = NativeCleaner.register(this) { synchronized(processorState) { processorState.destroy() } }
     }
@@ -69,9 +69,7 @@ class Processor(
     /** Parses an XML document in the encoding it declares (XML 1.0, 4.3.3). */
     fun parse(xml: ByteArray, uri: String? = null): Value = synchronized(state) {
         state.enter()
-        val request = TextRequest(state.processor, xml, (uri ?: "").encodeToByteArray())
-        Native.parse(request)
-        adopt(request)
+        Value(this, state.processor.parse(xml, uri ?: ""))
     }
 
     /**
@@ -89,8 +87,7 @@ class Processor(
         baseUri: String? = null,
     ): XPathExpression = synchronized(state) {
         state.enter()
-        val handle = compileHandle(expression, variables, namespaces, baseUri)
-        XPathExpression(this, handle, variables)
+        XPathExpression(this, state.processor.compile(expression, variables, namespaces, baseUri ?: ""), variables)
     }
 
     /** Compiles and evaluates an expression once; the variables are the
@@ -123,18 +120,7 @@ class Processor(
         baseUri: String? = null,
     ): XQuery = synchronized(state) {
         state.enter()
-        val request = CompileRequest(
-            state.processor,
-            query.encodeToByteArray(),
-            (baseUri ?: "").encodeToByteArray(),
-            namespaceTexts(namespaces),
-            emptyArray(),
-        )
-        Native.queryCompile(request)
-        if (request.handle == 0L) {
-            throw state.failure(request)
-        }
-        XQuery(this, request.handle, request.isUpdating)
+        XQuery(this, state.processor.compileQuery(query, namespaces, baseUri ?: ""))
     }
 
     /**
@@ -163,17 +149,7 @@ class Processor(
         state.enter()
         val made = ArrayList<Value>()
         try {
-            val request = StylesheetCompileRequest(
-                state.processor,
-                stylesheet,
-                (baseUri ?: "").encodeToByteArray(),
-                bindings(staticParameters, made),
-            )
-            Native.stylesheetCompile(request)
-            if (request.handle == 0L) {
-                throw state.failure(request)
-            }
-            Stylesheet(this, request.handle)
+            Stylesheet(this, state.processor.compileStylesheet(stylesheet, baseUri ?: "", inputs(staticParameters, made)))
         } finally {
             for (value in made) {
                 value.close()
@@ -192,27 +168,13 @@ class Processor(
      */
     fun compileSchema(documents: List<SchemaDocument>, baseUri: String? = null): Schema = synchronized(state) {
         state.enter()
-        val texts = ArrayList<ByteArray?>()
-        for (document in documents) {
-            when (document) {
-                is SchemaDocument.Text -> {
-                    texts.add(document.bytes)
-                    texts.add((document.uri ?: "").encodeToByteArray())
-                }
-                is SchemaDocument.Resolved -> {
-                    texts.add(null)
-                    texts.add(document.uri.encodeToByteArray())
-                }
-            }
+        val reports = ArrayList<SchemaReport>()
+        val schema = try {
+            state.processor.compileSchema(documents, baseUri ?: "", reports)
+        } catch (failure: SxmlException) {
+            throw SchemaException(failure, reports)
         }
-        val request = SchemaCompileRequest(state.processor, texts.toTypedArray(), (baseUri ?: "").encodeToByteArray())
-        Native.schemaCompile(request)
-        val reports = schemaReports(adoptSideResults(request.sideResults))
-        if (request.handle == 0L) {
-            val failure = state.failure(request)
-            throw if (failure is SxmlException) SchemaException(failure, reports) else failure
-        }
-        Schema(this, request.handle)
+        Schema(this, schema)
     }
 
     /** Compiles a schema of one document. */
@@ -274,16 +236,15 @@ class Processor(
             return data
         }
         if (data is String) {
-            return string(data)
+            return Value(this, state.processor.string(data))
         }
-        val json = string(jsonText(data))
+        val json = state.processor.string(jsonText(data))
         try {
-            if (state.jsonExpression == 0L) {
-                state.jsonExpression = compileHandle("parse-json(\$json)", listOf("json"), emptyMap(), null)
-            }
-            return evaluateHandle(state.jsonExpression, 0, longArrayOf(json.address()))
+            val expression = state.jsonExpression
+                ?: state.processor.compile("parse-json(\$json)", listOf("json"), emptyMap(), "").also { state.jsonExpression = it }
+            return evaluateValue(expression, null, listOf(json.sequence))
         } finally {
-            json.close()
+            json.release()
         }
     }
 
@@ -319,9 +280,7 @@ class Processor(
         if (state.isClosed) {
             return state.leakedAllocationCount
         }
-        val request = ProcessorRequest(state.processor)
-        Native.liveAllocationCount(request)
-        request.allocationCount
+        state.processor.liveAllocationCount.toInt()
     }
 
     /** Releases the processor and everything made with it: values,
@@ -367,126 +326,30 @@ class Processor(
         serializeWith(value, options)
     }
 
-    /** Names bound to inputs, as the glue takes them; values it made are
-     *  added to made. */
-    internal fun bindings(bindings: Map<String, Any?>, made: MutableList<Value>): NativeBindings {
-        val names = ArrayList<ByteArray>()
-        val values = LongArray(bindings.size)
-        for ((index, entry) in bindings.entries.withIndex()) {
-            val (namespaceUri, localName) = splitName(entry.key)
-            names.add(namespaceUri.encodeToByteArray())
-            names.add(localName.encodeToByteArray())
-            values[index] = input(entry.value, made).address()
-        }
-        return NativeBindings(names.toTypedArray(), values)
-    }
+    /** Names bound to inputs, as values of this processor; values it made
+     *  are added to made. */
+    internal fun inputs(bindings: Map<String, Any?>, made: MutableList<Value>): Map<String, Core.Sequence> =
+        bindings.mapValues { (_, data) -> input(data, made).sequence() }
 
-    /** The side results a call wrote, every value adopted. */
-    internal fun adoptSideResults(results: NativeSideResults): List<SideResult> {
-        val kinds = results.kinds ?: return emptyList()
-        val texts = results.texts!!
-        val values = results.values!!
-        val numbers = results.numbers!!
-        return kinds.indices.map { index ->
-            SideResult(
-                kind = kinds[index],
-                uri = texts[3 * index].decodeToString(),
-                text = texts[3 * index + 1].decodeToString(),
-                code = texts[3 * index + 2].decodeToString(),
-                first = adoptOptional(values[2 * index]),
-                second = adoptOptional(values[2 * index + 1]),
-                lineNumber = numbers[3 * index],
-                columnNumber = numbers[3 * index + 1],
-                isTerminating = numbers[3 * index + 2] != 0,
-            )
-        }
-    }
-
-    /** A value handle a call made, adopted; null for 0. */
-    internal fun adoptOptional(handle: Long): Value? = if (handle == 0L) null else Value(this, handle)
-
-    /** The value or failure of a call that writes side results, and the
-     *  side results, adopted. */
-    internal fun outcome(request: SideResultRequest): CallOutcome {
-        val failure = if (request.handle == 0L) state.failure(request) else null
-        val sideResults = adoptSideResults(request.sideResults)
-        return CallOutcome(adoptOptional(request.handle), failure, sideResults)
-    }
-
-    /** The value a call made, or its failure thrown. */
-    private fun adopt(request: NativeRequest): Value {
-        if (request.handle == 0L) {
-            throw state.failure(request)
-        }
-        return Value(this, request.handle)
-    }
-
-    private fun string(text: String): Value {
-        val request = TextRequest(state.processor, text.encodeToByteArray(), EMPTY)
-        Native.string(request)
-        return adopt(request)
-    }
-
-    internal fun compileHandle(
-        expression: String,
-        variables: List<String>,
-        namespaces: Map<String, String>,
-        baseUri: String?,
-    ): Long {
-        val variableTexts = ArrayList<ByteArray>()
-        for (name in variables) {
-            val (namespaceUri, localName) = splitName(name)
-            variableTexts.add(namespaceUri.encodeToByteArray())
-            variableTexts.add(localName.encodeToByteArray())
-        }
-        val request = CompileRequest(
-            state.processor,
-            expression.encodeToByteArray(),
-            (baseUri ?: "").encodeToByteArray(),
-            namespaceTexts(namespaces),
-            variableTexts.toTypedArray(),
-        )
-        Native.compile(request)
-        if (request.handle == 0L) {
-            throw state.failure(request)
-        }
-        return request.handle
-    }
-
-    /** The caller's namespaces, prefix and URI in pairs; the processor
-     *  adds its optional features' conventional prefixes. */
-    private fun namespaceTexts(namespaces: Map<String, String>): Array<ByteArray> {
-        val texts = ArrayList<ByteArray>()
-        for ((prefix, uri) in namespaces) {
-            texts.add(prefix.encodeToByteArray())
-            texts.add(uri.encodeToByteArray())
-        }
-        return texts.toTypedArray()
-    }
-
-    internal fun evaluateHandle(expression: Long, context: Long, variableValues: LongArray): Value {
+    /** Evaluates an expression; the result is a new value. */
+    internal fun evaluateValue(expression: CoreExpression, context: Core.Sequence?, values: List<Core.Sequence?>): Value {
         state.enter()
-        val request = EvaluateRequest(state.processor, expression, context, variableValues)
-        Native.evaluate(request)
-        return adopt(request)
+        return Value(this, state.processor.evaluate(expression, context, values))
     }
+
+    /** The chunked output of a call that writes to [router]'s sinks; null
+     *  without a router. */
+    internal fun chunked(router: OutputRouter?): ChunkedOutput? =
+        router?.let { ChunkedOutput(it, state.outputChunkByteCount) }
 
     /** Serializes value with a map of parameters, or by the adaptive
      *  method without; into sink when there is one (the text is then ""). */
     private fun serializeWith(value: Value, options: Value?, sink: OutputSink? = null): String {
         state.enter()
-        val request = SerializeRequest(state.processor, value.address(), options?.address() ?: 0)
-        val sinkError = streaming(sink?.let { OutputRouter(it) }, request, { request.output == null }) {
-            Native.serialize(request)
-        }
-        val output = request.output ?: throw state.failure(request)
-        if (sinkError != null) {
-            throw sinkError
+        val router = sink?.let { OutputRouter(it) }
+        val output = router.finishing {
+            state.processor.serialize(value.sequence(), options?.sequence(), chunked(router))
         }
         return if (sink == null) output.decodeToString() else ""
-    }
-
-    private companion object {
-        val EMPTY = ByteArray(0)
     }
 }

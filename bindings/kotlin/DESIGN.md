@@ -11,20 +11,26 @@ surface) and D251 (Android build). The task file is
 
 ## Shape
 
-One C mechanism serves every host. The host shim (`bindings/host/`,
-`sxml_host_*`, D240) turns the public API into handles, flat requests,
-one error per processor, side results (D216) and JSON-shaped input.
-Kotlin adds a single C file, the JNI glue. Nothing in `src/` or
-`include/` is Kotlin-specific. The library itself has two Android
-branches only (below).
+Kotlin calls core's public API itself (D342, D343). `sxml_call`
+(`bindings/host/sxml_call.c`, generated from `bindings/host/api.xml`)
+gives every reviewed core function a frame and one entry point. Kotlin
+fills a frame at the offsets clang measured, which the generated
+`CoreTypes.kt` holds, and makes that one call. Callbacks go the other
+way through generated trampolines and an `sxml_call_target`.
+`sxml_call_through` runs a callback of an interface core made, such as
+a mounted bundle's resolver. What the host shim did for a processor
+(error flattening, refusing non-XML characters, output chunks, side
+results) is Kotlin code in `CoreProcessor.kt` and the files beside it.
+Nothing in `src/` or `include/` is Kotlin-specific. The library itself
+has two Android branches only (below).
 
 ```
-dev.tinyactors.sxml (Kotlin)  ->  Native (external funs, request objects)
-  -> sxml_kotlin_jni.c (JNI glue)  ->  sxml_host (host shim)  ->  libsxml
+dev.tinyactors.sxml (Kotlin)  ->  CoreTypes.kt (frames, structs, enums)
+  ->  Native (sxml_kotlin_core.c, 7 natives)  ->  sxml_call  ->  libsxml
 ```
 
 `libsxml_kotlin.so` is the library with every optional feature except
-EXPath File, plus the host shim and the glue, linked statically. The
+EXPath File, plus `sxml_call` and the natives, linked statically. The
 version script `sxml_kotlin.map` exports only `Java_*` and `JNI_OnLoad`.
 It needs only libc, libm and libdl. The same `.so` serves Android and
 the JVM.
@@ -75,40 +81,26 @@ arguments with defaults. `README.md` has the full reference.
   (closed object, resolver using its processor) or
   `IllegalArgumentException`.
 
-## JNI rules (D238, D247, D250)
+## JNI rules (D238, D247, D342)
 
-- Every native is `(JNIEnv *, jclass, jobject request)`: three
-  parameters. There are 17 entry points in `Native`:
-  - 10 from 6.4: processor, parse, string, compile, evaluate, serialize,
-    release, library and others;
-  - 7 from 6.5: `queryCompile`, `queryEvaluate`, `querySerialize`,
-    `stylesheetCompile`, `transform`, `schemaCompile`, `schemaValidate`.
-
-  Also `JNI_OnLoad` (JNI 1.6).
-- Request classes are in `Native.kt`:
-  - `NativeRequest` (processor, handle, error) and its subclasses;
-  - `SideResultRequest`, with `NativeSideResults`, the flat side
-    results;
-  - `NativeBindings`, names in pairs with one handle each.
-
-  The glue reads these classes' fields by field ID. The field IDs are
-  cached in a table in the processor's glue state, never in globals.
-  Each entry point needs only one `GetFieldID` call, for `processor`.
-- Results and failures go back into the same request object.
-- Text is UTF-8 `ByteArray`, never `jstring`, because JNI's modified UTF-8
-  differs for U+0000 and supplementary characters. The host shim refuses
-  U+0000, U+FFFE and U+FFFF and checks UTF-8 (D250).
-- The glue copies a request's texts into one block from the processor's
-  allocator, so the allocation-failure loop also covers them.
-- If a JVM exception is pending, the glue makes no further JNI call. It
-  releases what it made, including side-result values, and returns.
-- The resolver bridge is `ProcessorState.resolve(kind, uriReference,
-  absoluteUri): Int`. It catches the user's exception and keeps it. The
-  shim then fails with INPUT_OUTPUT_FAILED, and Kotlin rethrows the
-  exception. The glue never handles a pending exception from a user.
-- The glue follows `docs/C_GUIDELINES.md` (no globals, no recursion,
-  spelled-out names). JNI's names carry
-  `NOLINT(readability-identifier-naming)`.
+- `Native` has seven natives, none of which knows a core function:
+  `coreCall` (run a function on its frame), `coreAddress` and `coreView`
+  (a direct buffer's address, and a buffer over memory core owns),
+  `coreTarget` and `coreTargetRelease` (fill an `sxml_call_target` that
+  sends callbacks to a `CoreCallbacks`), `coreOperations` (a generated
+  operations table) and `coreThrough` (`sxml_call_through`). Also
+  `JNI_OnLoad` (JNI 1.6).
+- Frames and the structs they point to are direct buffers in native
+  byte order. A call's memory is a `CoreArena`, kept until the call
+  ends; what core keeps a pointer to lives as long as its owner.
+- Text crosses as UTF-8 bytes, never as `jstring`, because JNI's
+  modified UTF-8 differs for U+0000 and supplementary characters. Kotlin
+  refuses U+0000, U+FFFE and U+FFFF in strings it makes values of, as the
+  host shim did (D250).
+- A callback runs `answer(callback, frame)` of the `CoreCallbacks` its
+  target holds. What the user's code throws is kept and the callback
+  fails; the call then rethrows it. While a JVM exception is pending the
+  upcall makes no JNI call, and the callback stays unanswered and fails.
 
 ## Ownership, threads, the cleaner
 
@@ -218,11 +210,8 @@ the owner's machine or CI with KVM.
    - The Kotlin sources are shared by `srcDir("../src/main/kotlin")`.
    - Java resources: `allkeys.txt` at `dev/tinyactors/sxml/`, from the
      build tree or `third_party/unicode-collation/`.
-   - Consumer ProGuard rules: keep `Native`'s native methods, every
-     request class (`NativeRequest` and subclasses, `SideResultRequest`,
-     `NativeSideResults`, `NativeBindings`, `NativeError`) with all their
-     fields, and `ProcessorState.resolve`. The glue looks them up by
-     name (D250).
+   - Consumer ProGuard rules: keep `Native`'s native methods and
+     `CoreCallbacks.answer`, which the upcall looks up by name.
    - `androidTest`: the same test sources under an instrumentation
      runner, which runs `allSuites` (`packageSuites`, `fullSuites`,
      `bindingSuites`) from a JUnit test. The resource-data cases read

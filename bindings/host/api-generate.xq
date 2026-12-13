@@ -418,12 +418,6 @@ declare function local:emit-kotlin($api as element(api:api)) as xs:string {
     return $doc-line || "    " || local:strip-prefix($name, string($delivery/@strip-prefix)) || "(" || string($c/@value) || "),",
     $nl
   )
-  let $side := $enum("sxml_host_side_result_kind")
-  let $side-consts := string-join(
-    for $c in $side/api:constant
-    return "    const val " || local:strip-prefix(string($c/@name), string($side/@strip-prefix)) || " = " || string($c/@value),
-    $nl
-  )
   return string-join((
     "// Generated from bindings/host/api.xml by bindings/host/api-generate.xq.",
     "// Do not edit by hand; regenerate via bindings/host/check-api.mjs --update.",
@@ -469,11 +463,6 @@ declare function local:emit-kotlin($api as element(api:api)) as xs:string {
     "",
     "/** Outer archive compression when writing a bundle: `sxml_bundle_compression` in order. */",
     $kt-enum($enum("sxml_bundle_compression"), "BundleCompression", ()),
-    "",
-    "/** Values of `sxml_host_side_result_kind`. */",
-    "internal object SideResultKind {",
-    $side-consts,
-    "}",
     ""
   ), $nl)
 };
@@ -672,6 +661,7 @@ return
     case "kotlin" return local:emit-kotlin($api)
     case "swift" return local:emit-swift($api)
     default return error(xs:QName("local:unknown-target"), "unknown api-generate target: " || $target)
+
 
 
 

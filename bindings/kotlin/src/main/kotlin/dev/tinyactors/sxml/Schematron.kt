@@ -47,19 +47,34 @@ data class SchematronResult(
  */
 class Schematron internal constructor(
     val processor: Processor,
-    handle: Long,
-    val title: String,
-    val schemaVersion: String,
-    val schematronEdition: String,
-    val queryBinding: String,
-    val phase: String,
+    schematron: CoreSchematron,
     /** The schema's warnings (code "schematron:compatibility"): a
      *  parameter named twice in one pattern instance, a pattern's let read
      *  by another pattern, a rule's let after its assertions. Read as their
      *  authors mean them; each names the clause it deviates from. */
     val warnings: List<SchemaReport> = emptyList(),
 ) : AutoCloseable {
-    private val native = NativeHandle(this, processor, HandleKind.SCHEMATRON, handle, "schematron")
+    val title: String
+    val schemaVersion: String
+    val schematronEdition: String
+    val queryBinding: String
+    val phase: String
+    private val native = NativeHandle(this, processor, schematron, "schematron")
+
+    init {
+        CoreArena().use { arena ->
+            val description = arena.allocate(Core.SchematronDescription)
+            arena.call(Core.SchematronDescribeFrame) {
+                this.schematron = schematron.schematron
+                this.description = description.coreAddress
+            }
+            title = description.title.toByteArray().decodeToString()
+            schemaVersion = description.schemaVersion.toByteArray().decodeToString()
+            schematronEdition = description.schematronEdition.toByteArray().decodeToString()
+            queryBinding = description.queryBinding.toByteArray().decodeToString()
+            phase = description.phaseId.toByteArray().decodeToString()
+        }
+    }
 
     /** Validates a document or element node of this processor. */
     fun validate(
@@ -87,7 +102,7 @@ class Schematron internal constructor(
     /** Releases the compiled Schematron schema. Idempotent. */
     override fun close() = native.close()
 
-    internal fun address(): Long = native.address()
+    internal fun schematron(): CoreSchematron = native.get()
 
     private fun validateInput(
         node: Value?,
@@ -98,29 +113,18 @@ class Schematron internal constructor(
     ): SchematronResult = synchronized(processor.state) {
         val state = processor.state
         state.enter()
-        val address = native.address()
+        val schematron = native.get()
         if (node != null) {
             processor.checkOwn(node)
         }
-        var flags = 0
-        if (firedRules) flags = flags or FLAG_FIRED_RULES
-        if (svrl) flags = flags or FLAG_SVRL
-        val request = SchematronValidateRequest(
-            processor = state.processor,
-            schematron = address,
-            node = node?.address() ?: 0L,
-            text = text,
-            documentUri = (uri ?: "").encodeToByteArray(),
-            flags = flags,
-        )
-        Native.schematronValidate(request)
-        val output = request.output ?: throw state.failure(request)
-        parseSchematronResult(output.decodeToString())
+        state.processor.validateSchematron(schematron, node?.sequence(), text, uri ?: "", firedRules, svrl)
     }
+}
 
-    private companion object {
-        const val FLAG_FIRED_RULES = 1 shl 0
-        const val FLAG_SVRL = 1 shl 1
+/** A compiled Schematron schema. */
+internal class CoreSchematron(private val core: CoreProcessor, val schematron: Long) : CoreOwned {
+    override fun release() {
+        core.memory.call(Core.SchematronDestroyFrame) { schematron = this@CoreSchematron.schematron }
     }
 }
 
@@ -134,94 +138,156 @@ internal fun compileSchematronWith(
 ): Schematron = synchronized(processor.state) {
     val state = processor.state
     state.enter()
-    val request = SchematronCompileRequest(
-        processor = state.processor,
-        text = text,
-        uri = (uri ?: "").encodeToByteArray(),
-        baseUri = (baseUri ?: "").encodeToByteArray(),
-        phase = (phase ?: "").encodeToByteArray(),
-        parameters = parameterTexts(parameters),
-    )
-    Native.schematronCompile(request)
-    val allReports = schemaReports(processor.adoptSideResults(request.sideResults))
+    val allReports = ArrayList<SchemaReport>()
+    val compiled = runCatching { state.processor.compileSchematron(text, uri ?: "", baseUri ?: "", phase ?: "", parameters, allReports) }
     // A compatibility report is a warning, kept with the schema.
     val (warnings, reports) = allReports.partition { it.code == "schematron:compatibility" }
-    if (request.handle == 0L) {
-        val failure = state.failure(request)
+    val failure = compiled.exceptionOrNull()
+    if (failure != null) {
         if (reports.isNotEmpty() && failure is SxmlException) {
             throw SchemaException(failure, reports)
         }
         throw failure
     }
-    Schematron(
-        processor = processor,
-        handle = request.handle,
-        title = request.title?.decodeToString() ?: "",
-        schemaVersion = request.schemaVersion?.decodeToString() ?: "",
-        schematronEdition = request.schematronEdition?.decodeToString() ?: "",
-        queryBinding = request.queryBinding?.decodeToString() ?: "",
-        phase = request.effectivePhase?.decodeToString() ?: "",
-        warnings = warnings,
-    )
+    Schematron(processor, compiled.getOrThrow(), warnings)
 }
 
-private fun parameterTexts(parameters: Map<String, String>): Array<ByteArray> {
-    val result = ArrayList<ByteArray>(parameters.size * 2)
-    for ((name, value) in parameters) {
-        result.add(name.encodeToByteArray())
-        result.add(value.encodeToByteArray())
+/** Compiles a Schematron schema from [text], or the document the resolver
+ *  delivers for [uri] without text; every compile error goes to [reports],
+ *  its code with its prefix (schematron:syntax, err:XPST0003). */
+internal fun CoreProcessor.compileSchematron(
+    text: ByteArray?,
+    uri: String,
+    baseUri: String,
+    phase: String,
+    parameters: Map<String, String>,
+    reports: MutableList<SchemaReport>,
+): CoreSchematron = calling {
+    val (address, elements) = arena.array(Core.SchematronParameter, parameters.size)
+    for ((element, parameter) in elements.zip(parameters.entries)) {
+        arena.put(element.name, parameter.key)
+        arena.put(element.value, parameter.value)
     }
-    return result.toTypedArray()
+    val slot = arena.allocate(8)
+    check(arena.call(Core.SchematronCreateFrame) {
+        allocator.copyFrom(this@compileSchematron.allocator)
+        configuration = arena.allocate(Core.SchematronConfiguration).apply {
+            processor = this@compileSchematron.processor
+            if (text != null) {
+                documentSource = CoreEnum.SchematronDocumentSource.TEXT
+                arena.put(documentText, text)
+            } else {
+                documentSource = CoreEnum.SchematronDocumentSource.RESOLVED
+            }
+            arena.put(documentUri, uri)
+            arena.put(this.baseUri, baseUri)
+            arena.put(phaseId, phase)
+            this.parameters.parameters = address
+            this.parameters.parameterCount = parameters.size.toLong()
+            reportSink.copyFrom(reportSink(this@calling, reports, true))
+            errorRecord = record.coreAddress
+        }.coreAddress
+        schematron = slot.address
+    }.returned)
+    CoreSchematron(this@compileSchematron, slot.buffer.getLong(0))
 }
 
-private fun parseSchematronResult(jsonText: String): SchematronResult {
-    @Suppress("UNCHECKED_CAST")
-    val obj = MinimalJson.parse(jsonText) as Map<String, Any?>
-    @Suppress("UNCHECKED_CAST")
-    val rawFindings = (obj["findings"] as? List<Map<String, Any?>>) ?: emptyList()
-    val findings = rawFindings.map { item ->
-        @Suppress("UNCHECKED_CAST")
-        val rawDiagnostics = (item["diagnostics"] as? List<Map<String, Any?>>) ?: emptyList()
-        @Suppress("UNCHECKED_CAST")
-        val rawProperties = (item["properties"] as? List<Map<String, Any?>>) ?: emptyList()
-        SchematronFinding(
-            kind = item["kind"] as? String ?: "",
-            patternId = item["patternId"] as? String,
-            ruleId = item["ruleId"] as? String,
-            id = item["id"] as? String,
-            role = item["role"] as? String,
-            flag = item["flag"] as? String,
-            context = item["context"] as? String,
-            test = item["test"] as? String,
-            location = item["location"] as? String,
-            text = item["text"] as? String,
-            diagnostics = rawDiagnostics.map { diag ->
-                SchematronDiagnostic(
-                    id = diag["id"] as? String ?: "",
-                    text = diag["text"] as? String ?: "",
-                    language = diag["language"] as? String,
-                    role = diag["role"] as? String,
-                )
-            },
-            properties = rawProperties.map { prop ->
-                SchematronProperty(
-                    id = prop["id"] as? String ?: "",
-                    text = prop["text"] as? String ?: "",
-                    role = prop["role"] as? String,
-                    scheme = prop["scheme"] as? String,
-                )
-            },
+/** The kinds of finding, as [SchematronFinding.kind] names them. */
+private val findingKinds = listOf("failed-assert", "successful-report", "fired-rule")
+
+/**
+ * Validates [node], or [text] parsed with the processor's location policy,
+ * and returns every finding, whether the node is valid, the phase and, with
+ * [svrl], the reports as one SVRL document.
+ */
+internal fun CoreProcessor.validateSchematron(
+    schematron: CoreSchematron,
+    node: Core.Sequence?,
+    text: ByteArray?,
+    documentUri: String,
+    firedRules: Boolean,
+    svrl: Boolean,
+): SchematronResult = calling {
+    val item = arena.allocate(Core.Item)
+    if (node != null) {
+        check(arena.call(Core.SequenceGetItemFrame) {
+            sequence.copyFrom(node)
+            this.item = item.coreAddress
+        }.returned)
+    } else {
+        check(arena.call(Core.ProcessorParseDocumentFrame) {
+            processor = this@validateSchematron.processor
+            request = arena.allocate(Core.XmlParseRequest).apply {
+                arena.put(input, text ?: ByteArray(0))
+                arena.put(sourceName, documentUri)
+                arena.put(this.documentUri, documentUri)
+                arena.put(baseUri, documentUri)
+                diagnostic = record.diagnostic.coreAddress
+            }.coreAddress
+            documentNode = item.coreAddress
+        }.returned)
+    }
+    try {
+        val findings = ArrayList<SchematronFinding>()
+        val sink = CoreTarget(arena, CoreCallbacks { _, address ->
+            val frame = Core.SchematronReportSinkOperationsReceiveFrame.of(address)
+            val report = Core.SchematronReport.of(frame.report)
+            frame.returned = callback { findings.add(schematronFinding(report)) }
+        })
+        closing(sink)
+        val svrlBytes = java.io.ByteArrayOutputStream()
+        val outcome = arena.allocate(Core.SchematronOutcome)
+        streaming(arena, svrlBytes::write) { stream ->
+            check(arena.call(Core.SchematronValidateNodeFrame) {
+                this.schematron = schematron.schematron
+                request = arena.allocate(Core.SchematronValidationRequest).apply {
+                    this.node.copyFrom(item)
+                    reportSink.state = sink.address
+                    reportSink.operations = Native.coreOperations(CoreOperations.SCHEMATRON_REPORT_SINK)
+                    if (svrl) svrlOutputStream.copyFrom(stream)
+                    errorRecord = record.coreAddress
+                    reportsFiredRules = firedRules
+                }.coreAddress
+                this.outcome = outcome.coreAddress
+            }.returned)
+        }
+        SchematronResult(
+            valid = outcome.errorFindingCount == 0L,
+            phase = outcome.phaseId.toByteArray().decodeToString(),
+            findings = findings,
+            svrl = if (svrl) svrlBytes.toByteArray().decodeToString() else null,
         )
+    } finally {
+        if (node == null) arena.call(Core.ItemReleaseFrame) { this.item.copyFrom(item) }
     }
-    return SchematronResult(
-        valid = obj["valid"] as? Boolean ?: false,
-        phase = obj["phase"] as? String ?: "",
-        findings = findings,
-        svrl = obj["svrl"] as? String,
+}
+
+/** A report as a finding. ruleId, context, location and text stay null,
+ *  and a diagnostic's role too, as they always have in this binding. */
+private fun schematronFinding(report: Core.SchematronReport): SchematronFinding {
+    fun text(view: Core.ByteView) = view.toByteArray().decodeToString()
+    return SchematronFinding(
+        kind = findingKinds[report.reportKind % 3],
+        patternId = text(report.patternId),
+        ruleId = null,
+        id = text(report.id),
+        role = text(report.role),
+        flag = text(report.flag),
+        context = null,
+        test = text(report.testText),
+        location = null,
+        text = null,
+        diagnostics = (0 until report.diagnostics.diagnosticCount).map { index ->
+            val diagnostic = Core.SchematronDiagnostic.of(report.diagnostics.diagnostics, index)
+            SchematronDiagnostic(id = text(diagnostic.diagnosticId), text = text(diagnostic.text), language = text(diagnostic.language), role = null)
+        },
+        properties = (0 until report.properties.propertyCount).map { index ->
+            val property = Core.SchematronProperty.of(report.properties.properties, index)
+            SchematronProperty(id = text(property.propertyId), text = text(property.text), role = text(property.role), scheme = text(property.scheme))
+        },
     )
 }
 
-/** Minimal zero-dependency RFC 8259 JSON parser for host JSON outputs and tests. */
 internal object MinimalJson {
     fun parse(text: String): Any? {
         val reader = Reader(text)
