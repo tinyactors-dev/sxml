@@ -1400,10 +1400,10 @@
     <field name="state" c-type="void *" crossing="state"/>
     <field name="operations" c-type="const sxml_file_system_operations *" crossing="in" lifetime="static" optional="true"/>
   </struct>
-  <struct type="sxml_file_system_operations" header="include/sxml/processor.h" seeded="clang">
-    <field name="directory_separator" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
-    <field name="path_separator" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
-    <field name="line_separator" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
+  <struct type="sxml_file_system_operations" header="include/sxml/processor.h">
+    <field name="directory_separator" c-type="sxml_byte_view" crossing="view" lifetime="static"/>
+    <field name="path_separator" c-type="sxml_byte_view" crossing="view" lifetime="static"/>
+    <field name="line_separator" c-type="sxml_byte_view" crossing="view" lifetime="static"/>
     <field name="describe" c-type="sxml_status (*)(void *, sxml_byte_view, sxml_file_description *)" crossing="callback">
       <param name="state" c-type="void *" crossing="state"/>
       <param name="path" c-type="sxml_byte_view" crossing="view" lifetime="for-call"/>
@@ -1443,19 +1443,19 @@
     <field name="create_temporary" c-type="sxml_status (*)(void *, const sxml_file_temporary_request *, sxml_byte_view *)" crossing="callback">
       <param name="state" c-type="void *" crossing="state"/>
       <param name="request" c-type="const sxml_file_temporary_request *" crossing="in" lifetime="for-call"/>
-      <param name="created_path" c-type="sxml_byte_view *" crossing="view" lifetime="for-call"/>
+      <param name="created_path" c-type="sxml_byte_view *" crossing="out" until="sxml_file_system_operations.describe sxml_file_system_operations.read sxml_file_system_operations.write sxml_file_system_operations.list sxml_file_system_operations.create_directory sxml_file_system_operations.remove sxml_file_system_operations.move sxml_file_system_operations.create_temporary sxml_file_system_operations.get_directory sxml_file_system_operations.canonicalize" ownership="filled"/>
       <result crossing="copy"/>
     </field>
     <field name="get_directory" c-type="sxml_status (*)(void *, sxml_file_directory_kind, sxml_byte_view *)" crossing="callback">
       <param name="state" c-type="void *" crossing="state"/>
       <param name="directory_kind" c-type="sxml_file_directory_kind" crossing="copy"/>
-      <param name="path" c-type="sxml_byte_view *" crossing="view" lifetime="for-call"/>
+      <param name="path" c-type="sxml_byte_view *" crossing="out" kept-by="sxml_processor" ownership="filled"/>
       <result crossing="copy"/>
     </field>
     <field name="canonicalize" c-type="sxml_status (*)(void *, sxml_byte_view, sxml_byte_view *)" crossing="callback">
       <param name="state" c-type="void *" crossing="state"/>
       <param name="path" c-type="sxml_byte_view" crossing="view" lifetime="for-call"/>
-      <param name="canonical_path" c-type="sxml_byte_view *" crossing="view" lifetime="for-call"/>
+      <param name="canonical_path" c-type="sxml_byte_view *" crossing="out" until="sxml_file_system_operations.describe sxml_file_system_operations.read sxml_file_system_operations.write sxml_file_system_operations.list sxml_file_system_operations.create_directory sxml_file_system_operations.remove sxml_file_system_operations.move sxml_file_system_operations.create_temporary sxml_file_system_operations.get_directory sxml_file_system_operations.canonicalize" ownership="filled"/>
       <result crossing="copy"/>
     </field>
   </struct>
@@ -1952,8 +1952,8 @@
     <field name="report_sink" c-type="sxml_schema_report_sink" crossing="struct"/>
     <field name="error_record" c-type="sxml_error_record *" crossing="out" ownership="filled"/>
   </struct>
-  <struct type="sxml_schema_view" header="include/sxml/xpath.h" seeded="clang">
-    <field name="schemas" c-type="const sxml_schema *const *" crossing="out" ownership="owned"/>
+  <struct type="sxml_schema_view" header="include/sxml/xpath.h">
+    <field name="schemas" c-type="const sxml_schema *const *" crossing="in" lifetime="for-owner-life" kept-by="#created"/>
     <field name="schema_count" c-type="size_t" crossing="copy"/>
   </struct>
   <struct type="sxml_schematron_configuration" header="include/sxml/schematron.h" seeded="clang">
@@ -2383,7 +2383,7 @@
     <field name="get_node_content" c-type="sxml_status (*)(void *, sxml_node_index, sxml_byte_view *)" crossing="callback">
       <param name="state" c-type="void *" crossing="state"/>
       <param name="node_index" c-type="sxml_node_index" crossing="struct"/>
-      <param name="content" c-type="sxml_byte_view *" crossing="view" lifetime="for-call"/>
+      <param name="content" c-type="sxml_byte_view *" crossing="out" ownership="filled"/>
       <result crossing="copy"/>
     </field>
     <field name="get_in_scope_namespaces" c-type="sxml_status (*)(void *, sxml_node_index, sxml_namespace_binding_view *)" crossing="callback">
@@ -2424,7 +2424,7 @@
     <field name="get_entity_base_uri" c-type="sxml_status (*)(void *, sxml_node_index, sxml_byte_view *)" crossing="callback">
       <param name="state" c-type="void *" crossing="state"/>
       <param name="element" c-type="sxml_node_index" crossing="struct"/>
-      <param name="base_uri" c-type="sxml_byte_view *" crossing="view" lifetime="for-call"/>
+      <param name="base_uri" c-type="sxml_byte_view *" crossing="out" ownership="filled"/>
       <result crossing="copy"/>
     </field>
   </interface-operations>
@@ -2933,7 +2933,7 @@
   <function name="sxml_bundle_read_entry" header="include/sxml/bundle.h" returns="sxml_status" seeded="clang" receiver="sxml_bundle" object="bundle" group="bundles">
     <param name="bundle" c-type="const sxml_bundle *" crossing="handle" ownership="borrowed"/>
     <param name="entry_index" c-type="size_t" crossing="copy"/>
-    <param name="bytes" c-type="sxml_byte_view *" crossing="view" lifetime="for-call"/>
+    <param name="bytes" c-type="sxml_byte_view *" crossing="out" ownership="filled"/>
     <result crossing="copy"/>
   </function>
   <function name="sxml_bundle_resolver_as_resource_resolver" header="include/sxml/bundle.h" returns="sxml_resource_resolver" seeded="clang" receiver="sxml_bundle_resolver" group="bundles">
@@ -3364,13 +3364,13 @@
   <function name="sxml_name_pool_get_namespace_prefix" header="include/sxml/name.h" returns="sxml_status" seeded="clang" receiver="sxml_name_pool" group="values">
     <param name="name_pool" c-type="const sxml_name_pool *" crossing="handle" ownership="borrowed"/>
     <param name="identifier" c-type="sxml_namespace_prefix_identifier" crossing="struct"/>
-    <param name="namespace_prefix" c-type="sxml_byte_view *" crossing="view" lifetime="for-call"/>
+    <param name="namespace_prefix" c-type="sxml_byte_view *" crossing="out" ownership="filled"/>
     <result crossing="copy"/>
   </function>
   <function name="sxml_name_pool_get_namespace_uri" header="include/sxml/name.h" returns="sxml_status" seeded="clang" receiver="sxml_name_pool" group="values">
     <param name="name_pool" c-type="const sxml_name_pool *" crossing="handle" ownership="borrowed"/>
     <param name="identifier" c-type="sxml_namespace_uri_identifier" crossing="struct"/>
-    <param name="namespace_uri" c-type="sxml_byte_view *" crossing="view" lifetime="for-call"/>
+    <param name="namespace_uri" c-type="sxml_byte_view *" crossing="out" ownership="filled"/>
     <result crossing="copy"/>
   </function>
   <function name="sxml_name_pool_initialize" header="include/sxml/name.h" returns="sxml_status" seeded="clang" group="values">
@@ -3413,7 +3413,7 @@
   </function>
   <function name="sxml_node_get_content" header="include/sxml/tree.h" returns="sxml_status" seeded="clang" group="values">
     <param name="node" c-type="sxml_node_reference" crossing="struct"/>
-    <param name="content" c-type="sxml_byte_view *" crossing="view" lifetime="for-call"/>
+    <param name="content" c-type="sxml_byte_view *" crossing="out" ownership="filled"/>
     <result crossing="copy"/>
   </function>
   <function name="sxml_node_get_in_scope_namespaces" header="include/sxml/tree.h" returns="sxml_status" seeded="clang" group="values">

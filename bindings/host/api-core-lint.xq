@@ -47,6 +47,8 @@ declare function local:crossing($what as xs:string, $c-type as xs:string, $node 
       $what || ': crossing ' || $crossing || ' does not fit ' || $c-type
     else if ($crossing = ('copy', 'struct') and $pointer) then
       $what || ': crossing ' || $crossing || ' needs a value, not ' || $c-type
+    else if ($crossing = 'view' and $pointer and not(starts-with(normalize-space($c-type), 'const'))) then
+      $what || ': crossing view needs a value or a const pointer; ' || $c-type || ' is storage the callee fills (out)'
     else if ($crossing = ('in', 'out', 'state', 'handle') and not($pointer)) then
       $what || ': crossing ' || $crossing || ' needs a pointer, not ' || $c-type
     else if ($crossing = 'handle' and not($base = $core/handle/@type)) then
@@ -122,5 +124,6 @@ return if (empty($differences)) then
   count($core/(* except function)) || ' types, ' || count($core/*[empty(@seeded)]) || ' reviewed)&#10;'
 else error(QName('', 'API'), 'api.xml <core> differs from include/sxml/:&#10;  ' ||
   string-join($differences, '&#10;  '))
+
 
 

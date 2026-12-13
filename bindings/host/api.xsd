@@ -63,7 +63,7 @@
       <xs:assert test="count(scenarios/scenario/@id) = count(distinct-values(scenarios/scenario/@id))"/>
       <xs:assert test="every $c in .//h:code[matches(., '^sxml_host_\w+$')] satisfies $c = (types/*/@name, operations/operation/@name)"/>
       <xs:assert test="every $s in operations/operation/details/status/@code satisfies $s = types/enum[@name = 'sxml_status']/constant/@name"/>
-    <xs:assert test="every $o in core/*/@object satisfies $o = objects/object/@name"/><xs:assert test="every $r in core/(handle, counted)/(@release, @retain) satisfies $r = core/function/@name"/><xs:assert test="every $u in core//@until ! tokenize(string(.)) satisfies ($u = core/function/@name or $u = core/*/field[@crossing = 'callback']/(../@type || '.' || @name))"/><xs:assert test="every $k in core//@kept-by satisfies $k = (core/function/@name, core/handle/@type)"/><xs:assert test="every $r in core/function/@receiver satisfies $r = core/(handle, counted)/@type"/><xs:assert test="count(core/function/@name) = count(distinct-values(core/function/@name))"/><xs:assert test="count(core/*[not(self::function)]/@type) = count(distinct-values(core/*[not(self::function)]/@type))"/></xs:complexType>
+    <xs:assert test="every $o in core/*/@object satisfies $o = objects/object/@name"/><xs:assert test="every $r in core/(handle, counted)/(@release, @retain) satisfies $r = core/function/@name"/><xs:assert test="every $u in core//@until ! tokenize(string(.)) satisfies ($u = core/function/@name or $u = core/*/field[@crossing = 'callback']/(../@type || '.' || @name))"/><xs:assert test="every $k in core//@kept-by satisfies $k = (core/function/@name, core/handle/@type, '#created')"/><xs:assert test="every $r in core/function/@receiver satisfies $r = core/(handle, counted)/@type"/><xs:assert test="count(core/function/@name) = count(distinct-values(core/function/@name))"/><xs:assert test="count(core/*[not(self::function)]/@type) = count(distinct-values(core/*[not(self::function)]/@type))"/></xs:complexType>
   </xs:element>
   <xs:element name="headers">
     <xs:complexType>
@@ -575,10 +575,19 @@
         </xs:list>
       </xs:simpleType>
     </xs:attribute>
-    <xs:attribute name="kept-by" type="c-name">
+    <xs:attribute name="kept-by">
       <xs:annotation>
-        <xs:documentation>The handle or function that keeps a borrowed value past the call.</xs:documentation>
+        <xs:documentation>The handle or function that keeps a borrowed value past the call, or #created: the object the call receiving it creates.</xs:documentation>
       </xs:annotation>
+      <xs:simpleType>
+        <xs:union memberTypes="c-name">
+          <xs:simpleType>
+            <xs:restriction base="xs:token">
+              <xs:enumeration value="#created"/>
+            </xs:restriction>
+          </xs:simpleType>
+        </xs:union>
+      </xs:simpleType>
     </xs:attribute>
   <xs:attribute name="optional" type="xs:boolean">
       <xs:annotation>
