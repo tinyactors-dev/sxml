@@ -269,6 +269,143 @@ internal object CoreLayout {
         const val RESULT: Long = 16
         const val RETURNED: Long = 24
     }
+    object AllocatorOperationsAllocateFrame {
+        const val SIZE_OF: Long = 40
+        const val ALIGN_OF: Long = 8
+        const val STATE: Long = 0
+        const val REQUEST: Long = 8
+        const val MEMORY: Long = 24
+        const val RETURNED: Long = 32
+    }
+    object AllocatorOperationsReleaseFrame {
+        const val SIZE_OF: Long = 16
+        const val ALIGN_OF: Long = 8
+        const val STATE: Long = 0
+        const val MEMORY: Long = 8
+    }
+    object ClockOperationsReadFrame {
+        const val SIZE_OF: Long = 24
+        const val ALIGN_OF: Long = 8
+        const val STATE: Long = 0
+        const val READING: Long = 8
+        const val RETURNED: Long = 16
+    }
+    object FileSystemOperationsCanonicalizeFrame {
+        const val SIZE_OF: Long = 40
+        const val ALIGN_OF: Long = 8
+        const val STATE: Long = 0
+        const val PATH: Long = 8
+        const val CANONICAL_PATH: Long = 24
+        const val RETURNED: Long = 32
+    }
+    object FileSystemOperationsCreateDirectoryFrame {
+        const val SIZE_OF: Long = 32
+        const val ALIGN_OF: Long = 8
+        const val STATE: Long = 0
+        const val PATH: Long = 8
+        const val RETURNED: Long = 24
+    }
+    object FileSystemOperationsCreateTemporaryFrame {
+        const val SIZE_OF: Long = 32
+        const val ALIGN_OF: Long = 8
+        const val STATE: Long = 0
+        const val REQUEST: Long = 8
+        const val CREATED_PATH: Long = 16
+        const val RETURNED: Long = 24
+    }
+    object FileSystemOperationsDescribeFrame {
+        const val SIZE_OF: Long = 40
+        const val ALIGN_OF: Long = 8
+        const val STATE: Long = 0
+        const val PATH: Long = 8
+        const val DESCRIPTION: Long = 24
+        const val RETURNED: Long = 32
+    }
+    object FileSystemOperationsGetDirectoryFrame {
+        const val SIZE_OF: Long = 32
+        const val ALIGN_OF: Long = 8
+        const val STATE: Long = 0
+        const val DIRECTORY_KIND: Long = 8
+        const val PATH: Long = 16
+        const val RETURNED: Long = 24
+    }
+    object FileSystemOperationsListFrame {
+        const val SIZE_OF: Long = 24
+        const val ALIGN_OF: Long = 8
+        const val STATE: Long = 0
+        const val REQUEST: Long = 8
+        const val RETURNED: Long = 16
+    }
+    object FileSystemOperationsMoveFrame {
+        const val SIZE_OF: Long = 24
+        const val ALIGN_OF: Long = 8
+        const val STATE: Long = 0
+        const val REQUEST: Long = 8
+        const val RETURNED: Long = 16
+    }
+    object FileSystemOperationsReadFrame {
+        const val SIZE_OF: Long = 24
+        const val ALIGN_OF: Long = 8
+        const val STATE: Long = 0
+        const val REQUEST: Long = 8
+        const val RETURNED: Long = 16
+    }
+    object FileSystemOperationsRemoveFrame {
+        const val SIZE_OF: Long = 32
+        const val ALIGN_OF: Long = 8
+        const val STATE: Long = 0
+        const val PATH: Long = 8
+        const val RETURNED: Long = 24
+    }
+    object FileSystemOperationsWriteFrame {
+        const val SIZE_OF: Long = 24
+        const val ALIGN_OF: Long = 8
+        const val STATE: Long = 0
+        const val REQUEST: Long = 8
+        const val RETURNED: Long = 16
+    }
+    object OutputStreamOperationsWriteFrame {
+        const val SIZE_OF: Long = 32
+        const val ALIGN_OF: Long = 8
+        const val STATE: Long = 0
+        const val BYTES: Long = 8
+        const val RETURNED: Long = 24
+    }
+    object ResourceResolverOperationsReleaseFrame {
+        const val SIZE_OF: Long = 16
+        const val ALIGN_OF: Long = 8
+        const val STATE: Long = 0
+        const val RESOURCE: Long = 8
+    }
+    object ResourceResolverOperationsResolveFrame {
+        const val SIZE_OF: Long = 32
+        const val ALIGN_OF: Long = 8
+        const val STATE: Long = 0
+        const val REQUEST: Long = 8
+        const val RESOURCE: Long = 16
+        const val RETURNED: Long = 24
+    }
+    object TraceSinkOperationsReceiveFrame {
+        const val SIZE_OF: Long = 24
+        const val ALIGN_OF: Long = 8
+        const val STATE: Long = 0
+        const val EVENT: Long = 8
+        const val RETURNED: Long = 16
+    }
+    object XmlEntityResolverOperationsReleaseFrame {
+        const val SIZE_OF: Long = 16
+        const val ALIGN_OF: Long = 8
+        const val STATE: Long = 0
+        const val ENTITY: Long = 8
+    }
+    object XmlEntityResolverOperationsResolveFrame {
+        const val SIZE_OF: Long = 32
+        const val ALIGN_OF: Long = 8
+        const val STATE: Long = 0
+        const val REQUEST: Long = 8
+        const val ENTITY: Long = 16
+        const val RETURNED: Long = 24
+    }
     object AllocationRequest {
         const val SIZE_OF: Long = 16
         const val ALIGN_OF: Long = 8

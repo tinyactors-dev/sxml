@@ -147,3 +147,191 @@ sxml_status sxml_call(uint32_t function, void *frame) {
     return SXML_STATUS_OK;
 }
 
+static sxml_status sxml_call_allocator_operations_allocate(void *state, sxml_allocation_request request, void **memory) {
+    sxml_allocator_operations_allocate_frame frame = {.state = state, .request = request, .memory = memory};
+    const sxml_call_target *target = state;
+    target->upcall(target, SXML_CALLBACK_ALLOCATOR_OPERATIONS_ALLOCATE, &frame);
+    return frame.returned;
+}
+
+static void sxml_call_allocator_operations_release(void *state, void *memory) {
+    sxml_allocator_operations_release_frame frame = {.state = state, .memory = memory};
+    const sxml_call_target *target = state;
+    target->upcall(target, SXML_CALLBACK_ALLOCATOR_OPERATIONS_RELEASE, &frame);
+}
+
+static sxml_status sxml_call_clock_operations_read(void *state, sxml_clock_reading *reading) {
+    sxml_clock_operations_read_frame frame = {.state = state, .reading = reading};
+    const sxml_call_target *target = state;
+    target->upcall(target, SXML_CALLBACK_CLOCK_OPERATIONS_READ, &frame);
+    return frame.returned;
+}
+
+static sxml_status sxml_call_file_system_operations_canonicalize(void *state, sxml_byte_view path, sxml_byte_view *canonical_path) {
+    sxml_file_system_operations_canonicalize_frame frame = {.state = state, .path = path, .canonical_path = canonical_path};
+    const sxml_call_target *target = state;
+    target->upcall(target, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_CANONICALIZE, &frame);
+    return frame.returned;
+}
+
+static sxml_status sxml_call_file_system_operations_create_directory(void *state, sxml_byte_view path) {
+    sxml_file_system_operations_create_directory_frame frame = {.state = state, .path = path};
+    const sxml_call_target *target = state;
+    target->upcall(target, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_CREATE_DIRECTORY, &frame);
+    return frame.returned;
+}
+
+static sxml_status sxml_call_file_system_operations_create_temporary(void *state, const sxml_file_temporary_request *request, sxml_byte_view *created_path) {
+    sxml_file_system_operations_create_temporary_frame frame = {.state = state, .request = request, .created_path = created_path};
+    const sxml_call_target *target = state;
+    target->upcall(target, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_CREATE_TEMPORARY, &frame);
+    return frame.returned;
+}
+
+static sxml_status sxml_call_file_system_operations_describe(void *state, sxml_byte_view path, sxml_file_description *description) {
+    sxml_file_system_operations_describe_frame frame = {.state = state, .path = path, .description = description};
+    const sxml_call_target *target = state;
+    target->upcall(target, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_DESCRIBE, &frame);
+    return frame.returned;
+}
+
+static sxml_status sxml_call_file_system_operations_get_directory(void *state, sxml_file_directory_kind directory_kind, sxml_byte_view *path) {
+    sxml_file_system_operations_get_directory_frame frame = {.state = state, .directory_kind = directory_kind, .path = path};
+    const sxml_call_target *target = state;
+    target->upcall(target, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_GET_DIRECTORY, &frame);
+    return frame.returned;
+}
+
+static sxml_status sxml_call_file_system_operations_list(void *state, const sxml_file_list_request *request) {
+    sxml_file_system_operations_list_frame frame = {.state = state, .request = request};
+    const sxml_call_target *target = state;
+    target->upcall(target, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_LIST, &frame);
+    return frame.returned;
+}
+
+static sxml_status sxml_call_file_system_operations_move(void *state, const sxml_file_move_request *request) {
+    sxml_file_system_operations_move_frame frame = {.state = state, .request = request};
+    const sxml_call_target *target = state;
+    target->upcall(target, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_MOVE, &frame);
+    return frame.returned;
+}
+
+static sxml_status sxml_call_file_system_operations_read(void *state, const sxml_file_read_request *request) {
+    sxml_file_system_operations_read_frame frame = {.state = state, .request = request};
+    const sxml_call_target *target = state;
+    target->upcall(target, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_READ, &frame);
+    return frame.returned;
+}
+
+static sxml_status sxml_call_file_system_operations_remove(void *state, sxml_byte_view path) {
+    sxml_file_system_operations_remove_frame frame = {.state = state, .path = path};
+    const sxml_call_target *target = state;
+    target->upcall(target, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_REMOVE, &frame);
+    return frame.returned;
+}
+
+static sxml_status sxml_call_file_system_operations_write(void *state, const sxml_file_write_request *request) {
+    sxml_file_system_operations_write_frame frame = {.state = state, .request = request};
+    const sxml_call_target *target = state;
+    target->upcall(target, SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_WRITE, &frame);
+    return frame.returned;
+}
+
+static sxml_status sxml_call_output_stream_operations_write(void *state, sxml_byte_view bytes) {
+    sxml_output_stream_operations_write_frame frame = {.state = state, .bytes = bytes};
+    const sxml_call_target *target = state;
+    target->upcall(target, SXML_CALLBACK_OUTPUT_STREAM_OPERATIONS_WRITE, &frame);
+    return frame.returned;
+}
+
+static void sxml_call_resource_resolver_operations_release(void *state, const sxml_resource *resource) {
+    sxml_resource_resolver_operations_release_frame frame = {.state = state, .resource = resource};
+    const sxml_call_target *target = state;
+    target->upcall(target, SXML_CALLBACK_RESOURCE_RESOLVER_OPERATIONS_RELEASE, &frame);
+}
+
+static sxml_status sxml_call_resource_resolver_operations_resolve(void *state, const sxml_resource_request *request, sxml_resource *resource) {
+    sxml_resource_resolver_operations_resolve_frame frame = {.state = state, .request = request, .resource = resource};
+    const sxml_call_target *target = state;
+    target->upcall(target, SXML_CALLBACK_RESOURCE_RESOLVER_OPERATIONS_RESOLVE, &frame);
+    return frame.returned;
+}
+
+static sxml_status sxml_call_trace_sink_operations_receive(void *state, const sxml_trace_event *event) {
+    sxml_trace_sink_operations_receive_frame frame = {.state = state, .event = event};
+    const sxml_call_target *target = state;
+    target->upcall(target, SXML_CALLBACK_TRACE_SINK_OPERATIONS_RECEIVE, &frame);
+    return frame.returned;
+}
+
+static void sxml_call_xml_entity_resolver_operations_release(void *state, const sxml_xml_external_entity *entity) {
+    sxml_xml_entity_resolver_operations_release_frame frame = {.state = state, .entity = entity};
+    const sxml_call_target *target = state;
+    target->upcall(target, SXML_CALLBACK_XML_ENTITY_RESOLVER_OPERATIONS_RELEASE, &frame);
+}
+
+static sxml_status sxml_call_xml_entity_resolver_operations_resolve(void *state, const sxml_xml_external_entity_request *request, sxml_xml_external_entity *entity) {
+    sxml_xml_entity_resolver_operations_resolve_frame frame = {.state = state, .request = request, .entity = entity};
+    const sxml_call_target *target = state;
+    target->upcall(target, SXML_CALLBACK_XML_ENTITY_RESOLVER_OPERATIONS_RESOLVE, &frame);
+    return frame.returned;
+}
+
+static const sxml_allocator_operations sxml_call_allocator_operations = {
+    .allocate = sxml_call_allocator_operations_allocate,
+    .release = sxml_call_allocator_operations_release,
+};
+
+static const sxml_clock_operations sxml_call_clock_operations = {
+    .read = sxml_call_clock_operations_read,
+};
+
+static const sxml_file_system_operations sxml_call_file_system_operations = {
+    .describe = sxml_call_file_system_operations_describe,
+    .read = sxml_call_file_system_operations_read,
+    .write = sxml_call_file_system_operations_write,
+    .list = sxml_call_file_system_operations_list,
+    .create_directory = sxml_call_file_system_operations_create_directory,
+    .remove = sxml_call_file_system_operations_remove,
+    .move = sxml_call_file_system_operations_move,
+    .create_temporary = sxml_call_file_system_operations_create_temporary,
+    .get_directory = sxml_call_file_system_operations_get_directory,
+    .canonicalize = sxml_call_file_system_operations_canonicalize,
+};
+
+static const sxml_output_stream_operations sxml_call_output_stream_operations = {
+    .write = sxml_call_output_stream_operations_write,
+};
+
+static const sxml_resource_resolver_operations sxml_call_resource_resolver_operations = {
+    .resolve = sxml_call_resource_resolver_operations_resolve,
+    .release = sxml_call_resource_resolver_operations_release,
+};
+
+static const sxml_trace_sink_operations sxml_call_trace_sink_operations = {
+    .receive = sxml_call_trace_sink_operations_receive,
+};
+
+static const sxml_xml_entity_resolver_operations sxml_call_xml_entity_resolver_operations = {
+    .resolve = sxml_call_xml_entity_resolver_operations_resolve,
+    .release = sxml_call_xml_entity_resolver_operations_release,
+};
+
+static const void *const sxml_call_operations_tables[SXML_OPERATIONS_COUNT] = {
+    &sxml_call_allocator_operations,
+    &sxml_call_clock_operations,
+    &sxml_call_file_system_operations,
+    &sxml_call_output_stream_operations,
+    &sxml_call_resource_resolver_operations,
+    &sxml_call_trace_sink_operations,
+    &sxml_call_xml_entity_resolver_operations,
+};
+
+sxml_status sxml_call_operations(uint32_t operations, const void **table) {
+    if (operations >= SXML_OPERATIONS_COUNT || table == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    *table = sxml_call_operations_tables[operations];
+    return SXML_STATUS_OK;
+}
+

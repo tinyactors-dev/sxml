@@ -312,6 +312,181 @@ export const CORE_LAYOUT = {
       returned: 12,
     },
   },
+  sxml_allocator_operations_allocate_frame: {
+    size: 20,
+    alignment: 4,
+    offsets: {
+      state: 0,
+      request: 4,
+      memory: 12,
+      returned: 16,
+    },
+  },
+  sxml_allocator_operations_release_frame: {
+    size: 8,
+    alignment: 4,
+    offsets: {
+      state: 0,
+      memory: 4,
+    },
+  },
+  sxml_clock_operations_read_frame: {
+    size: 12,
+    alignment: 4,
+    offsets: {
+      state: 0,
+      reading: 4,
+      returned: 8,
+    },
+  },
+  sxml_file_system_operations_canonicalize_frame: {
+    size: 20,
+    alignment: 4,
+    offsets: {
+      state: 0,
+      path: 4,
+      canonical_path: 12,
+      returned: 16,
+    },
+  },
+  sxml_file_system_operations_create_directory_frame: {
+    size: 16,
+    alignment: 4,
+    offsets: {
+      state: 0,
+      path: 4,
+      returned: 12,
+    },
+  },
+  sxml_file_system_operations_create_temporary_frame: {
+    size: 16,
+    alignment: 4,
+    offsets: {
+      state: 0,
+      request: 4,
+      created_path: 8,
+      returned: 12,
+    },
+  },
+  sxml_file_system_operations_describe_frame: {
+    size: 20,
+    alignment: 4,
+    offsets: {
+      state: 0,
+      path: 4,
+      description: 12,
+      returned: 16,
+    },
+  },
+  sxml_file_system_operations_get_directory_frame: {
+    size: 16,
+    alignment: 4,
+    offsets: {
+      state: 0,
+      directory_kind: 4,
+      path: 8,
+      returned: 12,
+    },
+  },
+  sxml_file_system_operations_list_frame: {
+    size: 12,
+    alignment: 4,
+    offsets: {
+      state: 0,
+      request: 4,
+      returned: 8,
+    },
+  },
+  sxml_file_system_operations_move_frame: {
+    size: 12,
+    alignment: 4,
+    offsets: {
+      state: 0,
+      request: 4,
+      returned: 8,
+    },
+  },
+  sxml_file_system_operations_read_frame: {
+    size: 12,
+    alignment: 4,
+    offsets: {
+      state: 0,
+      request: 4,
+      returned: 8,
+    },
+  },
+  sxml_file_system_operations_remove_frame: {
+    size: 16,
+    alignment: 4,
+    offsets: {
+      state: 0,
+      path: 4,
+      returned: 12,
+    },
+  },
+  sxml_file_system_operations_write_frame: {
+    size: 12,
+    alignment: 4,
+    offsets: {
+      state: 0,
+      request: 4,
+      returned: 8,
+    },
+  },
+  sxml_output_stream_operations_write_frame: {
+    size: 16,
+    alignment: 4,
+    offsets: {
+      state: 0,
+      bytes: 4,
+      returned: 12,
+    },
+  },
+  sxml_resource_resolver_operations_release_frame: {
+    size: 8,
+    alignment: 4,
+    offsets: {
+      state: 0,
+      resource: 4,
+    },
+  },
+  sxml_resource_resolver_operations_resolve_frame: {
+    size: 16,
+    alignment: 4,
+    offsets: {
+      state: 0,
+      request: 4,
+      resource: 8,
+      returned: 12,
+    },
+  },
+  sxml_trace_sink_operations_receive_frame: {
+    size: 12,
+    alignment: 4,
+    offsets: {
+      state: 0,
+      event: 4,
+      returned: 8,
+    },
+  },
+  sxml_xml_entity_resolver_operations_release_frame: {
+    size: 8,
+    alignment: 4,
+    offsets: {
+      state: 0,
+      entity: 4,
+    },
+  },
+  sxml_xml_entity_resolver_operations_resolve_frame: {
+    size: 16,
+    alignment: 4,
+    offsets: {
+      state: 0,
+      request: 4,
+      entity: 8,
+      returned: 12,
+    },
+  },
   sxml_allocation_request: {
     size: 8,
     alignment: 4,

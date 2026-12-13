@@ -172,5 +172,192 @@ typedef struct sxml_xpath_expression_evaluate_frame {
  */
 SXML_NODISCARD SXML_EXPORT sxml_status sxml_call(uint32_t function, void *frame);
 
+/* The callbacks a binding gives core, by number. */
+enum {
+    SXML_CALLBACK_ALLOCATOR_OPERATIONS_ALLOCATE = 0,
+    SXML_CALLBACK_ALLOCATOR_OPERATIONS_RELEASE = 1,
+    SXML_CALLBACK_CLOCK_OPERATIONS_READ = 2,
+    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_CANONICALIZE = 3,
+    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_CREATE_DIRECTORY = 4,
+    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_CREATE_TEMPORARY = 5,
+    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_DESCRIBE = 6,
+    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_GET_DIRECTORY = 7,
+    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_LIST = 8,
+    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_MOVE = 9,
+    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_READ = 10,
+    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_REMOVE = 11,
+    SXML_CALLBACK_FILE_SYSTEM_OPERATIONS_WRITE = 12,
+    SXML_CALLBACK_OUTPUT_STREAM_OPERATIONS_WRITE = 13,
+    SXML_CALLBACK_RESOURCE_RESOLVER_OPERATIONS_RELEASE = 14,
+    SXML_CALLBACK_RESOURCE_RESOLVER_OPERATIONS_RESOLVE = 15,
+    SXML_CALLBACK_TRACE_SINK_OPERATIONS_RECEIVE = 16,
+    SXML_CALLBACK_XML_ENTITY_RESOLVER_OPERATIONS_RELEASE = 17,
+    SXML_CALLBACK_XML_ENTITY_RESOLVER_OPERATIONS_RESOLVE = 18,
+    SXML_CALLBACK_COUNT = 19
+};
+
+/* The operations tables sxml_call_operations gives, by number. */
+enum {
+    SXML_OPERATIONS_ALLOCATOR = 0,
+    SXML_OPERATIONS_CLOCK = 1,
+    SXML_OPERATIONS_FILE_SYSTEM = 2,
+    SXML_OPERATIONS_OUTPUT_STREAM = 3,
+    SXML_OPERATIONS_RESOURCE_RESOLVER = 4,
+    SXML_OPERATIONS_TRACE_SINK = 5,
+    SXML_OPERATIONS_XML_ENTITY_RESOLVER = 6,
+    SXML_OPERATIONS_COUNT = 7
+};
+
+/* One callback: the arguments in parameter order, then the value the
+   binding returns. */
+typedef struct sxml_allocator_operations_allocate_frame {
+    void *state;
+    sxml_allocation_request request;
+    void **memory;
+    sxml_status returned;
+} sxml_allocator_operations_allocate_frame;
+
+typedef struct sxml_allocator_operations_release_frame {
+    void *state;
+    void *memory;
+} sxml_allocator_operations_release_frame;
+
+typedef struct sxml_clock_operations_read_frame {
+    void *state;
+    sxml_clock_reading *reading;
+    sxml_status returned;
+} sxml_clock_operations_read_frame;
+
+typedef struct sxml_file_system_operations_canonicalize_frame {
+    void *state;
+    sxml_byte_view path;
+    sxml_byte_view *canonical_path;
+    sxml_status returned;
+} sxml_file_system_operations_canonicalize_frame;
+
+typedef struct sxml_file_system_operations_create_directory_frame {
+    void *state;
+    sxml_byte_view path;
+    sxml_status returned;
+} sxml_file_system_operations_create_directory_frame;
+
+typedef struct sxml_file_system_operations_create_temporary_frame {
+    void *state;
+    const sxml_file_temporary_request *request;
+    sxml_byte_view *created_path;
+    sxml_status returned;
+} sxml_file_system_operations_create_temporary_frame;
+
+typedef struct sxml_file_system_operations_describe_frame {
+    void *state;
+    sxml_byte_view path;
+    sxml_file_description *description;
+    sxml_status returned;
+} sxml_file_system_operations_describe_frame;
+
+typedef struct sxml_file_system_operations_get_directory_frame {
+    void *state;
+    sxml_file_directory_kind directory_kind;
+    sxml_byte_view *path;
+    sxml_status returned;
+} sxml_file_system_operations_get_directory_frame;
+
+typedef struct sxml_file_system_operations_list_frame {
+    void *state;
+    const sxml_file_list_request *request;
+    sxml_status returned;
+} sxml_file_system_operations_list_frame;
+
+typedef struct sxml_file_system_operations_move_frame {
+    void *state;
+    const sxml_file_move_request *request;
+    sxml_status returned;
+} sxml_file_system_operations_move_frame;
+
+typedef struct sxml_file_system_operations_read_frame {
+    void *state;
+    const sxml_file_read_request *request;
+    sxml_status returned;
+} sxml_file_system_operations_read_frame;
+
+typedef struct sxml_file_system_operations_remove_frame {
+    void *state;
+    sxml_byte_view path;
+    sxml_status returned;
+} sxml_file_system_operations_remove_frame;
+
+typedef struct sxml_file_system_operations_write_frame {
+    void *state;
+    const sxml_file_write_request *request;
+    sxml_status returned;
+} sxml_file_system_operations_write_frame;
+
+typedef struct sxml_output_stream_operations_write_frame {
+    void *state;
+    sxml_byte_view bytes;
+    sxml_status returned;
+} sxml_output_stream_operations_write_frame;
+
+typedef struct sxml_resource_resolver_operations_release_frame {
+    void *state;
+    const sxml_resource *resource;
+} sxml_resource_resolver_operations_release_frame;
+
+typedef struct sxml_resource_resolver_operations_resolve_frame {
+    void *state;
+    const sxml_resource_request *request;
+    sxml_resource *resource;
+    sxml_status returned;
+} sxml_resource_resolver_operations_resolve_frame;
+
+typedef struct sxml_trace_sink_operations_receive_frame {
+    void *state;
+    const sxml_trace_event *event;
+    sxml_status returned;
+} sxml_trace_sink_operations_receive_frame;
+
+typedef struct sxml_xml_entity_resolver_operations_release_frame {
+    void *state;
+    const sxml_xml_external_entity *entity;
+} sxml_xml_entity_resolver_operations_release_frame;
+
+typedef struct sxml_xml_entity_resolver_operations_resolve_frame {
+    void *state;
+    const sxml_xml_external_entity_request *request;
+    sxml_xml_external_entity *entity;
+    sxml_status returned;
+} sxml_xml_entity_resolver_operations_resolve_frame;
+
+typedef struct sxml_call_target sxml_call_target;
+
+/* Runs callback number callback on frame, a frame of that callback:
+   reads its arguments and writes the value it returns. */
+typedef void (*sxml_call_upcall)(const sxml_call_target *target, uint32_t callback,
+                                 void *frame);
+
+/*
+ * The state of an interface whose operations come from
+ * sxml_call_operations: how its callbacks reach the binding. The binding
+ * fills it and keeps it valid while core may call the interface. runtime
+ * and object are the binding’s, such as a JVM and a reference to
+ * the object that answers.
+ */
+struct sxml_call_target {
+    sxml_call_upcall upcall;
+    void *runtime;
+    void *object;
+};
+
+/*
+ * Writes to *table the operations table numbered operations, whose
+ * callbacks take an sxml_call_target as their state and run its upcall
+ * on a frame of the callback. A table’s other fields are zero: a binding
+ * that needs them, such as a file system’s separators, copies the
+ * table and fills them. Returns SXML_STATUS_INVALID_ARGUMENT for a
+ * number out of range.
+ */
+SXML_NODISCARD SXML_EXPORT sxml_status sxml_call_operations(uint32_t operations,
+                                                            const void **table);
+
 #endif
 

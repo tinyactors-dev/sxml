@@ -19,6 +19,37 @@ static bool call_function(uint32_t function, void *frame) {
     return sxml_call(function, frame) == SXML_STATUS_OK;
 }
 
+/* What a binding's output stream compares its writes with: the expected
+   text, how much of it came, and whether anything else came. */
+typedef struct expected_output {
+    sxml_byte_view text;
+    size_t matched_byte_count;
+    uint32_t write_count;
+    bool differs;
+} expected_output;
+
+/* An upcall as a binding writes one: answers the callbacks of its
+   target's object, an expected_output. */
+static void compare_output(const sxml_call_target *target, uint32_t callback, void *frame) {
+    expected_output *expected = target->object;
+    if (callback != SXML_CALLBACK_OUTPUT_STREAM_OPERATIONS_WRITE) {
+        expected->differs = true;
+        return;
+    }
+    sxml_output_stream_operations_write_frame *write = frame;
+    const size_t left = expected->text.byte_count - expected->matched_byte_count;
+    if (write->bytes.byte_count > left ||
+        (write->bytes.byte_count > 0 &&
+         memcmp(write->bytes.bytes, expected->text.bytes + expected->matched_byte_count,
+                write->bytes.byte_count) != 0)) {
+        expected->differs = true;
+    } else {
+        expected->matched_byte_count += write->bytes.byte_count;
+    }
+    expected->write_count++;
+    write->returned = SXML_STATUS_OK;
+}
+
 static void test_spike_path_runs_through_frames(sxml_test_state *state) {
     sxml_default_allocator_frame allocator = {0};
     SXML_TEST_REQUIRE(state, call_function(SXML_FUNCTION_DEFAULT_ALLOCATOR, &allocator));
@@ -84,6 +115,18 @@ static void test_spike_path_runs_through_frames(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, bytes.returned.byte_count == 2 &&
                                 memcmp(bytes.returned.bytes, "35", 2) == 0);
 
+    /* Again into a stream whose writes run the binding's upcall. */
+    const void *operations = NULL;
+    SXML_TEST_REQUIRE(state, sxml_call_operations(SXML_OPERATIONS_OUTPUT_STREAM, &operations) ==
+                                 SXML_STATUS_OK);
+    expected_output expected = {.text = TEXT("35")};
+    sxml_call_target target = {.upcall = compare_output, .object = &expected};
+    serialize.output_stream = (sxml_output_stream){.state = &target, .operations = operations};
+    SXML_TEST_REQUIRE(state, call_function(SXML_FUNCTION_SERIALIZE_SEQUENCE, &serialize));
+    SXML_TEST_EXPECT(state, serialize.returned == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, !expected.differs && expected.write_count > 0 &&
+                                expected.matched_byte_count == expected.text.byte_count);
+
     sxml_output_buffer_destroy_frame drop_buffer = {.output_buffer = buffer};
     SXML_TEST_EXPECT(state, call_function(SXML_FUNCTION_OUTPUT_BUFFER_DESTROY, &drop_buffer));
     sxml_sequence_release_frame drop_value = {.sequence = value};
@@ -101,6 +144,9 @@ static void test_call_refuses_an_unknown_function(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, sxml_call(SXML_FUNCTION_COUNT, &frame) ==
                                 SXML_STATUS_INVALID_ARGUMENT);
     SXML_TEST_EXPECT(state, sxml_call(SXML_FUNCTION_DEFAULT_ALLOCATOR, NULL) ==
+                                SXML_STATUS_INVALID_ARGUMENT);
+    const void *operations = NULL;
+    SXML_TEST_EXPECT(state, sxml_call_operations(SXML_OPERATIONS_COUNT, &operations) ==
                                 SXML_STATUS_INVALID_ARGUMENT);
 }
 
