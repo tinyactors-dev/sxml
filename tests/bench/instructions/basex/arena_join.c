@@ -6,7 +6,8 @@
 #include "arena_join.h"
 
 #include "hash_internal.h"
-#include "sxml_host_internal.h"
+#include "sxml/name.h"
+#include "sxml/tree.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,7 +28,7 @@ typedef struct {
 } counts;
 
 struct arena_join {
-    sxml_host_processor *host;
+    bench *host;
     sxml_node_reference root;
     sxml_name_identifier site;
     sxml_name_identifier auctions;
@@ -232,13 +233,12 @@ static sxml_name_identifier name(sxml_name_pool *pool, sxml_byte_view text) {
     return id;
 }
 
-arena_join *arena_join_create(const sxml_host_value *document) {
+arena_join *arena_join_create(bench *run, sxml_sequence document) {
     arena_join *join = malloc(sizeof(*join));
     check(join != NULL, "cannot allocate join");
-    sxml_name_pool *pool = sxml_item_heap_get_name_pool(
-        sxml_processor_get_item_heap(document->owner->processor));
+    sxml_name_pool *pool = run->names;
     *join = (arena_join){
-        .host = document->owner,
+        .host = run,
         .site = name(pool, SXML_BYTE_VIEW_FROM_LITERAL("site")),
         .auctions = name(pool, SXML_BYTE_VIEW_FROM_LITERAL("closed_auctions")),
         .auction = name(pool, SXML_BYTE_VIEW_FROM_LITERAL("closed_auction")),
@@ -253,7 +253,7 @@ arena_join *arena_join_create(const sxml_host_value *document) {
         .price = name(pool, SXML_BYTE_VIEW_FROM_LITERAL("price")),
         .itemref = name(pool, SXML_BYTE_VIEW_FROM_LITERAL("itemref")),
     };
-    check(sxml_item_get_node(document->sequence.content, &join->root) == SXML_STATUS_OK,
+    check(sxml_item_get_node(document.content, &join->root) == SXML_STATUS_OK,
           "expected one XML document");
     return join;
 }
@@ -313,9 +313,9 @@ static sxml_byte_view project_field(sxml_node_reference row, sxml_name_identifie
     return value;
 }
 
-static sxml_host_value *finish_report(arena_join *join, report *output) {
-    sxml_host_value *value = sxml_host_string(
-        join->host, &(sxml_byte_view){.bytes = output->bytes, .byte_count = output->length});
+static sxml_sequence finish_report(arena_join *join, report *output) {
+    const sxml_sequence value = bench_string(
+        join->host, (sxml_byte_view){.bytes = output->bytes, .byte_count = output->length});
     free(output->bytes);
     return value;
 }
@@ -343,7 +343,7 @@ static int compare_groups(const void *left, const void *right) {
     return (first.byte_count > second.byte_count) - (first.byte_count < second.byte_count);
 }
 
-static sxml_host_value *group_report(arena_join *join, bool keeps_members) {
+static sxml_sequence group_report(arena_join *join, bool keeps_members) {
     counts table = {0};
     grow_counts(&table);
     children sites = children_of(join->root);
@@ -420,7 +420,7 @@ static bool passes_price(sxml_byte_view price) {
     return integer_part >= 100;
 }
 
-static sxml_host_value *extract_report(arena_join *join, bool projects_eagerly) {
+static sxml_sequence extract_report(arena_join *join, bool projects_eagerly) {
     report output = {0};
     children sites = children_of(join->root);
     sxml_node_reference site, section, auction;
@@ -453,7 +453,7 @@ static sxml_host_value *extract_report(arena_join *join, bool projects_eagerly) 
     return finish_report(join, &output);
 }
 
-sxml_host_value *arena_join_evaluate(arena_join *join, arena_join_mode mode) {
+sxml_sequence arena_join_evaluate(arena_join *join, arena_join_mode mode) {
     if (mode == ARENA_GROUP_COUNTS || mode == ARENA_GROUP_ITEMS) {
         return group_report(join, mode == ARENA_GROUP_ITEMS);
     }

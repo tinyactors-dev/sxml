@@ -1,12 +1,12 @@
 #include "cast_internal.h"
-#include "sxml_host_internal.h"
+#include "bench.h"
+#include "sxml/name.h"
+#include "sxml/tree.h"
 
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <valgrind/callgrind.h>
-
-#define TEXT(value) ((sxml_byte_view)SXML_BYTE_VIEW_INITIALIZER(value))
 
 typedef struct audit_control {
     sxml_item_heap *heap;
@@ -98,18 +98,18 @@ static uint64_t audit(const audit_control *run, sxml_node_reference node,
     return bytes;
 }
 
-void measure_xml_control(sxml_host_processor *host, sxml_host_value *document,
+void measure_xml_control(bench *host, sxml_sequence document,
                           bool use_attribute_text, unsigned repeats) {
-    const sxml_name_pool *pool = sxml_processor_get_name_pool(host->processor);
+    const sxml_name_pool *pool = host->names;
     const audit_control run = {
-        .heap = sxml_processor_get_item_heap(host->processor),
+        .heap = host->heap,
         .node = find_name(pool, TEXT("n")),
         .policy = find_name(pool, TEXT("policy")),
         .bytes = find_name(pool, TEXT("bytes")),
         .use_attribute_text = use_attribute_text,
     };
     sxml_node_reference root;
-    require(sxml_item_get_node(document->sequence.content, &root) == SXML_STATUS_OK,
+    require(sxml_item_get_node(document.content, &root) == SXML_STATUS_OK,
             "find the document node");
     const sxml_node_description document_node = describe(root);
     require(document_node.has_children, "find the root element");

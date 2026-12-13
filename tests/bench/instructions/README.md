@@ -1,6 +1,6 @@
 # Native instruction counts
 
-This C driver uses the native sxml host API and Callgrind’s `Ir` event
+This C driver calls sxml’s public C API and counts Callgrind’s `Ir` event
 (executed instruction references). Each count covers three evaluations,
 including release of the returned values. It excludes fixture generation,
 input parsing, adjacency construction, compilation, one warm-up evaluation,

@@ -1,4 +1,5 @@
 #include "arena_join.h"
+#include "sxml/xquery.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -6,16 +7,8 @@
 #include <string.h>
 #include <valgrind/callgrind.h>
 
-static void fail(const sxml_host_processor *host, const char *description) {
-    fprintf(stderr, "%s\n", description);
-    if (host != NULL) {
-        const sxml_host_error *error = sxml_host_error_of(host);
-        if (error->description.byte_count != 0) {
-            fprintf(stderr, "%.*s\n", (int)error->description.byte_count,
-                    error->description.bytes);
-        }
-    }
-    exit(EXIT_FAILURE);
+static void fail(const bench *host, const char *description) {
+    bench_fail(host, description);
 }
 
 static sxml_byte_view read_file(const char *path) {
@@ -44,15 +37,39 @@ typedef struct evaluation_settings {
     bool prepares_only;
 } evaluation_settings;
 
-static void run_query(sxml_host_processor *host, sxml_host_value *document, const char *path,
+/* One query over one document: through the arena join when there is one. */
+typedef struct query_run {
+    bench *host;
+    const sxml_xquery_query *query;
+    sxml_xquery_evaluation_request request;
+    arena_join *join;
+    arena_join_mode evaluation_mode;
+} query_run;
+
+static sxml_sequence evaluate(const query_run *run, const char *description) {
+    if (run->join != NULL) {
+        return arena_join_evaluate(run->join, run->evaluation_mode);
+    }
+    sxml_sequence value;
+    if (sxml_xquery_query_evaluate(run->query, &run->request, &value) != SXML_STATUS_OK) {
+        fail(run->host, description);
+    }
+    return value;
+}
+
+static void run_query(bench *host, sxml_sequence document, const char *path,
                       FILE *destination, evaluation_settings settings) {
     const sxml_byte_view query_text = read_file(path);
     if (settings.prepares_only) {
         CALLGRIND_START_INSTRUMENTATION;
         CALLGRIND_TOGGLE_COLLECT;
     }
-    sxml_host_query *query = sxml_host_query_compile(
-        host, &(sxml_host_query_compile_request){.query_text = query_text});
+    sxml_xquery_query *query = NULL;
+    const sxml_status compiled = sxml_xquery_query_create(
+        host->allocator,
+        &(sxml_xquery_query_configuration){
+            .processor = host->processor, .expression_text = query_text, .error_record = &host->error},
+        &query);
     if (settings.prepares_only) {
         CALLGRIND_TOGGLE_COLLECT;
         if (settings.dump_stats) {
@@ -60,61 +77,50 @@ static void run_query(sxml_host_processor *host, sxml_host_value *document, cons
         }
         CALLGRIND_STOP_INSTRUMENTATION;
     }
-    if (query == NULL) {
+    if (compiled != SXML_STATUS_OK) {
         fail(host, "Could not compile query");
     }
     if (settings.prepares_only) {
         if (fputs("prepared", destination) < 0) {
             fail(NULL, "Could not write result");
         }
-        sxml_host_query_destroy(query);
+        sxml_xquery_query_destroy(query);
         free((void *)query_text.bytes);
         return;
     }
-    arena_join *join = settings.use_arena ? arena_join_create(document) : NULL;
-    sxml_host_query_evaluate_request request = {.context_value = document};
+    const query_run run = {
+        .host = host,
+        .query = query,
+        .request = {.dynamic_context = {.has_context_value = true, .context_value = document},
+                    .error_record = &host->error},
+        .join = settings.use_arena ? arena_join_create(host, document) : NULL,
+        .evaluation_mode = settings.evaluation_mode};
     for (unsigned long repeat = 0; repeat < settings.warmup_count; repeat += 1) {
-        sxml_host_value *warmup =
-            join == NULL ? sxml_host_query_evaluate(query, &request)
-                         : arena_join_evaluate(join, settings.evaluation_mode);
-        if (warmup == NULL) {
-            fail(host, "Warm-up query failed");
-        }
-        sxml_host_value_release(warmup);
+        sxml_sequence_release(evaluate(&run, "Warm-up query failed"));
     }
     CALLGRIND_START_INSTRUMENTATION;
     CALLGRIND_TOGGLE_COLLECT;
     for (unsigned repeat = 0; repeat < settings.evaluations; ++repeat) {
-        sxml_host_value *value =
-            join == NULL ? sxml_host_query_evaluate(query, &request)
-                         : arena_join_evaluate(join, settings.evaluation_mode);
-        if (value == NULL) {
-            fail(host, "Query failed");
-        }
-        sxml_host_value_release(value);
+        sxml_sequence_release(evaluate(&run, "Query failed"));
     }
     CALLGRIND_TOGGLE_COLLECT;
     if (settings.dump_stats) {
         CALLGRIND_DUMP_STATS;
     }
     CALLGRIND_STOP_INSTRUMENTATION;
-    sxml_host_value *result =
-        join == NULL ? sxml_host_query_evaluate(query, &request)
-                     : arena_join_evaluate(join, settings.evaluation_mode);
-    if (result == NULL || sxml_host_query_serialize(query, result) != SXML_STATUS_OK) {
-        fail(host, "Could not serialize result");
-    }
-    const sxml_byte_view output = *sxml_host_output_of(host);
+    const sxml_sequence result = evaluate(&run, "Could not serialize result");
+    const sxml_byte_view output =
+        bench_serialize(host, result, sxml_xquery_query_get_serialization_parameters(query));
     if (fwrite(output.bytes, 1, output.byte_count, destination) != output.byte_count) {
         fail(NULL, "Could not write result");
     }
-    sxml_host_value_release(result);
-    arena_join_destroy(join);
-    sxml_host_query_destroy(query);
+    sxml_sequence_release(result);
+    arena_join_destroy(run.join);
+    sxml_xquery_query_destroy(query);
     free((void *)query_text.bytes);
 }
 
-static void run_batch(sxml_host_processor *host, sxml_host_value *document, const char *path,
+static void run_batch(bench *host, sxml_sequence document, const char *path,
                       evaluation_settings settings) {
     const sxml_byte_view contents = read_file(path);
     char *line = (char *)contents.bytes;
@@ -216,27 +222,34 @@ int main(int argc, char **argv) {
             fail(NULL, "SXML_BENCH_MAX_STEPS must be an unsigned integer");
         }
     }
-    sxml_host_processor *host = sxml_host_processor_create(
-        &(sxml_host_processor_configuration){.feature_mask = UINT32_MAX,
-                                             .maximum_evaluation_step_count = maximum_steps});
-    if (host == NULL) {
-        fail(NULL, "Could not create XQuery processor");
-    }
-    sxml_host_value *document;
+    bench run;
+    bench_create(&run, (bench_configuration){.maximum_evaluation_step_count = maximum_steps});
+    bench *host = &run;
+    sxml_sequence document;
     if (context_is_query) {
-        sxml_host_query *setup = sxml_host_query_compile(
-            host, &(sxml_host_query_compile_request){.query_text = input});
-        if (setup == NULL) {
+        sxml_xquery_query *setup = NULL;
+        if (sxml_xquery_query_create(
+                host->allocator,
+                &(sxml_xquery_query_configuration){
+                    .processor = host->processor, .expression_text = input, .error_record = &host->error},
+                &setup) != SXML_STATUS_OK) {
             fail(host, "Could not compile context query");
         }
-        document = sxml_host_query_evaluate(setup, &(sxml_host_query_evaluate_request){0});
-        sxml_host_query_destroy(setup);
+        const sxml_status status = sxml_xquery_query_evaluate(
+            setup, &(sxml_xquery_evaluation_request){.error_record = &host->error}, &document);
+        sxml_xquery_query_destroy(setup);
+        if (status != SXML_STATUS_OK) {
+            fail(host, "Could not create context item");
+        }
     } else {
         if (measures_load) {
             CALLGRIND_START_INSTRUMENTATION;
             CALLGRIND_TOGGLE_COLLECT;
         }
-        document = sxml_host_parse(host, &(sxml_host_parse_request){.input = input});
+        sxml_item node;
+        const sxml_status status = sxml_processor_parse_document(
+            host->processor,
+            &(sxml_xml_parse_request){.input = input, .diagnostic = &host->error.diagnostic}, &node);
         if (measures_load) {
             CALLGRIND_TOGGLE_COLLECT;
             if (batch_costs) {
@@ -244,13 +257,14 @@ int main(int argc, char **argv) {
             }
             CALLGRIND_STOP_INSTRUMENTATION;
         }
-    }
-    if (document == NULL) {
-        fail(host, "Could not create context item");
+        if (status != SXML_STATUS_OK) {
+            fail(host, "Could not create context item");
+        }
+        document = sxml_sequence_from_item(node);
     }
     if (loads_only) {
-        sxml_host_value_release(document);
-        if (sxml_host_processor_destroy(host) != 0) {
+        sxml_sequence_release(document);
+        if (bench_destroy(host) != 0) {
             fail(NULL, "Processor leaked allocations");
         }
         free((void *)input.bytes);
@@ -264,8 +278,8 @@ int main(int argc, char **argv) {
     } else {
         run_query(host, document, argv[1], stdout, settings);
     }
-    sxml_host_value_release(document);
-    if (sxml_host_processor_destroy(host) != 0) {
+    sxml_sequence_release(document);
+    if (bench_destroy(host) != 0) {
         fail(NULL, "Processor leaked allocations");
     }
     free((void *)input.bytes);

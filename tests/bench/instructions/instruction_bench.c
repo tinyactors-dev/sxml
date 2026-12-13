@@ -1,5 +1,7 @@
-#include "sxml_host.h"
+#include "bench.h"
 #include "sxml/schema.h"
+#include "sxml/xpath.h"
+#include "sxml/xquery.h"
 #include "sxml/xslt.h"
 
 #include <inttypes.h>
@@ -10,13 +12,11 @@
 #include <string.h>
 #include <valgrind/callgrind.h>
 
-#define TEXT(value) ((sxml_byte_view)SXML_BYTE_VIEW_INITIALIZER(value))
-
 enum { NODE_COUNT = 4095, CHAIN_NODE_COUNT = 511 };
 
-void measure_graph_control(sxml_host_processor *host, sxml_host_value *edges,
+void measure_graph_control(bench *host, sxml_sequence edges,
                            const char *mode, unsigned repeats, uint64_t expected);
-void measure_xml_control(sxml_host_processor *host, sxml_host_value *document,
+void measure_xml_control(bench *host, sxml_sequence document,
                           bool use_attribute_text, unsigned repeats);
 
 static bool graph_control(const char *workload) {
@@ -81,19 +81,6 @@ static const char schema_text[] =
     "  </xs:complexType></xs:element>"
     " </xs:sequence></xs:complexType></xs:element>"
     "</xs:schema>";
-
-static void fail(sxml_host_processor *processor, const char *description) {
-    fprintf(stderr, "%s", description);
-    if (processor != NULL) {
-        const sxml_host_error *error = sxml_host_error_of(processor);
-        if (error->description.byte_count != 0) {
-            fprintf(stderr, ": %.*s", (int)error->description.byte_count,
-                    error->description.bytes);
-        }
-    }
-    fputc('\n', stderr);
-    exit(EXIT_FAILURE);
-}
 
 static void tree_node(FILE *file, unsigned position, unsigned level, unsigned *next_id) {
     if (position > NODE_COUNT) {
@@ -161,10 +148,10 @@ static void inventory(FILE *file) {
     fputs("</inventory>", file);
 }
 
-static sxml_host_value *input(sxml_host_processor *processor, const char *workload, bool chain) {
+static sxml_sequence input(bench *run, const char *workload, bool chain) {
     FILE *file = tmpfile();
     if (file == NULL) {
-        fail(NULL, "Could not open fixture stream");
+        bench_fail(NULL, "Could not open fixture stream");
     }
     if (strcmp(workload, "graph") == 0 || graph_control(workload)) {
         graph_nodes(file, chain);
@@ -176,37 +163,48 @@ static sxml_host_value *input(sxml_host_processor *processor, const char *worklo
     }
     const long length = ftell(file);
     if (length <= 0 || fseek(file, 0, SEEK_SET) != 0) {
-        fail(NULL, "Could not rewind fixture stream");
+        bench_fail(NULL, "Could not rewind fixture stream");
     }
     uint8_t *bytes = malloc((size_t)length);
     if (bytes == NULL || fread(bytes, 1, (size_t)length, file) != (size_t)length) {
-        fail(NULL, "Could not read fixture stream");
+        bench_fail(NULL, "Could not read fixture stream");
     }
     fclose(file);
-    sxml_host_value *document = sxml_host_parse(
-        processor, &(sxml_host_parse_request){.input = {.bytes = bytes, .byte_count = (size_t)length}});
+    sxml_item document;
+    const sxml_status status = sxml_processor_parse_document(
+        run->processor,
+        &(sxml_xml_parse_request){.input = {.bytes = bytes, .byte_count = (size_t)length},
+                                  .diagnostic = &run->error.diagnostic},
+        &document);
     free(bytes);
-    if (document == NULL) {
-        fail(processor, "Could not parse fixture");
-    }
-    return document;
+    bench_check(run, status, "Could not parse fixture");
+    return sxml_sequence_from_item(document);
 }
 
-static sxml_host_query *compile(sxml_host_processor *processor, sxml_byte_view source) {
-    sxml_host_query *query = sxml_host_query_compile(
-        processor, &(sxml_host_query_compile_request){.query_text = source});
-    if (query == NULL) {
-        fail(processor, "Could not compile query");
-    }
+static sxml_xquery_query *compile(bench *run, sxml_byte_view source) {
+    sxml_xquery_query *query = NULL;
+    bench_check(run,
+                sxml_xquery_query_create(
+                    run->allocator,
+                    &(sxml_xquery_query_configuration){.processor = run->processor,
+                                                       .expression_text = source,
+                                                       .error_record = &run->error},
+                    &query),
+                "Could not compile query");
     return query;
 }
 
-static void verify(sxml_host_processor *processor, sxml_host_query *query,
-                   sxml_host_value *value, const char *expected) {
-    if (value == NULL || sxml_host_query_serialize(query, value) != SXML_STATUS_OK) {
-        fail(processor, "Could not check result");
-    }
-    const sxml_byte_view output = *sxml_host_output_of(processor);
+static sxml_sequence evaluate(bench *run, const sxml_xquery_query *query,
+                              const sxml_xquery_evaluation_request *request) {
+    sxml_sequence result;
+    bench_check(run, sxml_xquery_query_evaluate(query, request, &result), "Query failed");
+    return result;
+}
+
+static void verify(bench *run, const sxml_xquery_query *query, sxml_sequence value,
+                   const char *expected) {
+    const sxml_byte_view output =
+        bench_serialize(run, value, sxml_xquery_query_get_serialization_parameters(query));
     if (output.byte_count != strlen(expected) ||
         memcmp(output.bytes, expected, output.byte_count) != 0) {
         fprintf(stderr, "Expected %s, got %.*s\n", expected, (int)output.byte_count, output.bytes);
@@ -214,148 +212,194 @@ static void verify(sxml_host_processor *processor, sxml_host_query *query,
     }
 }
 
-static sxml_host_value *make_adjacency(sxml_host_processor *processor,
-                                       sxml_host_value *document) {
-    sxml_host_query *build = compile(processor, TEXT(adjacency));
-    sxml_host_value *edges = sxml_host_query_evaluate(
-        build, &(sxml_host_query_evaluate_request){.context_value = document});
-    if (edges == NULL) {
-        fail(processor, "Could not construct adjacency array");
-    }
-    sxml_host_query_destroy(build);
+static sxml_sequence make_adjacency(bench *run, sxml_sequence document) {
+    sxml_xquery_query *build = compile(run, TEXT(adjacency));
+    const sxml_sequence edges = evaluate(
+        run, build,
+        &(sxml_xquery_evaluation_request){
+            .dynamic_context = {.has_context_value = true, .context_value = document},
+            .error_record = &run->error});
+    sxml_xquery_query_destroy(build);
     return edges;
 }
 
-static void measure_query(sxml_host_processor *processor, sxml_host_value *document,
-                          unsigned repeats, bool use_graph, uint64_t checksum) {
-    sxml_host_query *query = compile(processor, use_graph ? TEXT(graph) : TEXT(audit));
-    sxml_host_query_evaluate_request request = {.context_value = document};
-    sxml_host_value *edges = NULL;
-    sxml_host_binding binding = {.name.local_name = TEXT("graph")};
+static void measure_query(bench *run, sxml_sequence document, unsigned repeats, bool use_graph,
+                          uint64_t checksum) {
+    sxml_xquery_query *query = compile(run, use_graph ? TEXT(graph) : TEXT(audit));
+    sxml_xquery_evaluation_request request = {
+        .dynamic_context = {.has_context_value = true, .context_value = document},
+        .error_record = &run->error};
+    sxml_sequence edges = sxml_sequence_empty();
+    sxml_variable_binding binding = {.variable_name = bench_name(run, TEXT("graph"))};
     if (use_graph) {
-        edges = make_adjacency(processor, document);
+        edges = make_adjacency(run, document);
         binding.value = edges;
-        request = (sxml_host_query_evaluate_request){
-            .variables = {.bindings = &binding, .binding_count = 1}};
+        request = (sxml_xquery_evaluation_request){
+            .dynamic_context = {.variable_bindings = {.variable_bindings = &binding,
+                                                      .variable_binding_count = 1}},
+            .error_record = &run->error};
     }
     char expected[32];
     snprintf(expected, sizeof expected, "%" PRIu64, checksum);
-    sxml_host_value *value = sxml_host_query_evaluate(query, &request);
-    verify(processor, query, value, expected);
-    sxml_host_value_release(value);
+    sxml_sequence value = evaluate(run, query, &request);
+    verify(run, query, value, expected);
+    sxml_sequence_release(value);
     CALLGRIND_TOGGLE_COLLECT;
     for (unsigned i = 0; i < repeats; ++i) {
-        value = sxml_host_query_evaluate(query, &request);
-        if (value == NULL) {
-            fail(processor, "Query failed");
-        }
-        sxml_host_value_release(value);
+        value = evaluate(run, query, &request);
+        sxml_sequence_release(value);
     }
     CALLGRIND_TOGGLE_COLLECT;
-    sxml_host_value_release(edges);
-    sxml_host_query_destroy(query);
+    sxml_sequence_release(edges);
+    sxml_xquery_query_destroy(query);
     printf("checksum %s\n", expected);
 }
 
-static void measure_xpath(sxml_host_processor *processor, sxml_host_value *document,
-                          unsigned repeats) {
-    sxml_host_expression *query = sxml_host_compile(
-        processor, &(sxml_host_compile_request){
-            .expression_text = TEXT("sum(/inventory/entry/@units ! (. cast as xs:integer))")});
-    if (query == NULL) {
-        fail(processor, "Could not compile inventory query");
-    }
-    sxml_host_evaluate_request request = {.context_value = document};
-    sxml_host_value *value = sxml_host_evaluate(query, &request);
-    if (value == NULL || sxml_host_serialize(
-            processor, &(sxml_host_serialize_request){.value = value}) != SXML_STATUS_OK) {
-        fail(processor, "Could not evaluate inventory query");
-    }
+static void measure_xpath(bench *run, sxml_sequence document, unsigned repeats) {
+    sxml_xpath_expression *query = NULL;
+    bench_check(run,
+                sxml_xpath_expression_create(
+                    run->allocator,
+                    &(sxml_xpath_expression_configuration){
+                        .processor = run->processor,
+                        .expression_text =
+                            TEXT("sum(/inventory/entry/@units ! (. cast as xs:integer))"),
+                        .error_record = &run->error},
+                    &query),
+                "Could not compile inventory query");
+    const sxml_xpath_evaluation_request request = {
+        .dynamic_context = {.has_context_value = true, .context_value = document},
+        .error_record = &run->error};
+    sxml_sequence value;
+    bench_check(run, sxml_xpath_expression_evaluate(query, &request, &value),
+                "Could not evaluate inventory query");
     char expected[32];
     const uint64_t total = (uint64_t)NODE_COUNT * (NODE_COUNT + 11) / 2;
     snprintf(expected, sizeof expected, "%" PRIu64, total);
-    const sxml_byte_view output = *sxml_host_output_of(processor);
+    const sxml_byte_view output = bench_serialize(
+        run, value,
+        (sxml_serialization_parameters){.serialization_method = SXML_SERIALIZATION_METHOD_ADAPTIVE});
     if (output.byte_count != strlen(expected) || memcmp(output.bytes, expected, output.byte_count) != 0) {
-        fail(processor, "Unexpected inventory total");
+        bench_fail(run, "Unexpected inventory total");
     }
-    sxml_host_value_release(value);
+    sxml_sequence_release(value);
     CALLGRIND_TOGGLE_COLLECT;
     for (unsigned i = 0; i < repeats; ++i) {
-        value = sxml_host_evaluate(query, &request);
-        if (value == NULL) {
-            fail(processor, "Inventory query failed");
-        }
-        sxml_host_value_release(value);
+        bench_check(run, sxml_xpath_expression_evaluate(query, &request, &value),
+                    "Inventory query failed");
+        sxml_sequence_release(value);
     }
     CALLGRIND_TOGGLE_COLLECT;
-    sxml_host_expression_destroy(query);
+    sxml_xpath_expression_destroy(query);
     printf("checksum %s\n", expected);
 }
 
-static void measure_xslt(sxml_host_processor *processor, sxml_host_value *document,
-                         unsigned repeats) {
-    sxml_host_stylesheet *sheet = sxml_host_stylesheet_compile(
-        processor, &(sxml_host_stylesheet_compile_request){.stylesheet_text = TEXT(stylesheet)});
-    if (sheet == NULL) {
-        fail(processor, "Could not compile stylesheet");
-    }
-    sxml_host_transform_request request = {
-        .global_context_item = document, .selects_unnamed_mode = 1,
+static void measure_xslt(bench *run, sxml_sequence document, unsigned repeats) {
+    sxml_xslt_stylesheet *sheet = NULL;
+    bench_check(run,
+                sxml_xslt_stylesheet_create(
+                    run->allocator,
+                    &(sxml_xslt_stylesheet_configuration){
+                        .processor = run->processor,
+                        .principal_module_text = TEXT(stylesheet),
+                        .principal_module_source = SXML_XSLT_PRINCIPAL_MODULE_SOURCE_TEXT,
+                        .error_record = &run->error},
+                    &sheet),
+                "Could not compile stylesheet");
+    sxml_xslt_output_definition definition;
+    bench_check(run,
+                sxml_xslt_stylesheet_get_output_definition(sheet, (sxml_name_identifier){0},
+                                                           &definition),
+                "Could not read the output definition");
+    sxml_xslt_result_document_collector *collector = NULL;
+    bench_check(run,
+                sxml_xslt_result_document_collector_create(
+                    run->allocator,
+                    &(sxml_xslt_result_document_collector_configuration){
+                        .allocator = run->allocator,
+                        .result_delivery = SXML_XSLT_RESULT_DELIVERY_RAW},
+                    &collector),
+                "Could not create the result document collector");
+    const sxml_xslt_transformation_request request = {
+        .dynamic_context = {.has_context_value = true, .context_value = document},
+        .output_definition = &definition,
+        .output_stream = sxml_output_buffer_as_output_stream(run->output),
+        .result_document_handler = sxml_xslt_result_document_collector_as_handler(collector),
+        .error_record = &run->error,
         .invocation_kind = SXML_XSLT_INVOCATION_KIND_APPLY_TEMPLATES,
         .result_delivery = SXML_XSLT_RESULT_DELIVERY_RAW,
+        .selects_unnamed_mode = true,
     };
-    sxml_host_value *value = sxml_host_stylesheet_transform(sheet, &request);
-    if (value == NULL) {
-        fail(processor, "Could not transform fixture");
-    }
-    sxml_host_query *check = compile(processor, TEXT(
+    sxml_sequence value;
+    bench_check(run, sxml_xslt_stylesheet_transform(sheet, &request, &value),
+                "Could not transform fixture");
+    sxml_xquery_query *check = compile(run, TEXT(
         "string-join((count(.//directory), count(.//file), sum(.//file/@bytes ! xs:integer(.)),"
         " count(.//file[@access = 'allow']), count(.//file[@access = 'deny'])), ',')"));
-    sxml_host_value *checksum = sxml_host_query_evaluate(
-        check, &(sxml_host_query_evaluate_request){.context_value = value});
+    const sxml_sequence checksum = evaluate(
+        run, check,
+        &(sxml_xquery_evaluation_request){
+            .dynamic_context = {.has_context_value = true, .context_value = value},
+            .error_record = &run->error});
     const char *expected = "2047,2048,4168704,81,116";
-    verify(processor, check, checksum, expected);
-    sxml_host_value_release(checksum);
-    sxml_host_value_release(value);
-    sxml_host_query_destroy(check);
+    verify(run, check, checksum, expected);
+    sxml_sequence_release(checksum);
+    sxml_sequence_release(value);
+    sxml_xquery_query_destroy(check);
     CALLGRIND_TOGGLE_COLLECT;
     for (unsigned i = 0; i < repeats; ++i) {
-        value = sxml_host_stylesheet_transform(sheet, &request);
-        if (value == NULL) {
-            fail(processor, "Transform failed");
-        }
-        sxml_host_value_release(value);
+        bench_check(run, sxml_xslt_stylesheet_transform(sheet, &request, &value), "Transform failed");
+        sxml_sequence_release(value);
     }
     CALLGRIND_TOGGLE_COLLECT;
-    sxml_host_stylesheet_destroy(sheet);
+    sxml_xslt_result_document_collector_destroy(collector);
+    sxml_xslt_stylesheet_destroy(sheet);
     printf("checksum %s\n", expected);
 }
 
-static void measure_xsd(sxml_host_processor *processor, sxml_host_value *document,
-                        unsigned repeats) {
-    const sxml_host_schema_document definition = {.text = TEXT(schema_text)};
-    sxml_host_schema *schema = sxml_host_schema_create(processor);
-    if (schema == NULL || sxml_host_schema_compile(
-            schema, &(sxml_host_schema_compile_request){
-                        .documents = &definition, .document_count = 1}) != SXML_STATUS_OK) {
-        fail(processor, "Could not compile assertion schema");
+static sxml_sequence validate(bench *run, const sxml_schema *schema, sxml_item node) {
+    sxml_validation_outcome outcome = {0};
+    sxml_item validated;
+    bench_check(run,
+                sxml_schema_validate_node(
+                    schema,
+                    &(sxml_schema_validation_request){.node = node,
+                                                      .validation_mode = SXML_VALIDATION_MODE_STRICT,
+                                                      .error_record = &run->error,
+                                                      .outcome = &outcome},
+                    &validated),
+                "Validation failed");
+    const sxml_sequence value = sxml_sequence_from_item(validated);
+    if (outcome.validity != SXML_VALIDITY_VALID) {
+        bench_fail(run, "Assertion fixture failed validation");
     }
-    sxml_host_validate_request request = {.node = document, .validation_mode = SXML_VALIDATION_MODE_STRICT};
-    sxml_host_value *value = sxml_host_schema_validate(schema, &request);
-    if (value == NULL || request.validity != SXML_VALIDITY_VALID) {
-        fail(processor, "Assertion fixture failed validation");
-    }
-    sxml_host_value_release(value);
+    return value;
+}
+
+static void measure_xsd(bench *run, sxml_sequence document, unsigned repeats) {
+    const sxml_schema_document definition = {.document_source = SXML_SCHEMA_DOCUMENT_SOURCE_TEXT,
+                                             .document_text = TEXT(schema_text)};
+    sxml_schema *schema = NULL;
+    bench_check(run,
+                sxml_schema_create(
+                    run->allocator,
+                    &(sxml_schema_configuration){
+                        .processor = run->processor,
+                        .schema_documents = {.schema_documents = &definition,
+                                             .schema_document_count = 1},
+                        .error_record = &run->error},
+                    &schema),
+                "Could not compile assertion schema");
+    sxml_item node;
+    bench_check(run, sxml_sequence_get_item(document, (sxml_item_request){0}, &node),
+                "Could not read the fixture");
+    sxml_sequence_release(validate(run, schema, node));
     CALLGRIND_TOGGLE_COLLECT;
     for (unsigned i = 0; i < repeats; ++i) {
-        value = sxml_host_schema_validate(schema, &request);
-        if (value == NULL || request.validity != SXML_VALIDITY_VALID) {
-            fail(processor, "Validation failed");
-        }
-        sxml_host_value_release(value);
+        sxml_sequence_release(validate(run, schema, node));
     }
     CALLGRIND_TOGGLE_COLLECT;
-    sxml_host_schema_destroy(schema);
+    sxml_schema_destroy(schema);
     puts("valid");
 }
 
@@ -366,40 +410,37 @@ int main(int argc, char **argv) {
     if ((argc != 2 && !(chain && uses_graph)) ||
         (!uses_graph && strcmp(workload, "xml") != 0 && strcmp(workload, "xslt") != 0 &&
          strcmp(workload, "xsd") != 0 && strcmp(workload, "xpath") != 0 && !xml_control(workload))) {
-        fail(NULL, "Usage: instruction_bench graph|xml|xpath|xslt|xsd|graph-fused-scan|graph-fused-xdm|"
-                   "graph-dense-lookup|graph-dense-seen|graph-bulk-snapshots|"
-                   "graph-packed|graph-pack-on-entry|"
-                   "xml-fused-xdm|xml-fused-text [chain for graph workloads]");
+        bench_fail(NULL, "Usage: instruction_bench graph|xml|xpath|xslt|xsd|graph-fused-scan|graph-fused-xdm|"
+                         "graph-dense-lookup|graph-dense-seen|graph-bulk-snapshots|"
+                         "graph-packed|graph-pack-on-entry|"
+                         "xml-fused-xdm|xml-fused-text [chain for graph workloads]");
     }
-    sxml_host_processor_configuration config = {.feature_mask = UINT32_MAX};
-    sxml_host_processor *processor = sxml_host_processor_create(&config);
-    if (processor == NULL) {
-        fail(NULL, "Could not create processor");
-    }
-    sxml_host_value *document = input(processor, workload, chain);
+    bench run;
+    bench_create(&run, (bench_configuration){0});
+    const sxml_sequence document = input(&run, workload, chain);
     const unsigned repeats = 3;
     const uint64_t reachable = CHAIN_NODE_COUNT * 3 / 4;
     const uint64_t graph_checksum = chain ? reachable * (reachable + 1) * (2 * reachable + 1) / 6
                                           : UINT64_C(30144301);
     if (graph_control(workload)) {
-        sxml_host_value *edges = make_adjacency(processor, document);
-        measure_graph_control(processor, edges, workload, repeats, graph_checksum);
-        sxml_host_value_release(edges);
+        const sxml_sequence edges = make_adjacency(&run, document);
+        measure_graph_control(&run, edges, workload, repeats, graph_checksum);
+        sxml_sequence_release(edges);
     } else if (xml_control(workload)) {
-        measure_xml_control(processor, document, strcmp(workload, "xml-fused-text") == 0, repeats);
+        measure_xml_control(&run, document, strcmp(workload, "xml-fused-text") == 0, repeats);
     } else if (strcmp(workload, "xsd") == 0) {
-        measure_xsd(processor, document, repeats);
+        measure_xsd(&run, document, repeats);
     } else if (strcmp(workload, "xpath") == 0) {
-        measure_xpath(processor, document, repeats);
+        measure_xpath(&run, document, repeats);
     } else if (strcmp(workload, "xslt") == 0) {
-        measure_xslt(processor, document, repeats);
+        measure_xslt(&run, document, repeats);
     } else {
-        measure_query(processor, document, repeats, uses_graph,
+        measure_query(&run, document, repeats, uses_graph,
                       uses_graph ? graph_checksum : UINT64_C(2621382));
     }
-    sxml_host_value_release(document);
-    if (sxml_host_processor_destroy(processor) != 0) {
-        fail(NULL, "Processor leaked allocations");
+    sxml_sequence_release(document);
+    if (bench_destroy(&run) != 0) {
+        bench_fail(NULL, "Processor leaked allocations");
     }
     return EXIT_SUCCESS;
 }

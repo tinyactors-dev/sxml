@@ -1,6 +1,6 @@
 #pragma once
 
-#include "sxml_host.h"
+#include "../bench.h"
 
 typedef struct arena_join arena_join;
 
@@ -14,6 +14,6 @@ typedef enum arena_join_mode {
     ARENA_EXTRACT_EAGER,
 } arena_join_mode;
 
-arena_join *arena_join_create(const sxml_host_value *document);
+arena_join *arena_join_create(bench *run, sxml_sequence document);
 void arena_join_destroy(arena_join *join);
-sxml_host_value *arena_join_evaluate(arena_join *join, arena_join_mode mode);
+sxml_sequence arena_join_evaluate(arena_join *join, arena_join_mode mode);

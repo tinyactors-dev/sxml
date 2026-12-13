@@ -59,14 +59,14 @@ def main():
     if entries.keys() != units:
         parser.error(f"Build is missing compilation entries for {', '.join(sorted(units - entries.keys()))}")
 
-    commands = subprocess.check_output(["ninja", "-t", "commands", "tests/host_shim_test"], cwd=build, text=True)
+    commands = subprocess.check_output(["ninja", "-t", "commands", "tests/exi_golden"], cwd=build, text=True)
     link = shlex.split(commands.splitlines()[-1])[2:-2]
     first_library = link.index("-o") + 2
     driver = []
-    for name in ("instruction_bench", "graph_control", "xml_control"):
+    for name in ("instruction_bench", "graph_control", "xml_control", "bench"):
         output = work / f"{name}.o"
-        run([link[0], "-O3", "-std=c17", "-I", REPO / "include", "-I", REPO / "src", "-I",
-             REPO / "bindings/host", "-I", REPO / "third_party/mpdecimal/libmpdec",
+        run([link[0], "-O3", "-std=c17", "-I", REPO / "include", "-I", REPO / "src",
+             "-I", REPO / "third_party/mpdecimal/libmpdec",
              "-I", args.valgrind_include, "-c", DRIVER / f"{name}.c", "-o", output])
         driver.append(output)
 

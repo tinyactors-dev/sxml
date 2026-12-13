@@ -1,5 +1,7 @@
 /* Counts parsing, static analysis, and code generation for a query. */
-#include "sxml_host.h"
+#include "bench.h"
+#include "sxml/xpath.h"
+#include "sxml/xquery.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,21 +30,27 @@ static sxml_byte_view read_source(const char *path) {
     return (sxml_byte_view){.bytes = bytes, .byte_count = (size_t)length};
 }
 
-static bool compile_and_release(sxml_host_processor *processor, bool is_xpath, sxml_byte_view text) {
+static bool compile_and_release(bench *run, bool is_xpath, sxml_byte_view text) {
     if (is_xpath) {
-        sxml_host_expression *expression = sxml_host_compile(
-            processor, &(sxml_host_compile_request){.expression_text = text});
-        if (expression == NULL) {
+        sxml_xpath_expression *expression = NULL;
+        if (sxml_xpath_expression_create(
+                run->allocator,
+                &(sxml_xpath_expression_configuration){
+                    .processor = run->processor, .expression_text = text, .error_record = &run->error},
+                &expression) != SXML_STATUS_OK) {
             return false;
         }
-        sxml_host_expression_destroy(expression);
+        sxml_xpath_expression_destroy(expression);
     } else {
-        sxml_host_query *query = sxml_host_query_compile(
-            processor, &(sxml_host_query_compile_request){.query_text = text});
-        if (query == NULL) {
+        sxml_xquery_query *query = NULL;
+        if (sxml_xquery_query_create(
+                run->allocator,
+                &(sxml_xquery_query_configuration){
+                    .processor = run->processor, .expression_text = text, .error_record = &run->error},
+                &query) != SXML_STATUS_OK) {
             return false;
         }
-        sxml_host_query_destroy(query);
+        sxml_xquery_query_destroy(query);
     }
     return true;
 }
@@ -54,29 +62,25 @@ int main(int argc, char **argv) {
     const bool is_xpath = strcmp(argv[1], "xpath") == 0;
     const sxml_byte_view text = read_source(argv[2]);
     enum { REPEATS = 3 };
-    sxml_host_processor *processors[REPEATS];
+    bench processors[REPEATS];
     bool compiled[REPEATS];
     for (size_t iteration = 0; iteration < REPEATS; iteration += 1) {
-        processors[iteration] = sxml_host_processor_create(
-            &(sxml_host_processor_configuration){.feature_mask = UINT32_MAX});
-        if (processors[iteration] == NULL) {
-            fail("Could not create query processor");
-        }
+        bench_create(&processors[iteration], (bench_configuration){0});
     }
     CALLGRIND_TOGGLE_COLLECT;
     for (size_t iteration = 0; iteration < REPEATS; iteration += 1) {
-        compiled[iteration] = compile_and_release(processors[iteration], is_xpath, text);
+        compiled[iteration] = compile_and_release(&processors[iteration], is_xpath, text);
     }
     CALLGRIND_TOGGLE_COLLECT;
     bool succeeded = true;
     for (size_t iteration = 0; iteration < REPEATS; iteration += 1) {
         if (!compiled[iteration]) {
-            const sxml_byte_view description = sxml_host_error_of(processors[iteration])->description;
+            const sxml_byte_view description = processors[iteration].error.diagnostic.description;
             fprintf(stderr, "Could not compile query: %.*s\n",
                     (int)description.byte_count, description.bytes);
             succeeded = false;
         }
-        sxml_host_processor_destroy(processors[iteration]);
+        bench_destroy(&processors[iteration]);
     }
     free((void *)text.bytes);
     return succeeded ? EXIT_SUCCESS : EXIT_FAILURE;

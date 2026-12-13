@@ -1,13 +1,13 @@
-#include "sxml_host_internal.h"
+#include "bench.h"
+#include "sxml/xquery.h"
 #include "xdm_internal.h"
 #include "xdm_map_internal.h"
 
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <valgrind/callgrind.h>
-
-#define TEXT(value) ((sxml_byte_view)SXML_BYTE_VIEW_INITIALIZER(value))
 
 enum { ROOT_ID = 1, ID_LIMIT = 4095, EDGE_LIMIT = 6 };
 
@@ -30,10 +30,10 @@ typedef struct packed_row {
 } packed_row;
 
 typedef struct control {
-    sxml_host_processor *host;
+    bench *host;
     sxml_item_heap *heap;
     sxml_item adjacency;
-    sxml_host_query *layer;
+    sxml_xquery_query *layer;
     packed_row *packed;
     sxml_map_entry *snapshot_entries;
     bool keep_xdm_snapshots;
@@ -132,37 +132,40 @@ static sxml_sequence layer_member(sxml_item array, size_t index) {
 }
 
 static uint64_t scan_only(const control *run) {
-    sxml_host_value candidates = {.owner = run->host};
-    sxml_host_value seen = {.owner = run->host, .sequence = {.content = initial_seen(run->heap)}};
-    sxml_host_value weight = {.owner = run->host};
-    const sxml_host_binding variables[] = {
-        {.name.local_name = TEXT("candidates"), .value = &candidates},
-        {.name.local_name = TEXT("seen"), .value = &seen},
-        {.name.local_name = TEXT("weight"), .value = &weight},
+    sxml_variable_binding variables[] = {
+        {.variable_name = bench_name(run->host, TEXT("candidates"))},
+        {.variable_name = bench_name(run->host, TEXT("seen")),
+         .value = {.content = initial_seen(run->heap)}},
+        {.variable_name = bench_name(run->host, TEXT("weight"))},
     };
-    sxml_host_query_evaluate_request request = {
-        .variables = {.bindings = variables, .binding_count = 3},
+    sxml_sequence *const candidates = &variables[0].value;
+    sxml_sequence *const seen = &variables[1].value;
+    sxml_sequence *const weight = &variables[2].value;
+    const sxml_xquery_evaluation_request request = {
+        .dynamic_context = {.variable_bindings = {.variable_bindings = variables,
+                                                  .variable_binding_count = 3}},
+        .error_record = &run->host->error,
     };
     sxml_sequence frontier = sxml_sequence_from_item(sxml_atomic_item_from_integer(ROOT_ID));
     uint64_t score = ROOT_ID;
     for (int64_t depth = 2; frontier.content.representation != SXML_ITEM_REPRESENTATION_NONE; ++depth) {
-        candidates.sequence = scan_candidates(run, frontier, seen.sequence.content);
-        weight.sequence = sxml_sequence_from_item(sxml_atomic_item_from_integer(depth));
-        sxml_host_value *result = sxml_host_query_evaluate(run->layer, &request);
-        require(result != NULL, "evaluate a layer");
-        sxml_sequence_release(candidates.sequence);
+        *candidates = scan_candidates(run, frontier, seen->content);
+        *weight = sxml_sequence_from_item(sxml_atomic_item_from_integer(depth));
+        sxml_sequence result;
+        check(sxml_xquery_query_evaluate(run->layer, &request, &result), "evaluate a layer");
+        sxml_sequence_release(*candidates);
         sxml_sequence_release(frontier);
-        sxml_sequence_release(seen.sequence);
-        frontier = layer_member(result->sequence.content, 0);
-        seen.sequence = layer_member(result->sequence.content, 1);
-        const sxml_sequence cost = layer_member(result->sequence.content, 2);
+        sxml_sequence_release(*seen);
+        frontier = layer_member(result.content, 0);
+        *seen = layer_member(result.content, 1);
+        const sxml_sequence cost = layer_member(result.content, 2);
         require(cost.content.representation == SXML_ITEM_REPRESENTATION_INTEGER &&
                 cost.content.payload.integer >= 0, "read the layer cost");
         score += (uint64_t)cost.content.payload.integer;
         sxml_sequence_release(cost);
-        sxml_host_value_release(result);
+        sxml_sequence_release(result);
     }
-    sxml_sequence_release(seen.sequence);
+    sxml_sequence_release(*seen);
     return score;
 }
 
@@ -250,16 +253,19 @@ static void pack(const control *run, packed_row *packed) {
     }
 }
 
-void measure_graph_control(sxml_host_processor *host, sxml_host_value *edges,
+void measure_graph_control(bench *host, sxml_sequence edges,
                            const char *mode, unsigned repeats, uint64_t expected) {
-    control run = {.host = host, .heap = sxml_processor_get_item_heap(host->processor),
-                   .adjacency = edges->sequence.content};
+    control run = {.host = host, .heap = host->heap, .adjacency = edges.content};
     uint64_t (*evaluate)(const control *) = fused_layers;
     const bool pack_on_entry = strcmp(mode, "graph-pack-on-entry") == 0;
     if (strcmp(mode, "graph-fused-scan") == 0) {
-        run.layer = sxml_host_query_compile(host,
-            &(sxml_host_query_compile_request){.query_text = TEXT(layer_query)});
-        require(run.layer != NULL, "compile the layer query");
+        check(sxml_xquery_query_create(
+                  host->allocator,
+                  &(sxml_xquery_query_configuration){.processor = host->processor,
+                                                     .expression_text = TEXT(layer_query),
+                                                     .error_record = &host->error},
+                  &run.layer),
+              "compile the layer query");
         evaluate = scan_only;
     } else if (strcmp(mode, "graph-fused-xdm") == 0) {
         run.keep_xdm_snapshots = true;
@@ -295,7 +301,7 @@ void measure_graph_control(sxml_host_processor *host, sxml_host_value *edges,
     for (unsigned i = 0; i < repeats; ++i) {
         require(results[i] == expected, "match the graph checksum");
     }
-    sxml_host_query_destroy(run.layer);
+    sxml_xquery_query_destroy(run.layer);
     free(run.snapshot_entries);
     free(run.packed);
     printf("checksum %" PRIu64 "\n", expected);
