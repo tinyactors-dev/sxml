@@ -39,6 +39,18 @@ if(TARGET host_shim_test)
     target_link_libraries(host_shim_test PRIVATE sxml_host)
 endif()
 
+# The glue generated from api.xml's <core> (D342; glue-generate.xq, kept
+# fresh by host_api_check): call frames and sxml_glue_call, through which
+# a binding that cannot call C directly calls core. tests/glue_test.c
+# drives it.
+add_library(sxml_glue STATIC sxml_glue.c)
+target_include_directories(sxml_glue PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(sxml_glue PUBLIC sxml)
+sxml_apply_project_flags(sxml_glue)
+if(TARGET glue_test)
+    target_link_libraries(glue_test PRIVATE sxml_glue)
+endif()
+
 # Validate bindings/host/api.xml against api.xsd and C headers, and verify
 # checked-in generated binding artifacts are fresh.
 find_program(SXML_NODE_EXECUTABLE node)

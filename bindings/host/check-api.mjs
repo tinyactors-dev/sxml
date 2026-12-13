@@ -141,6 +141,12 @@ try {
     },
   ];
 
+  // The glue through which bindings call core (D342), from api.xml's <core>.
+  targets.push(
+    { name: 'c-header', path: 'bindings/host/sxml_glue.h', extra: [], script: 'bindings/host/glue-generate.xq' },
+    { name: 'c-source', path: 'bindings/host/sxml_glue.c', extra: [], script: 'bindings/host/glue-generate.xq' },
+  );
+
   let stale = 0;
   for (const t of targets) {
     const generated = run(sxmlBin, [
@@ -149,7 +155,7 @@ try {
       `--param=target=${t.name}`,
       ...t.extra,
       '--method=text',
-      'bindings/host/api-generate.xq',
+      t.script ?? 'bindings/host/api-generate.xq',
     ]);
     const dest = join(repoRoot, t.path);
     if (update) {
