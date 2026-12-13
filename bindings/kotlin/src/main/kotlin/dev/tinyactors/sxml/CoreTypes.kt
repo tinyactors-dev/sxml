@@ -9,69 +9,86 @@ internal object CoreFunction {
     const val ALLOCATOR_RELEASE: Int = 2
     const val ATOMIC_ITEM_MAKE: Int = 3
     const val BUILTIN_TYPE_IDENTIFIER: Int = 4
-    const val COUNTING_ALLOCATOR_CREATE: Int = 5
-    const val DEFAULT_ALLOCATOR: Int = 6
-    const val ITEM_RELEASE: Int = 7
-    const val NAME_POOL_GET_NAME_PARTS: Int = 8
-    const val NAME_POOL_GET_NAMESPACE_URI: Int = 9
-    const val NAME_POOL_INTERN_NAME: Int = 10
-    const val NAME_POOL_INTERN_NAMESPACE_PREFIX: Int = 11
-    const val NAME_POOL_INTERN_NAMESPACE_URI: Int = 12
-    const val OPTIONAL_FEATURE_GET_NAME: Int = 13
-    const val OPTIONAL_FEATURE_GET_NAMESPACE_BINDINGS: Int = 14
-    const val OUTPUT_BUFFER_AS_OUTPUT_STREAM: Int = 15
-    const val OUTPUT_BUFFER_CREATE: Int = 16
-    const val OUTPUT_BUFFER_DESTROY: Int = 17
-    const val OUTPUT_BUFFER_GET_BYTES: Int = 18
-    const val PROCESSOR_CREATE: Int = 19
-    const val PROCESSOR_DESTROY: Int = 20
-    const val PROCESSOR_GET_ITEM_HEAP: Int = 21
-    const val PROCESSOR_GET_NAME_POOL: Int = 22
-    const val PROCESSOR_PARSE_DOCUMENT: Int = 23
-    const val SEQUENCE_EMPTY: Int = 24
-    const val SEQUENCE_FROM_ITEM: Int = 25
-    const val SEQUENCE_RELEASE: Int = 26
-    const val SERIALIZE_SEQUENCE: Int = 27
-    const val STATUS_HAS_ERROR_RECORD: Int = 28
-    const val STATUS_NAME: Int = 29
-    const val STRING_FROM_UTF8: Int = 30
-    const val XPATH_EXPRESSION_CREATE: Int = 31
-    const val XPATH_EXPRESSION_DESTROY: Int = 32
-    const val XPATH_EXPRESSION_EVALUATE: Int = 33
+    const val BUNDLE_PROGRAM_CREATE: Int = 5
+    const val BUNDLE_PROGRAM_DESTROY: Int = 6
+    const val BUNDLE_RESOLVER_AS_RESOURCE_RESOLVER: Int = 7
+    const val BUNDLE_RESOLVER_CREATE: Int = 8
+    const val BUNDLE_RESOLVER_DESTROY: Int = 9
+    const val COUNTING_ALLOCATOR_AS_ALLOCATOR: Int = 10
+    const val COUNTING_ALLOCATOR_CREATE: Int = 11
+    const val COUNTING_ALLOCATOR_DESTROY: Int = 12
+    const val COUNTING_ALLOCATOR_READ_COUNTS: Int = 13
+    const val DEFAULT_ALLOCATOR: Int = 14
+    const val ITEM_HEAP_CLEAR_RAISED_ERROR: Int = 15
+    const val ITEM_RELEASE: Int = 16
+    const val NAME_POOL_GET_NAME_PARTS: Int = 17
+    const val NAME_POOL_GET_NAMESPACE_URI: Int = 18
+    const val NAME_POOL_INTERN_NAME: Int = 19
+    const val NAME_POOL_INTERN_NAMESPACE_PREFIX: Int = 20
+    const val NAME_POOL_INTERN_NAMESPACE_URI: Int = 21
+    const val OPTIONAL_FEATURE_GET_NAME: Int = 22
+    const val OPTIONAL_FEATURE_GET_NAMESPACE_BINDINGS: Int = 23
+    const val OUTPUT_BUFFER_AS_OUTPUT_STREAM: Int = 24
+    const val OUTPUT_BUFFER_CLEAR: Int = 25
+    const val OUTPUT_BUFFER_CREATE: Int = 26
+    const val OUTPUT_BUFFER_DESTROY: Int = 27
+    const val OUTPUT_BUFFER_GET_BYTES: Int = 28
+    const val PROCESSOR_CREATE: Int = 29
+    const val PROCESSOR_DESTROY: Int = 30
+    const val PROCESSOR_GET_ITEM_HEAP: Int = 31
+    const val PROCESSOR_GET_NAME_POOL: Int = 32
+    const val PROCESSOR_PARSE_DOCUMENT: Int = 33
+    const val SEQUENCE_EMPTY: Int = 34
+    const val SEQUENCE_FROM_ITEM: Int = 35
+    const val SEQUENCE_RELEASE: Int = 36
+    const val SERIALIZATION_PARAMETER_READER_CREATE: Int = 37
+    const val SERIALIZATION_PARAMETER_READER_DESTROY: Int = 38
+    const val SERIALIZATION_PARAMETER_READER_READ: Int = 39
+    const val SERIALIZE_SEQUENCE: Int = 40
+    const val STATUS_HAS_ERROR_RECORD: Int = 41
+    const val STATUS_NAME: Int = 42
+    const val STRING_FROM_UTF8: Int = 43
+    const val SYSTEM_CLOCK: Int = 44
+    const val VERSION_TEXT: Int = 45
+    const val XPATH_EXPRESSION_CREATE: Int = 46
+    const val XPATH_EXPRESSION_DESTROY: Int = 47
+    const val XPATH_EXPRESSION_EVALUATE: Int = 48
 }
 
 /** The numbers of the callbacks an upcall answers. */
 internal object CoreCallback {
     const val ALLOCATOR_OPERATIONS_ALLOCATE: Int = 0
     const val ALLOCATOR_OPERATIONS_RELEASE: Int = 1
-    const val CLOCK_OPERATIONS_READ: Int = 2
-    const val FILE_SYSTEM_OPERATIONS_CANONICALIZE: Int = 3
-    const val FILE_SYSTEM_OPERATIONS_CREATE_DIRECTORY: Int = 4
-    const val FILE_SYSTEM_OPERATIONS_CREATE_TEMPORARY: Int = 5
-    const val FILE_SYSTEM_OPERATIONS_DESCRIBE: Int = 6
-    const val FILE_SYSTEM_OPERATIONS_GET_DIRECTORY: Int = 7
-    const val FILE_SYSTEM_OPERATIONS_LIST: Int = 8
-    const val FILE_SYSTEM_OPERATIONS_MOVE: Int = 9
-    const val FILE_SYSTEM_OPERATIONS_READ: Int = 10
-    const val FILE_SYSTEM_OPERATIONS_REMOVE: Int = 11
-    const val FILE_SYSTEM_OPERATIONS_WRITE: Int = 12
-    const val OUTPUT_STREAM_OPERATIONS_WRITE: Int = 13
-    const val RESOURCE_RESOLVER_OPERATIONS_RELEASE: Int = 14
-    const val RESOURCE_RESOLVER_OPERATIONS_RESOLVE: Int = 15
-    const val TRACE_SINK_OPERATIONS_RECEIVE: Int = 16
-    const val XML_ENTITY_RESOLVER_OPERATIONS_RELEASE: Int = 17
-    const val XML_ENTITY_RESOLVER_OPERATIONS_RESOLVE: Int = 18
+    const val BYTE_READER_OPERATIONS_READ: Int = 2
+    const val CLOCK_OPERATIONS_READ: Int = 3
+    const val FILE_SYSTEM_OPERATIONS_CANONICALIZE: Int = 4
+    const val FILE_SYSTEM_OPERATIONS_CREATE_DIRECTORY: Int = 5
+    const val FILE_SYSTEM_OPERATIONS_CREATE_TEMPORARY: Int = 6
+    const val FILE_SYSTEM_OPERATIONS_DESCRIBE: Int = 7
+    const val FILE_SYSTEM_OPERATIONS_GET_DIRECTORY: Int = 8
+    const val FILE_SYSTEM_OPERATIONS_LIST: Int = 9
+    const val FILE_SYSTEM_OPERATIONS_MOVE: Int = 10
+    const val FILE_SYSTEM_OPERATIONS_READ: Int = 11
+    const val FILE_SYSTEM_OPERATIONS_REMOVE: Int = 12
+    const val FILE_SYSTEM_OPERATIONS_WRITE: Int = 13
+    const val OUTPUT_STREAM_OPERATIONS_WRITE: Int = 14
+    const val RESOURCE_RESOLVER_OPERATIONS_RELEASE: Int = 15
+    const val RESOURCE_RESOLVER_OPERATIONS_RESOLVE: Int = 16
+    const val TRACE_SINK_OPERATIONS_RECEIVE: Int = 17
+    const val XML_ENTITY_RESOLVER_OPERATIONS_RELEASE: Int = 18
+    const val XML_ENTITY_RESOLVER_OPERATIONS_RESOLVE: Int = 19
 }
 
 /** The numbers of the operations tables sxml_call_operations gives. */
 internal object CoreOperations {
     const val ALLOCATOR: Int = 0
-    const val CLOCK: Int = 1
-    const val FILE_SYSTEM: Int = 2
-    const val OUTPUT_STREAM: Int = 3
-    const val RESOURCE_RESOLVER: Int = 4
-    const val TRACE_SINK: Int = 5
-    const val XML_ENTITY_RESOLVER: Int = 6
+    const val BYTE_READER: Int = 1
+    const val CLOCK: Int = 2
+    const val FILE_SYSTEM: Int = 3
+    const val OUTPUT_STREAM: Int = 4
+    const val RESOURCE_RESOLVER: Int = 5
+    const val TRACE_SINK: Int = 6
+    const val XML_ENTITY_RESOLVER: Int = 7
 }
 
 /** The values of core’s enums. */
@@ -210,6 +227,49 @@ internal object Core {
         companion object : CoreType<BuiltinTypeIdentifierFrame>(8, 4, ::BuiltinTypeIdentifierFrame)
     }
 
+    /** sxml_bundle_program_create_frame. */
+    class BundleProgramCreateFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 40, CoreFunction.BUNDLE_PROGRAM_CREATE) {
+        val allocator: Allocator get() = Allocator(coreBlock, coreOffset + 0)
+        var request: Long get() = getLong(16); set(value) { putLong(16, value) }
+        var program: Long get() = getLong(24); set(value) { putLong(24, value) }
+        var returned: Int get() = getInt(32); set(value) { putInt(32, value) }
+        companion object : CoreType<BundleProgramCreateFrame>(40, 8, ::BundleProgramCreateFrame)
+    }
+
+    /** sxml_bundle_program_destroy_frame. */
+    class BundleProgramDestroyFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 8, CoreFunction.BUNDLE_PROGRAM_DESTROY) {
+        var program: Long get() = getLong(0); set(value) { putLong(0, value) }
+        companion object : CoreType<BundleProgramDestroyFrame>(8, 8, ::BundleProgramDestroyFrame)
+    }
+
+    /** sxml_bundle_resolver_as_resource_resolver_frame. */
+    class BundleResolverAsResourceResolverFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 24, CoreFunction.BUNDLE_RESOLVER_AS_RESOURCE_RESOLVER) {
+        var resolver: Long get() = getLong(0); set(value) { putLong(0, value) }
+        val returned: ResourceResolver get() = ResourceResolver(coreBlock, coreOffset + 8)
+        companion object : CoreType<BundleResolverAsResourceResolverFrame>(24, 8, ::BundleResolverAsResourceResolverFrame)
+    }
+
+    /** sxml_bundle_resolver_create_frame. */
+    class BundleResolverCreateFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 24, CoreFunction.BUNDLE_RESOLVER_CREATE) {
+        var configuration: Long get() = getLong(0); set(value) { putLong(0, value) }
+        var resolver: Long get() = getLong(8); set(value) { putLong(8, value) }
+        var returned: Int get() = getInt(16); set(value) { putInt(16, value) }
+        companion object : CoreType<BundleResolverCreateFrame>(24, 8, ::BundleResolverCreateFrame)
+    }
+
+    /** sxml_bundle_resolver_destroy_frame. */
+    class BundleResolverDestroyFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 8, CoreFunction.BUNDLE_RESOLVER_DESTROY) {
+        var resolver: Long get() = getLong(0); set(value) { putLong(0, value) }
+        companion object : CoreType<BundleResolverDestroyFrame>(8, 8, ::BundleResolverDestroyFrame)
+    }
+
+    /** sxml_counting_allocator_as_allocator_frame. */
+    class CountingAllocatorAsAllocatorFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 24, CoreFunction.COUNTING_ALLOCATOR_AS_ALLOCATOR) {
+        var countingAllocator: Long get() = getLong(0); set(value) { putLong(0, value) }
+        val returned: Allocator get() = Allocator(coreBlock, coreOffset + 8)
+        companion object : CoreType<CountingAllocatorAsAllocatorFrame>(24, 8, ::CountingAllocatorAsAllocatorFrame)
+    }
+
     /** sxml_counting_allocator_create_frame. */
     class CountingAllocatorCreateFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 40, CoreFunction.COUNTING_ALLOCATOR_CREATE) {
         val allocator: Allocator get() = Allocator(coreBlock, coreOffset + 0)
@@ -219,10 +279,29 @@ internal object Core {
         companion object : CoreType<CountingAllocatorCreateFrame>(40, 8, ::CountingAllocatorCreateFrame)
     }
 
+    /** sxml_counting_allocator_destroy_frame. */
+    class CountingAllocatorDestroyFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 8, CoreFunction.COUNTING_ALLOCATOR_DESTROY) {
+        var countingAllocator: Long get() = getLong(0); set(value) { putLong(0, value) }
+        companion object : CoreType<CountingAllocatorDestroyFrame>(8, 8, ::CountingAllocatorDestroyFrame)
+    }
+
+    /** sxml_counting_allocator_read_counts_frame. */
+    class CountingAllocatorReadCountsFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 48, CoreFunction.COUNTING_ALLOCATOR_READ_COUNTS) {
+        var countingAllocator: Long get() = getLong(0); set(value) { putLong(0, value) }
+        val returned: AllocationCounts get() = AllocationCounts(coreBlock, coreOffset + 8)
+        companion object : CoreType<CountingAllocatorReadCountsFrame>(48, 8, ::CountingAllocatorReadCountsFrame)
+    }
+
     /** sxml_default_allocator_frame. */
     class DefaultAllocatorFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 16, CoreFunction.DEFAULT_ALLOCATOR) {
         val returned: Allocator get() = Allocator(coreBlock, coreOffset + 0)
         companion object : CoreType<DefaultAllocatorFrame>(16, 8, ::DefaultAllocatorFrame)
+    }
+
+    /** sxml_item_heap_clear_raised_error_frame. */
+    class ItemHeapClearRaisedErrorFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 8, CoreFunction.ITEM_HEAP_CLEAR_RAISED_ERROR) {
+        var itemHeap: Long get() = getLong(0); set(value) { putLong(0, value) }
+        companion object : CoreType<ItemHeapClearRaisedErrorFrame>(8, 8, ::ItemHeapClearRaisedErrorFrame)
     }
 
     /** sxml_item_release_frame. */
@@ -295,6 +374,12 @@ internal object Core {
         var outputBuffer: Long get() = getLong(0); set(value) { putLong(0, value) }
         val returned: OutputStream get() = OutputStream(coreBlock, coreOffset + 8)
         companion object : CoreType<OutputBufferAsOutputStreamFrame>(24, 8, ::OutputBufferAsOutputStreamFrame)
+    }
+
+    /** sxml_output_buffer_clear_frame. */
+    class OutputBufferClearFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 8, CoreFunction.OUTPUT_BUFFER_CLEAR) {
+        var outputBuffer: Long get() = getLong(0); set(value) { putLong(0, value) }
+        companion object : CoreType<OutputBufferClearFrame>(8, 8, ::OutputBufferClearFrame)
     }
 
     /** sxml_output_buffer_create_frame. */
@@ -376,6 +461,30 @@ internal object Core {
         companion object : CoreType<SequenceReleaseFrame>(16, 8, ::SequenceReleaseFrame)
     }
 
+    /** sxml_serialization_parameter_reader_create_frame. */
+    class SerializationParameterReaderCreateFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 40, CoreFunction.SERIALIZATION_PARAMETER_READER_CREATE) {
+        val allocator: Allocator get() = Allocator(coreBlock, coreOffset + 0)
+        var configuration: Long get() = getLong(16); set(value) { putLong(16, value) }
+        var parameterReader: Long get() = getLong(24); set(value) { putLong(24, value) }
+        var returned: Int get() = getInt(32); set(value) { putInt(32, value) }
+        companion object : CoreType<SerializationParameterReaderCreateFrame>(40, 8, ::SerializationParameterReaderCreateFrame)
+    }
+
+    /** sxml_serialization_parameter_reader_destroy_frame. */
+    class SerializationParameterReaderDestroyFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 8, CoreFunction.SERIALIZATION_PARAMETER_READER_DESTROY) {
+        var parameterReader: Long get() = getLong(0); set(value) { putLong(0, value) }
+        companion object : CoreType<SerializationParameterReaderDestroyFrame>(8, 8, ::SerializationParameterReaderDestroyFrame)
+    }
+
+    /** sxml_serialization_parameter_reader_read_frame. */
+    class SerializationParameterReaderReadFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 32, CoreFunction.SERIALIZATION_PARAMETER_READER_READ) {
+        var parameterReader: Long get() = getLong(0); set(value) { putLong(0, value) }
+        var request: Long get() = getLong(8); set(value) { putLong(8, value) }
+        var parameters: Long get() = getLong(16); set(value) { putLong(16, value) }
+        var returned: Int get() = getInt(24); set(value) { putInt(24, value) }
+        companion object : CoreType<SerializationParameterReaderReadFrame>(32, 8, ::SerializationParameterReaderReadFrame)
+    }
+
     /** sxml_serialize_sequence_frame. */
     class SerializeSequenceFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 40, CoreFunction.SERIALIZE_SEQUENCE) {
         var itemHeap: Long get() = getLong(0); set(value) { putLong(0, value) }
@@ -405,6 +514,18 @@ internal object Core {
         var string: Long get() = getLong(16); set(value) { putLong(16, value) }
         var returned: Int get() = getInt(24); set(value) { putInt(24, value) }
         companion object : CoreType<StringFromUtf8Frame>(32, 8, ::StringFromUtf8Frame)
+    }
+
+    /** sxml_system_clock_frame. */
+    class SystemClockFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 16, CoreFunction.SYSTEM_CLOCK) {
+        val returned: Clock get() = Clock(coreBlock, coreOffset + 0)
+        companion object : CoreType<SystemClockFrame>(16, 8, ::SystemClockFrame)
+    }
+
+    /** sxml_version_text_frame. */
+    class VersionTextFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 8, CoreFunction.VERSION_TEXT) {
+        var returned: Long get() = getLong(0); set(value) { putLong(0, value) }
+        companion object : CoreType<VersionTextFrame>(8, 8, ::VersionTextFrame)
     }
 
     /** sxml_xpath_expression_create_frame. */
@@ -445,6 +566,15 @@ internal object Core {
         var state: Long get() = getLong(0); set(value) { putLong(0, value) }
         var memory: Long get() = getLong(8); set(value) { putLong(8, value) }
         companion object : CoreType<AllocatorOperationsReleaseFrame>(16, 8, ::AllocatorOperationsReleaseFrame)
+    }
+
+    /** sxml_byte_reader_operations_read_frame. */
+    class ByteReaderOperationsReadFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 40) {
+        var state: Long get() = getLong(0); set(value) { putLong(0, value) }
+        val buffer: MemoryView get() = MemoryView(coreBlock, coreOffset + 8)
+        var reading: Long get() = getLong(24); set(value) { putLong(24, value) }
+        var returned: Int get() = getInt(32); set(value) { putInt(32, value) }
+        companion object : CoreType<ByteReaderOperationsReadFrame>(40, 8, ::ByteReaderOperationsReadFrame)
     }
 
     /** sxml_clock_operations_read_frame. */
@@ -595,6 +725,16 @@ internal object Core {
         companion object : CoreType<CallTarget>(24, 8, ::CallTarget)
     }
 
+    /** sxml_allocation_counts. */
+    class AllocationCounts(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 40) {
+        var attemptedAllocationCount: Long get() = getLong(0); set(value) { putLong(0, value) }
+        var failedAllocationCount: Long get() = getLong(8); set(value) { putLong(8, value) }
+        var releaseCount: Long get() = getLong(16); set(value) { putLong(16, value) }
+        var liveAllocationCount: Long get() = getLong(24); set(value) { putLong(24, value) }
+        var allocatedByteCount: Long get() = getLong(32); set(value) { putLong(32, value) }
+        companion object : CoreType<AllocationCounts>(40, 8, ::AllocationCounts)
+    }
+
     /** sxml_allocation_request. */
     class AllocationRequest(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 16) {
         var byteCount: Long get() = getLong(0); set(value) { putLong(0, value) }
@@ -644,6 +784,54 @@ internal object Core {
         companion object : CoreType<AvailableDocumentView>(16, 8, ::AvailableDocumentView)
     }
 
+    /** sxml_bundle_program. */
+    class BundleProgram(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 40) {
+        var language: Int get() = getInt(0); set(value) { putInt(0, value) }
+        var expression: Long get() = getLong(8); set(value) { putLong(8, value) }
+        var query: Long get() = getLong(16); set(value) { putLong(16, value) }
+        var stylesheet: Long get() = getLong(24); set(value) { putLong(24, value) }
+        var schematron: Long get() = getLong(32); set(value) { putLong(32, value) }
+        companion object : CoreType<BundleProgram>(40, 8, ::BundleProgram)
+    }
+
+    /** sxml_bundle_program_request. */
+    class BundleProgramRequest(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 48) {
+        var processor: Long get() = getLong(0); set(value) { putLong(0, value) }
+        var bundle: Long get() = getLong(8); set(value) { putLong(8, value) }
+        val entryUri: ByteView get() = ByteView(coreBlock, coreOffset + 16)
+        var language: Int get() = getInt(32); set(value) { putInt(32, value) }
+        var errorRecord: Long get() = getLong(40); set(value) { putLong(40, value) }
+        companion object : CoreType<BundleProgramRequest>(48, 8, ::BundleProgramRequest)
+    }
+
+    /** sxml_bundle_resolver_configuration. */
+    class BundleResolverConfiguration(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 40) {
+        val allocator: Allocator get() = Allocator(coreBlock, coreOffset + 0)
+        var bundle: Long get() = getLong(16); set(value) { putLong(16, value) }
+        val fallback: ResourceResolver get() = ResourceResolver(coreBlock, coreOffset + 24)
+        companion object : CoreType<BundleResolverConfiguration>(40, 8, ::BundleResolverConfiguration)
+    }
+
+    /** sxml_byte_reader. */
+    class ByteReader(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 16) {
+        var state: Long get() = getLong(0); set(value) { putLong(0, value) }
+        var operations: Long get() = getLong(8); set(value) { putLong(8, value) }
+        companion object : CoreType<ByteReader>(16, 8, ::ByteReader)
+    }
+
+    /** sxml_byte_reader_operations. */
+    class ByteReaderOperations(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 8) {
+        var read: Long get() = getLong(0); set(value) { putLong(0, value) }
+        companion object : CoreType<ByteReaderOperations>(8, 8, ::ByteReaderOperations)
+    }
+
+    /** sxml_byte_reading. */
+    class ByteReading(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 16) {
+        var byteCount: Long get() = getLong(0); set(value) { putLong(0, value) }
+        var isEnd: Boolean get() = getByte(8) != 0.toByte(); set(value) { putByte(8, if (value) 1 else 0) }
+        companion object : CoreType<ByteReading>(16, 8, ::ByteReading)
+    }
+
     /** sxml_byte_view. */
     class ByteView(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 16) {
         var bytes: Long get() = getLong(0); set(value) { putLong(0, value) }
@@ -690,6 +878,29 @@ internal object Core {
         var collationBindings: Long get() = getLong(0); set(value) { putLong(0, value) }
         var collationBindingCount: Long get() = getLong(8); set(value) { putLong(8, value) }
         companion object : CoreType<CollationBindingView>(16, 8, ::CollationBindingView)
+    }
+
+    /** sxml_collection_member. */
+    class CollectionMember(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 32) {
+        val uri: ByteView get() = ByteView(coreBlock, coreOffset + 0)
+        val mediaType: ByteView get() = ByteView(coreBlock, coreOffset + 16)
+        companion object : CoreType<CollectionMember>(32, 8, ::CollectionMember)
+    }
+
+    /** sxml_collection_member_view. */
+    class CollectionMemberView(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 16) {
+        var members: Long get() = getLong(0); set(value) { putLong(0, value) }
+        var memberCount: Long get() = getLong(8); set(value) { putLong(8, value) }
+        companion object : CoreType<CollectionMemberView>(16, 8, ::CollectionMemberView)
+    }
+
+    /** sxml_collection_selection. */
+    class CollectionSelection(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 24) {
+        val form: ByteView get() = ByteView(coreBlock, coreOffset + 0)
+        var recursion: Int get() = getInt(16); set(value) { putInt(16, value) }
+        var hasUriFilter: Boolean get() = getByte(20) != 0.toByte(); set(value) { putByte(20, if (value) 1 else 0) }
+        var requiresMemberUris: Boolean get() = getByte(21) != 0.toByte(); set(value) { putByte(21, if (value) 1 else 0) }
+        companion object : CoreType<CollectionSelection>(24, 8, ::CollectionSelection)
     }
 
     /** sxml_counting_allocator_configuration. */
@@ -920,6 +1131,13 @@ internal object Core {
         companion object : CoreType<Item>(16, 8, ::Item)
     }
 
+    /** sxml_memory_view. */
+    class MemoryView(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 16) {
+        var bytes: Long get() = getLong(0); set(value) { putLong(0, value) }
+        var byteCount: Long get() = getLong(8); set(value) { putLong(8, value) }
+        companion object : CoreType<MemoryView>(16, 8, ::MemoryView)
+    }
+
     /** sxml_name_identifier. */
     class NameIdentifier(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 4) {
         var index: Int get() = getInt(0); set(value) { putInt(0, value) }
@@ -1051,6 +1269,35 @@ internal object Core {
         companion object : CoreType<QnameDatum>(8, 4, ::QnameDatum)
     }
 
+    /** sxml_resource. */
+    class Resource(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 144) {
+        var resourceForm: Int get() = getInt(0); set(value) { putInt(0, value) }
+        val content: ByteView get() = ByteView(coreBlock, coreOffset + 8)
+        val encodingName: ByteView get() = ByteView(coreBlock, coreOffset + 24)
+        val resourceUri: ByteView get() = ByteView(coreBlock, coreOffset + 40)
+        val documentNode: Item get() = Item(coreBlock, coreOffset + 56)
+        val description: ByteView get() = ByteView(coreBlock, coreOffset + 72)
+        val items: Sequence get() = Sequence(coreBlock, coreOffset + 88)
+        val byteReader: ByteReader get() = ByteReader(coreBlock, coreOffset + 104)
+        val collectionMembers: CollectionMemberView get() = CollectionMemberView(coreBlock, coreOffset + 120)
+        var ignoresCollectionMemberErrors: Boolean get() = getByte(136) != 0.toByte(); set(value) { putByte(136, if (value) 1 else 0) }
+        companion object : CoreType<Resource>(144, 8, ::Resource)
+    }
+
+    /** sxml_resource_request. */
+    class ResourceRequest(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 112) {
+        var resourceKind: Int get() = getInt(0); set(value) { putInt(0, value) }
+        val uriReference: ByteView get() = ByteView(coreBlock, coreOffset + 8)
+        val absoluteUri: ByteView get() = ByteView(coreBlock, coreOffset + 24)
+        var processor: Long get() = getLong(40); set(value) { putLong(40, value) }
+        val encodingName: ByteView get() = ByteView(coreBlock, coreOffset + 48)
+        var isDefaultCollection: Boolean get() = getByte(64) != 0.toByte(); set(value) { putByte(64, if (value) 1 else 0) }
+        var collectionSelection: Long get() = getLong(72); set(value) { putLong(72, value) }
+        val targetNamespaceUri: ByteView get() = ByteView(coreBlock, coreOffset + 80)
+        val packageVersion: ByteView get() = ByteView(coreBlock, coreOffset + 96)
+        companion object : CoreType<ResourceRequest>(112, 8, ::ResourceRequest)
+    }
+
     /** sxml_resource_resolver. */
     class ResourceResolver(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 16) {
         var state: Long get() = getLong(0); set(value) { putLong(0, value) }
@@ -1083,6 +1330,20 @@ internal object Core {
         val itemType: TypeIdentifier get() = TypeIdentifier(coreBlock, coreOffset + 0)
         var occurrence: Int get() = getInt(4); set(value) { putInt(4, value) }
         companion object : CoreType<SequenceType>(8, 4, ::SequenceType)
+    }
+
+    /** sxml_serialization_parameter_read_request. */
+    class SerializationParameterReadRequest(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 24) {
+        val options: Sequence get() = Sequence(coreBlock, coreOffset + 0)
+        var errorRecord: Long get() = getLong(16); set(value) { putLong(16, value) }
+        companion object : CoreType<SerializationParameterReadRequest>(24, 8, ::SerializationParameterReadRequest)
+    }
+
+    /** sxml_serialization_parameter_reader_configuration. */
+    class SerializationParameterReaderConfiguration(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 24) {
+        val allocator: Allocator get() = Allocator(coreBlock, coreOffset + 0)
+        var itemHeap: Long get() = getLong(16); set(value) { putLong(16, value) }
+        companion object : CoreType<SerializationParameterReaderConfiguration>(24, 8, ::SerializationParameterReaderConfiguration)
     }
 
     /** sxml_serialization_parameters. */

@@ -27,14 +27,59 @@ static void sxml_call_builtin_type_identifier(void *memory) {
     frame->returned = sxml_builtin_type_identifier(frame->builtin_type);
 }
 
+static void sxml_call_bundle_program_create(void *memory) {
+    sxml_bundle_program_create_frame *frame = memory;
+    frame->returned = sxml_bundle_program_create(frame->allocator, frame->request, frame->program);
+}
+
+static void sxml_call_bundle_program_destroy(void *memory) {
+    sxml_bundle_program_destroy_frame *frame = memory;
+    sxml_bundle_program_destroy(frame->program);
+}
+
+static void sxml_call_bundle_resolver_as_resource_resolver(void *memory) {
+    sxml_bundle_resolver_as_resource_resolver_frame *frame = memory;
+    frame->returned = sxml_bundle_resolver_as_resource_resolver(frame->resolver);
+}
+
+static void sxml_call_bundle_resolver_create(void *memory) {
+    sxml_bundle_resolver_create_frame *frame = memory;
+    frame->returned = sxml_bundle_resolver_create(frame->configuration, frame->resolver);
+}
+
+static void sxml_call_bundle_resolver_destroy(void *memory) {
+    sxml_bundle_resolver_destroy_frame *frame = memory;
+    sxml_bundle_resolver_destroy(frame->resolver);
+}
+
+static void sxml_call_counting_allocator_as_allocator(void *memory) {
+    sxml_counting_allocator_as_allocator_frame *frame = memory;
+    frame->returned = sxml_counting_allocator_as_allocator(frame->counting_allocator);
+}
+
 static void sxml_call_counting_allocator_create(void *memory) {
     sxml_counting_allocator_create_frame *frame = memory;
     frame->returned = sxml_counting_allocator_create(frame->allocator, frame->configuration, frame->counting_allocator);
 }
 
+static void sxml_call_counting_allocator_destroy(void *memory) {
+    sxml_counting_allocator_destroy_frame *frame = memory;
+    sxml_counting_allocator_destroy(frame->counting_allocator);
+}
+
+static void sxml_call_counting_allocator_read_counts(void *memory) {
+    sxml_counting_allocator_read_counts_frame *frame = memory;
+    frame->returned = sxml_counting_allocator_read_counts(frame->counting_allocator);
+}
+
 static void sxml_call_default_allocator(void *memory) {
     sxml_default_allocator_frame *frame = memory;
     frame->returned = sxml_default_allocator();
+}
+
+static void sxml_call_item_heap_clear_raised_error(void *memory) {
+    sxml_item_heap_clear_raised_error_frame *frame = memory;
+    sxml_item_heap_clear_raised_error(frame->item_heap);
 }
 
 static void sxml_call_item_release(void *memory) {
@@ -80,6 +125,11 @@ static void sxml_call_optional_feature_get_namespace_bindings(void *memory) {
 static void sxml_call_output_buffer_as_output_stream(void *memory) {
     sxml_output_buffer_as_output_stream_frame *frame = memory;
     frame->returned = sxml_output_buffer_as_output_stream(frame->output_buffer);
+}
+
+static void sxml_call_output_buffer_clear(void *memory) {
+    sxml_output_buffer_clear_frame *frame = memory;
+    sxml_output_buffer_clear(frame->output_buffer);
 }
 
 static void sxml_call_output_buffer_create(void *memory) {
@@ -137,6 +187,21 @@ static void sxml_call_sequence_release(void *memory) {
     sxml_sequence_release(frame->sequence);
 }
 
+static void sxml_call_serialization_parameter_reader_create(void *memory) {
+    sxml_serialization_parameter_reader_create_frame *frame = memory;
+    frame->returned = sxml_serialization_parameter_reader_create(frame->allocator, frame->configuration, frame->parameter_reader);
+}
+
+static void sxml_call_serialization_parameter_reader_destroy(void *memory) {
+    sxml_serialization_parameter_reader_destroy_frame *frame = memory;
+    sxml_serialization_parameter_reader_destroy(frame->parameter_reader);
+}
+
+static void sxml_call_serialization_parameter_reader_read(void *memory) {
+    sxml_serialization_parameter_reader_read_frame *frame = memory;
+    frame->returned = sxml_serialization_parameter_reader_read(frame->parameter_reader, frame->request, frame->parameters);
+}
+
 static void sxml_call_serialize_sequence(void *memory) {
     sxml_serialize_sequence_frame *frame = memory;
     frame->returned = sxml_serialize_sequence(frame->item_heap, frame->request, frame->output_stream);
@@ -155,6 +220,16 @@ static void sxml_call_status_name(void *memory) {
 static void sxml_call_string_from_utf8(void *memory) {
     sxml_string_from_utf8_frame *frame = memory;
     frame->returned = sxml_string_from_utf8(frame->utf8, frame->string);
+}
+
+static void sxml_call_system_clock(void *memory) {
+    sxml_system_clock_frame *frame = memory;
+    frame->returned = sxml_system_clock();
+}
+
+static void sxml_call_version_text(void *memory) {
+    sxml_version_text_frame *frame = memory;
+    frame->returned = sxml_version_text();
 }
 
 static void sxml_call_xpath_expression_create(void *memory) {
@@ -180,8 +255,17 @@ static const sxml_call_function sxml_call_functions[SXML_FUNCTION_COUNT] = {
     sxml_call_allocator_release,
     sxml_call_atomic_item_make,
     sxml_call_builtin_type_identifier,
+    sxml_call_bundle_program_create,
+    sxml_call_bundle_program_destroy,
+    sxml_call_bundle_resolver_as_resource_resolver,
+    sxml_call_bundle_resolver_create,
+    sxml_call_bundle_resolver_destroy,
+    sxml_call_counting_allocator_as_allocator,
     sxml_call_counting_allocator_create,
+    sxml_call_counting_allocator_destroy,
+    sxml_call_counting_allocator_read_counts,
     sxml_call_default_allocator,
+    sxml_call_item_heap_clear_raised_error,
     sxml_call_item_release,
     sxml_call_name_pool_get_name_parts,
     sxml_call_name_pool_get_namespace_uri,
@@ -191,6 +275,7 @@ static const sxml_call_function sxml_call_functions[SXML_FUNCTION_COUNT] = {
     sxml_call_optional_feature_get_name,
     sxml_call_optional_feature_get_namespace_bindings,
     sxml_call_output_buffer_as_output_stream,
+    sxml_call_output_buffer_clear,
     sxml_call_output_buffer_create,
     sxml_call_output_buffer_destroy,
     sxml_call_output_buffer_get_bytes,
@@ -202,10 +287,15 @@ static const sxml_call_function sxml_call_functions[SXML_FUNCTION_COUNT] = {
     sxml_call_sequence_empty,
     sxml_call_sequence_from_item,
     sxml_call_sequence_release,
+    sxml_call_serialization_parameter_reader_create,
+    sxml_call_serialization_parameter_reader_destroy,
+    sxml_call_serialization_parameter_reader_read,
     sxml_call_serialize_sequence,
     sxml_call_status_has_error_record,
     sxml_call_status_name,
     sxml_call_string_from_utf8,
+    sxml_call_system_clock,
+    sxml_call_version_text,
     sxml_call_xpath_expression_create,
     sxml_call_xpath_expression_destroy,
     sxml_call_xpath_expression_evaluate,
@@ -230,6 +320,13 @@ static void sxml_call_allocator_operations_release(void *state, void *memory) {
     sxml_allocator_operations_release_frame frame = {.state = state, .memory = memory};
     const sxml_call_target *target = state;
     target->upcall(target, SXML_CALLBACK_ALLOCATOR_OPERATIONS_RELEASE, &frame);
+}
+
+static sxml_status sxml_call_byte_reader_operations_read(void *state, sxml_memory_view buffer, sxml_byte_reading *reading) {
+    sxml_byte_reader_operations_read_frame frame = {.state = state, .buffer = buffer, .reading = reading, .returned = SXML_STATUS_INPUT_OUTPUT_FAILED};
+    const sxml_call_target *target = state;
+    target->upcall(target, SXML_CALLBACK_BYTE_READER_OPERATIONS_READ, &frame);
+    return frame.returned;
 }
 
 static sxml_status sxml_call_clock_operations_read(void *state, sxml_clock_reading *reading) {
@@ -354,6 +451,10 @@ static const sxml_allocator_operations sxml_call_allocator_operations = {
     .release = sxml_call_allocator_operations_release,
 };
 
+static const sxml_byte_reader_operations sxml_call_byte_reader_operations = {
+    .read = sxml_call_byte_reader_operations_read,
+};
+
 static const sxml_clock_operations sxml_call_clock_operations = {
     .read = sxml_call_clock_operations_read,
 };
@@ -391,6 +492,7 @@ static const sxml_xml_entity_resolver_operations sxml_call_xml_entity_resolver_o
 
 static const void *const sxml_call_operations_tables[SXML_OPERATIONS_COUNT] = {
     &sxml_call_allocator_operations,
+    &sxml_call_byte_reader_operations,
     &sxml_call_clock_operations,
     &sxml_call_file_system_operations,
     &sxml_call_output_stream_operations,

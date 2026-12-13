@@ -875,7 +875,7 @@
   <enum-type type="sxml_xslt_invocation_kind" header="include/sxml/xslt.h" seeded="clang"/>
   <enum-type type="sxml_xslt_principal_module_source" header="include/sxml/xslt.h" seeded="clang"/>
   <enum-type type="sxml_xslt_result_delivery" header="include/sxml/xslt.h" seeded="clang"/>
-  <struct type="sxml_allocation_counts" header="include/sxml/memory.h" seeded="clang">
+  <struct type="sxml_allocation_counts" header="include/sxml/memory.h">
     <field name="attempted_allocation_count" c-type="uint64_t" crossing="copy"/>
     <field name="failed_allocation_count" c-type="uint64_t" crossing="copy"/>
     <field name="release_count" c-type="uint64_t" crossing="copy"/>
@@ -1016,11 +1016,11 @@
     <field name="maximum_uncompressed_byte_count" c-type="size_t" crossing="copy"/>
     <field name="filter" c-type="sxml_bundle_entry_filter" crossing="struct"/>
   </struct>
-  <struct type="sxml_bundle_resolver_configuration" header="include/sxml/bundle.h" seeded="clang">
+  <struct type="sxml_bundle_resolver_configuration" header="include/sxml/bundle.h">
     <field name="allocator" c-type="sxml_allocator" crossing="struct"/>
-    <field name="bundle" c-type="const sxml_bundle *" crossing="handle" ownership="borrowed"/>
-    <field name="fallback" c-type="sxml_resource_resolver" crossing="struct"/>
-  </struct>
+    <field name="bundle" c-type="const sxml_bundle *" crossing="handle" ownership="borrowed" kept-by="sxml_bundle_resolver"/>
+    <field name="fallback" c-type="sxml_resource_resolver" crossing="struct" optional="true" kept-by="sxml_bundle_resolver"/>
+  </struct><struct type="sxml_bundle_program" header="include/sxml/bundle.h"><field name="language" c-type="sxml_program_language" crossing="copy"/><field name="expression" c-type="sxml_xpath_expression *" crossing="handle" ownership="owned" optional="true"/><field name="query" c-type="sxml_xquery_query *" crossing="handle" ownership="owned" optional="true"/><field name="stylesheet" c-type="sxml_xslt_stylesheet *" crossing="handle" ownership="owned" optional="true"/><field name="schematron" c-type="sxml_schematron *" crossing="handle" ownership="owned" optional="true"/></struct><struct type="sxml_bundle_program_request" header="include/sxml/bundle.h"><field name="processor" c-type="sxml_processor *" crossing="handle" ownership="borrowed"/><field name="bundle" c-type="const sxml_bundle *" crossing="handle" ownership="borrowed"/><field name="entry_uri" c-type="sxml_byte_view" crossing="view" lifetime="for-call" optional="true"/><field name="language" c-type="sxml_program_language" crossing="copy"/><field name="error_record" c-type="sxml_error_record *" crossing="out" ownership="filled" optional="true"/></struct>
   <struct type="sxml_bundle_write_entry" header="include/sxml/bundle.h" seeded="clang">
     <field name="path" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
     <field name="uri" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
@@ -1047,11 +1047,11 @@
     <field name="byte_offset" c-type="size_t" crossing="copy"/>
     <field name="byte_count" c-type="size_t" crossing="copy"/>
   </struct>
-  <struct type="sxml_byte_reader" header="include/sxml/processor.h" seeded="clang">
+  <struct type="sxml_byte_reader" header="include/sxml/processor.h">
     <field name="state" c-type="void *" crossing="state"/>
-    <field name="operations" c-type="const sxml_byte_reader_operations *" crossing="in" lifetime="for-owner-life"/>
+    <field name="operations" c-type="const sxml_byte_reader_operations *" crossing="in" lifetime="static"/>
   </struct>
-  <interface-operations type="sxml_byte_reader_operations" header="include/sxml/processor.h" seeded="clang">
+  <interface-operations type="sxml_byte_reader_operations" header="include/sxml/processor.h">
     <field name="read" c-type="sxml_status (*)(void *, sxml_memory_view, sxml_byte_reading *)" crossing="callback">
       <param name="state" c-type="void *" crossing="state"/>
       <param name="buffer" c-type="sxml_memory_view" crossing="view" lifetime="for-call"/>
@@ -1059,7 +1059,7 @@
       <result crossing="copy"/>
     </field>
   </interface-operations>
-  <struct type="sxml_byte_reading" header="include/sxml/processor.h" seeded="clang">
+  <struct type="sxml_byte_reading" header="include/sxml/processor.h">
     <field name="byte_count" c-type="size_t" crossing="copy"/>
     <field name="is_end" c-type="_Bool" crossing="copy"/>
   </struct>
@@ -1106,15 +1106,15 @@
     <field name="collation_bindings" c-type="const sxml_collation_binding *" crossing="in" lifetime="for-owner-life"/>
     <field name="collation_binding_count" c-type="size_t" crossing="copy"/>
   </struct>
-  <struct type="sxml_collection_member" header="include/sxml/processor.h" seeded="clang">
+  <struct type="sxml_collection_member" header="include/sxml/processor.h">
     <field name="uri" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
     <field name="media_type" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
   </struct>
-  <struct type="sxml_collection_member_view" header="include/sxml/processor.h" seeded="clang">
+  <struct type="sxml_collection_member_view" header="include/sxml/processor.h">
     <field name="members" c-type="const sxml_collection_member *" crossing="in" lifetime="for-owner-life"/>
     <field name="member_count" c-type="size_t" crossing="copy"/>
   </struct>
-  <struct type="sxml_collection_selection" header="include/sxml/processor.h" seeded="clang">
+  <struct type="sxml_collection_selection" header="include/sxml/processor.h">
     <field name="form" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
     <field name="recursion" c-type="sxml_collection_recursion" crossing="copy"/>
     <field name="has_uri_filter" c-type="_Bool" crossing="copy"/>
@@ -1611,7 +1611,7 @@
     <field name="byte_count" c-type="size_t" crossing="copy"/>
     <field name="alignment" c-type="size_t" crossing="copy"/>
   </struct>
-  <struct type="sxml_memory_view" header="include/sxml/view.h" seeded="clang">
+  <struct type="sxml_memory_view" header="include/sxml/view.h">
     <field name="bytes" c-type="uint8_t *" crossing="out" ownership="filled"/>
     <field name="byte_count" c-type="size_t" crossing="copy"/>
   </struct>
@@ -1853,16 +1853,16 @@
     <field name="is_nominative" c-type="bool" crossing="copy"/>
     <field name="record_fields" c-type="sxml_record_field_view" crossing="view" lifetime="for-owner-life"/>
   </struct>
-  <struct type="sxml_resource" header="include/sxml/processor.h" seeded="clang">
+  <struct type="sxml_resource" header="include/sxml/processor.h">
     <field name="resource_form" c-type="sxml_resource_form" crossing="copy"/>
-    <field name="content" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
-    <field name="encoding_name" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
-    <field name="resource_uri" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
-    <field name="document_node" c-type="sxml_item" crossing="counted"/>
-    <field name="description" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
-    <field name="items" c-type="sxml_sequence" crossing="counted"/>
+    <field name="content" c-type="sxml_byte_view" crossing="view" until="sxml_resource_resolver_operations.release"/>
+    <field name="encoding_name" c-type="sxml_byte_view" crossing="view" until="sxml_resource_resolver_operations.release"/>
+    <field name="resource_uri" c-type="sxml_byte_view" crossing="view" until="sxml_resource_resolver_operations.release"/>
+    <field name="document_node" c-type="sxml_item" crossing="counted" ownership="transferred"/>
+    <field name="description" c-type="sxml_byte_view" crossing="view" until="sxml_resource_resolver_operations.release"/>
+    <field name="items" c-type="sxml_sequence" crossing="counted" ownership="transferred"/>
     <field name="byte_reader" c-type="sxml_byte_reader" crossing="struct"/>
-    <field name="collection_members" c-type="sxml_collection_member_view" crossing="view" lifetime="for-owner-life"/>
+    <field name="collection_members" c-type="sxml_collection_member_view" crossing="view" until="sxml_resource_resolver_operations.release" optional="true"/>
     <field name="ignores_collection_member_errors" c-type="_Bool" crossing="copy"/>
   </struct>
   <struct type="sxml_resource_entry" header="include/sxml/processor.h" seeded="clang">
@@ -1873,16 +1873,16 @@
     <field name="resource_entries" c-type="const sxml_resource_entry *" crossing="in" lifetime="for-owner-life"/>
     <field name="resource_entry_count" c-type="size_t" crossing="copy"/>
   </struct>
-  <struct type="sxml_resource_request" header="include/sxml/processor.h" seeded="clang">
+  <struct type="sxml_resource_request" header="include/sxml/processor.h">
     <field name="resource_kind" c-type="sxml_resource_kind" crossing="copy"/>
-    <field name="uri_reference" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
-    <field name="absolute_uri" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
+    <field name="uri_reference" c-type="sxml_byte_view" crossing="view" lifetime="for-call"/>
+    <field name="absolute_uri" c-type="sxml_byte_view" crossing="view" lifetime="for-call" optional="true"/>
     <field name="processor" c-type="sxml_processor *" crossing="handle" ownership="borrowed"/>
-    <field name="encoding_name" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
+    <field name="encoding_name" c-type="sxml_byte_view" crossing="view" lifetime="for-call" optional="true"/>
     <field name="is_default_collection" c-type="_Bool" crossing="copy"/>
-    <field name="collection_selection" c-type="const sxml_collection_selection *" crossing="in" lifetime="for-owner-life"/>
-    <field name="target_namespace_uri" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
-    <field name="package_version" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life"/>
+    <field name="collection_selection" c-type="const sxml_collection_selection *" crossing="in" lifetime="for-call" optional="true"/>
+    <field name="target_namespace_uri" c-type="sxml_byte_view" crossing="view" lifetime="for-call" optional="true"/>
+    <field name="package_version" c-type="sxml_byte_view" crossing="view" lifetime="for-call" optional="true"/>
   </struct>
   <struct type="sxml_resource_resolver" header="include/sxml/processor.h">
     <field name="state" c-type="void *" crossing="state"/>
@@ -2096,13 +2096,13 @@
     <field name="sequences" c-type="const sxml_sequence *" crossing="in" lifetime="for-owner-life"/>
     <field name="sequence_count" c-type="size_t" crossing="copy"/>
   </struct>
-  <struct type="sxml_serialization_parameter_read_request" header="include/sxml/serialize.h" seeded="clang">
-    <field name="options" c-type="sxml_sequence" crossing="counted"/>
-    <field name="error_record" c-type="sxml_error_record *" crossing="out" ownership="filled"/>
+  <struct type="sxml_serialization_parameter_read_request" header="include/sxml/serialize.h">
+    <field name="options" c-type="sxml_sequence" crossing="counted" ownership="borrowed"/>
+    <field name="error_record" c-type="sxml_error_record *" crossing="out" ownership="filled" optional="true"/>
   </struct>
-  <struct type="sxml_serialization_parameter_reader_configuration" header="include/sxml/serialize.h" seeded="clang">
-    <field name="allocator" c-type="sxml_allocator" crossing="struct"/>
-    <field name="item_heap" c-type="sxml_item_heap *" crossing="handle" ownership="borrowed"/>
+  <struct type="sxml_serialization_parameter_reader_configuration" header="include/sxml/serialize.h">
+    <field name="allocator" c-type="sxml_allocator" crossing="struct" kept-by="sxml_serialization_parameter_reader"/>
+    <field name="item_heap" c-type="sxml_item_heap *" crossing="handle" ownership="borrowed" kept-by="sxml_serialization_parameter_reader"/>
   </struct>
   <struct type="sxml_serialization_parameters" header="include/sxml/serialize.h">
     <field name="serialization_method" c-type="sxml_serialization_method" crossing="copy"/>
@@ -2929,23 +2929,23 @@
     <param name="request" c-type="const sxml_bundle_open_request *" crossing="in" lifetime="for-call"/>
     <param name="bundle" c-type="sxml_bundle **" crossing="out" ownership="owned"/>
     <result crossing="copy"/>
-  </function>
+  </function><function name="sxml_bundle_program_create" header="include/sxml/bundle.h" returns="sxml_status" group="bundles"><param name="allocator" c-type="sxml_allocator" crossing="struct" kept-by="sxml_bundle_program_destroy"/><param name="request" c-type="const sxml_bundle_program_request *" crossing="in" lifetime="for-call"/><param name="program" c-type="sxml_bundle_program *" crossing="out" ownership="owned"/><result crossing="copy"/></function><function name="sxml_bundle_program_destroy" header="include/sxml/bundle.h" returns="void" group="bundles"><param name="program" c-type="sxml_bundle_program *" crossing="in" lifetime="for-call"/></function>
   <function name="sxml_bundle_read_entry" header="include/sxml/bundle.h" returns="sxml_status" seeded="clang" receiver="sxml_bundle" object="bundle" group="bundles">
     <param name="bundle" c-type="const sxml_bundle *" crossing="handle" ownership="borrowed"/>
     <param name="entry_index" c-type="size_t" crossing="copy"/>
     <param name="bytes" c-type="sxml_byte_view *" crossing="out" ownership="filled"/>
     <result crossing="copy"/>
   </function>
-  <function name="sxml_bundle_resolver_as_resource_resolver" header="include/sxml/bundle.h" returns="sxml_resource_resolver" seeded="clang" receiver="sxml_bundle_resolver" group="bundles">
+  <function name="sxml_bundle_resolver_as_resource_resolver" header="include/sxml/bundle.h" returns="sxml_resource_resolver" receiver="sxml_bundle_resolver" group="bundles">
     <param name="resolver" c-type="sxml_bundle_resolver *" crossing="handle" ownership="borrowed"/>
-    <result crossing="struct"/>
+    <result crossing="struct" until="sxml_bundle_resolver_destroy"/>
   </function>
-  <function name="sxml_bundle_resolver_create" header="include/sxml/bundle.h" returns="sxml_status" seeded="clang" group="bundles">
+  <function name="sxml_bundle_resolver_create" header="include/sxml/bundle.h" returns="sxml_status" group="bundles">
     <param name="configuration" c-type="const sxml_bundle_resolver_configuration *" crossing="in" lifetime="for-call"/>
     <param name="resolver" c-type="sxml_bundle_resolver **" crossing="out" ownership="owned"/>
     <result crossing="copy"/>
   </function>
-  <function name="sxml_bundle_resolver_destroy" header="include/sxml/bundle.h" returns="void" seeded="clang" receiver="sxml_bundle_resolver" group="bundles">
+  <function name="sxml_bundle_resolver_destroy" header="include/sxml/bundle.h" returns="void" receiver="sxml_bundle_resolver" group="bundles">
     <param name="resolver" c-type="sxml_bundle_resolver *" crossing="handle" ownership="transferred"/>
   </function>
   <function name="sxml_bundle_write" header="include/sxml/bundle.h" returns="sxml_status" seeded="clang" group="bundles">
@@ -2975,9 +2975,9 @@
     <param name="collation_uri" c-type="sxml_byte_view" crossing="view" lifetime="for-call"/>
     <result crossing="copy"/>
   </function>
-  <function name="sxml_counting_allocator_as_allocator" header="include/sxml/memory.h" returns="sxml_allocator" seeded="clang" receiver="sxml_counting_allocator" group="memory">
+  <function name="sxml_counting_allocator_as_allocator" header="include/sxml/memory.h" returns="sxml_allocator" receiver="sxml_counting_allocator" group="memory">
     <param name="counting_allocator" c-type="sxml_counting_allocator *" crossing="handle" ownership="borrowed"/>
-    <result crossing="struct"/>
+    <result crossing="struct" until="sxml_counting_allocator_destroy"/>
   </function>
   <function name="sxml_counting_allocator_create" header="include/sxml/memory.h" returns="sxml_status" group="memory">
     <param name="allocator" c-type="sxml_allocator" crossing="struct" kept-by="sxml_counting_allocator"/>
@@ -2985,7 +2985,7 @@
     <param name="counting_allocator" c-type="sxml_counting_allocator **" crossing="out" ownership="owned"/>
     <result crossing="copy"/>
   </function>
-  <function name="sxml_counting_allocator_destroy" header="include/sxml/memory.h" returns="void" seeded="clang" receiver="sxml_counting_allocator" group="memory">
+  <function name="sxml_counting_allocator_destroy" header="include/sxml/memory.h" returns="void" receiver="sxml_counting_allocator" group="memory">
     <param name="counting_allocator" c-type="sxml_counting_allocator *" crossing="handle" ownership="transferred"/>
   </function>
   <function name="sxml_counting_allocator_finalize" header="include/sxml/memory.h" returns="void" seeded="clang" receiver="sxml_counting_allocator" group="memory">
@@ -3002,7 +3002,7 @@
     <param name="requirements" c-type="sxml_memory_requirements *" crossing="out" ownership="filled"/>
     <result crossing="copy"/>
   </function>
-  <function name="sxml_counting_allocator_read_counts" header="include/sxml/memory.h" returns="sxml_allocation_counts" seeded="clang" receiver="sxml_counting_allocator" group="memory">
+  <function name="sxml_counting_allocator_read_counts" header="include/sxml/memory.h" returns="sxml_allocation_counts" receiver="sxml_counting_allocator" group="memory">
     <param name="counting_allocator" c-type="const sxml_counting_allocator *" crossing="handle" ownership="borrowed"/>
     <result crossing="struct"/>
   </function>
@@ -3194,7 +3194,7 @@
     <param name="item" c-type="sxml_item" crossing="counted"/>
     <result crossing="struct"/>
   </function>
-  <function name="sxml_item_heap_clear_raised_error" header="include/sxml/xdm.h" returns="void" seeded="clang" receiver="sxml_item_heap" group="values">
+  <function name="sxml_item_heap_clear_raised_error" header="include/sxml/xdm.h" returns="void" receiver="sxml_item_heap" group="values">
     <param name="item_heap" c-type="sxml_item_heap *" crossing="handle" ownership="borrowed"/>
   </function>
   <function name="sxml_item_heap_create" header="include/sxml/xdm.h" returns="sxml_status" seeded="clang" group="values">
@@ -3465,7 +3465,7 @@
     <param name="output_buffer" c-type="sxml_output_buffer *" crossing="handle" ownership="borrowed"/>
     <result crossing="struct" until="sxml_output_buffer_destroy"/>
   </function>
-  <function name="sxml_output_buffer_clear" header="include/sxml/serialize.h" returns="void" seeded="clang" receiver="sxml_output_buffer" group="values">
+  <function name="sxml_output_buffer_clear" header="include/sxml/serialize.h" returns="void" receiver="sxml_output_buffer" group="values">
     <param name="output_buffer" c-type="sxml_output_buffer *" crossing="handle" ownership="borrowed"/>
   </function>
   <function name="sxml_output_buffer_create" header="include/sxml/serialize.h" returns="sxml_status" group="values">
@@ -3856,13 +3856,13 @@
     <param name="emptiness" c-type="sxml_emptiness *" crossing="out" ownership="filled"/>
     <result crossing="copy"/>
   </function>
-  <function name="sxml_serialization_parameter_reader_create" header="include/sxml/serialize.h" returns="sxml_status" seeded="clang" group="values">
-    <param name="allocator" c-type="sxml_allocator" crossing="struct"/>
+  <function name="sxml_serialization_parameter_reader_create" header="include/sxml/serialize.h" returns="sxml_status" group="values">
+    <param name="allocator" c-type="sxml_allocator" crossing="struct" kept-by="sxml_serialization_parameter_reader"/>
     <param name="configuration" c-type="const sxml_serialization_parameter_reader_configuration *" crossing="in" lifetime="for-call"/>
     <param name="parameter_reader" c-type="sxml_serialization_parameter_reader **" crossing="out" ownership="owned"/>
     <result crossing="copy"/>
   </function>
-  <function name="sxml_serialization_parameter_reader_destroy" header="include/sxml/serialize.h" returns="void" seeded="clang" receiver="sxml_serialization_parameter_reader" group="values">
+  <function name="sxml_serialization_parameter_reader_destroy" header="include/sxml/serialize.h" returns="void" receiver="sxml_serialization_parameter_reader" group="values">
     <param name="parameter_reader" c-type="sxml_serialization_parameter_reader *" crossing="handle" ownership="transferred"/>
   </function>
   <function name="sxml_serialization_parameter_reader_finalize" header="include/sxml/serialize.h" returns="void" seeded="clang" receiver="sxml_serialization_parameter_reader" group="values">
@@ -3879,7 +3879,7 @@
     <param name="requirements" c-type="sxml_memory_requirements *" crossing="out" ownership="filled"/>
     <result crossing="copy"/>
   </function>
-  <function name="sxml_serialization_parameter_reader_read" header="include/sxml/serialize.h" returns="sxml_status" seeded="clang" receiver="sxml_serialization_parameter_reader" group="values">
+  <function name="sxml_serialization_parameter_reader_read" header="include/sxml/serialize.h" returns="sxml_status" receiver="sxml_serialization_parameter_reader" group="values">
     <param name="parameter_reader" c-type="sxml_serialization_parameter_reader *" crossing="handle" ownership="borrowed"/>
     <param name="request" c-type="const sxml_serialization_parameter_read_request *" crossing="in" lifetime="for-call"/>
     <param name="parameters" c-type="sxml_serialization_parameters *" crossing="out" ownership="filled"/>
@@ -4016,7 +4016,7 @@
     <param name="string" c-type="sxml_string *" crossing="out" ownership="filled"/>
     <result crossing="copy"/>
   </function>
-  <function name="sxml_system_clock" header="include/sxml/processor.h" returns="sxml_clock" seeded="clang" group="lifecycle">
+  <function name="sxml_system_clock" header="include/sxml/processor.h" returns="sxml_clock" group="lifecycle">
     <result crossing="struct"/>
   </function>
   <function name="sxml_table_resource_resolver" header="include/sxml/processor.h" returns="sxml_resource_resolver" seeded="clang" group="lifecycle">
@@ -4163,8 +4163,8 @@
     <param name="validation" c-type="sxml_utf8_validation *" crossing="out" ownership="filled"/>
     <result crossing="copy"/>
   </function>
-  <function name="sxml_version_text" header="include/sxml/version.h" returns="const char *" seeded="clang" group="lifecycle">
-    <result crossing="in" lifetime="for-call"/>
+  <function name="sxml_version_text" header="include/sxml/version.h" returns="const char *" group="lifecycle">
+    <result crossing="in" lifetime="static"/>
   </function>
   <function name="sxml_well_known_namespace_identifier" header="include/sxml/name.h" returns="sxml_namespace_uri_identifier" seeded="clang" group="values">
     <param name="well_known_namespace" c-type="sxml_well_known_namespace" crossing="copy"/>

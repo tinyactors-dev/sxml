@@ -9,69 +9,86 @@ export const CORE_FUNCTION = {
   ALLOCATOR_RELEASE: 2,
   ATOMIC_ITEM_MAKE: 3,
   BUILTIN_TYPE_IDENTIFIER: 4,
-  COUNTING_ALLOCATOR_CREATE: 5,
-  DEFAULT_ALLOCATOR: 6,
-  ITEM_RELEASE: 7,
-  NAME_POOL_GET_NAME_PARTS: 8,
-  NAME_POOL_GET_NAMESPACE_URI: 9,
-  NAME_POOL_INTERN_NAME: 10,
-  NAME_POOL_INTERN_NAMESPACE_PREFIX: 11,
-  NAME_POOL_INTERN_NAMESPACE_URI: 12,
-  OPTIONAL_FEATURE_GET_NAME: 13,
-  OPTIONAL_FEATURE_GET_NAMESPACE_BINDINGS: 14,
-  OUTPUT_BUFFER_AS_OUTPUT_STREAM: 15,
-  OUTPUT_BUFFER_CREATE: 16,
-  OUTPUT_BUFFER_DESTROY: 17,
-  OUTPUT_BUFFER_GET_BYTES: 18,
-  PROCESSOR_CREATE: 19,
-  PROCESSOR_DESTROY: 20,
-  PROCESSOR_GET_ITEM_HEAP: 21,
-  PROCESSOR_GET_NAME_POOL: 22,
-  PROCESSOR_PARSE_DOCUMENT: 23,
-  SEQUENCE_EMPTY: 24,
-  SEQUENCE_FROM_ITEM: 25,
-  SEQUENCE_RELEASE: 26,
-  SERIALIZE_SEQUENCE: 27,
-  STATUS_HAS_ERROR_RECORD: 28,
-  STATUS_NAME: 29,
-  STRING_FROM_UTF8: 30,
-  XPATH_EXPRESSION_CREATE: 31,
-  XPATH_EXPRESSION_DESTROY: 32,
-  XPATH_EXPRESSION_EVALUATE: 33,
+  BUNDLE_PROGRAM_CREATE: 5,
+  BUNDLE_PROGRAM_DESTROY: 6,
+  BUNDLE_RESOLVER_AS_RESOURCE_RESOLVER: 7,
+  BUNDLE_RESOLVER_CREATE: 8,
+  BUNDLE_RESOLVER_DESTROY: 9,
+  COUNTING_ALLOCATOR_AS_ALLOCATOR: 10,
+  COUNTING_ALLOCATOR_CREATE: 11,
+  COUNTING_ALLOCATOR_DESTROY: 12,
+  COUNTING_ALLOCATOR_READ_COUNTS: 13,
+  DEFAULT_ALLOCATOR: 14,
+  ITEM_HEAP_CLEAR_RAISED_ERROR: 15,
+  ITEM_RELEASE: 16,
+  NAME_POOL_GET_NAME_PARTS: 17,
+  NAME_POOL_GET_NAMESPACE_URI: 18,
+  NAME_POOL_INTERN_NAME: 19,
+  NAME_POOL_INTERN_NAMESPACE_PREFIX: 20,
+  NAME_POOL_INTERN_NAMESPACE_URI: 21,
+  OPTIONAL_FEATURE_GET_NAME: 22,
+  OPTIONAL_FEATURE_GET_NAMESPACE_BINDINGS: 23,
+  OUTPUT_BUFFER_AS_OUTPUT_STREAM: 24,
+  OUTPUT_BUFFER_CLEAR: 25,
+  OUTPUT_BUFFER_CREATE: 26,
+  OUTPUT_BUFFER_DESTROY: 27,
+  OUTPUT_BUFFER_GET_BYTES: 28,
+  PROCESSOR_CREATE: 29,
+  PROCESSOR_DESTROY: 30,
+  PROCESSOR_GET_ITEM_HEAP: 31,
+  PROCESSOR_GET_NAME_POOL: 32,
+  PROCESSOR_PARSE_DOCUMENT: 33,
+  SEQUENCE_EMPTY: 34,
+  SEQUENCE_FROM_ITEM: 35,
+  SEQUENCE_RELEASE: 36,
+  SERIALIZATION_PARAMETER_READER_CREATE: 37,
+  SERIALIZATION_PARAMETER_READER_DESTROY: 38,
+  SERIALIZATION_PARAMETER_READER_READ: 39,
+  SERIALIZE_SEQUENCE: 40,
+  STATUS_HAS_ERROR_RECORD: 41,
+  STATUS_NAME: 42,
+  STRING_FROM_UTF8: 43,
+  SYSTEM_CLOCK: 44,
+  VERSION_TEXT: 45,
+  XPATH_EXPRESSION_CREATE: 46,
+  XPATH_EXPRESSION_DESTROY: 47,
+  XPATH_EXPRESSION_EVALUATE: 48,
 } as const;
 
 /** The numbers of the callbacks an upcall answers. */
 export const CORE_CALLBACK = {
   ALLOCATOR_OPERATIONS_ALLOCATE: 0,
   ALLOCATOR_OPERATIONS_RELEASE: 1,
-  CLOCK_OPERATIONS_READ: 2,
-  FILE_SYSTEM_OPERATIONS_CANONICALIZE: 3,
-  FILE_SYSTEM_OPERATIONS_CREATE_DIRECTORY: 4,
-  FILE_SYSTEM_OPERATIONS_CREATE_TEMPORARY: 5,
-  FILE_SYSTEM_OPERATIONS_DESCRIBE: 6,
-  FILE_SYSTEM_OPERATIONS_GET_DIRECTORY: 7,
-  FILE_SYSTEM_OPERATIONS_LIST: 8,
-  FILE_SYSTEM_OPERATIONS_MOVE: 9,
-  FILE_SYSTEM_OPERATIONS_READ: 10,
-  FILE_SYSTEM_OPERATIONS_REMOVE: 11,
-  FILE_SYSTEM_OPERATIONS_WRITE: 12,
-  OUTPUT_STREAM_OPERATIONS_WRITE: 13,
-  RESOURCE_RESOLVER_OPERATIONS_RELEASE: 14,
-  RESOURCE_RESOLVER_OPERATIONS_RESOLVE: 15,
-  TRACE_SINK_OPERATIONS_RECEIVE: 16,
-  XML_ENTITY_RESOLVER_OPERATIONS_RELEASE: 17,
-  XML_ENTITY_RESOLVER_OPERATIONS_RESOLVE: 18,
+  BYTE_READER_OPERATIONS_READ: 2,
+  CLOCK_OPERATIONS_READ: 3,
+  FILE_SYSTEM_OPERATIONS_CANONICALIZE: 4,
+  FILE_SYSTEM_OPERATIONS_CREATE_DIRECTORY: 5,
+  FILE_SYSTEM_OPERATIONS_CREATE_TEMPORARY: 6,
+  FILE_SYSTEM_OPERATIONS_DESCRIBE: 7,
+  FILE_SYSTEM_OPERATIONS_GET_DIRECTORY: 8,
+  FILE_SYSTEM_OPERATIONS_LIST: 9,
+  FILE_SYSTEM_OPERATIONS_MOVE: 10,
+  FILE_SYSTEM_OPERATIONS_READ: 11,
+  FILE_SYSTEM_OPERATIONS_REMOVE: 12,
+  FILE_SYSTEM_OPERATIONS_WRITE: 13,
+  OUTPUT_STREAM_OPERATIONS_WRITE: 14,
+  RESOURCE_RESOLVER_OPERATIONS_RELEASE: 15,
+  RESOURCE_RESOLVER_OPERATIONS_RESOLVE: 16,
+  TRACE_SINK_OPERATIONS_RECEIVE: 17,
+  XML_ENTITY_RESOLVER_OPERATIONS_RELEASE: 18,
+  XML_ENTITY_RESOLVER_OPERATIONS_RESOLVE: 19,
 } as const;
 
 /** The numbers of the operations tables sxml_call_operations gives. */
 export const CORE_OPERATIONS = {
   ALLOCATOR: 0,
-  CLOCK: 1,
-  FILE_SYSTEM: 2,
-  OUTPUT_STREAM: 3,
-  RESOURCE_RESOLVER: 4,
-  TRACE_SINK: 5,
-  XML_ENTITY_RESOLVER: 6,
+  BYTE_READER: 1,
+  CLOCK: 2,
+  FILE_SYSTEM: 3,
+  OUTPUT_STREAM: 4,
+  RESOURCE_RESOLVER: 5,
+  TRACE_SINK: 6,
+  XML_ENTITY_RESOLVER: 7,
 } as const;
 
 /** The values of core’s enums. */
@@ -223,6 +240,71 @@ export class BuiltinTypeIdentifierFrame extends CoreStruct {
   get returned(): TypeIdentifier { return new TypeIdentifier(this.memory, this.address + 4); }
 }
 
+/** sxml_bundle_program_create_frame. */
+export class BundleProgramCreateFrame extends CoreStruct {
+  static readonly sizeOf = 20;
+  static readonly alignOf = 4;
+  static readonly coreFunction = CORE_FUNCTION.BUNDLE_PROGRAM_CREATE;
+  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
+  get request(): number { return this.view().getUint32(this.address + 8, true); }
+  set request(value: number) { this.view().setUint32(this.address + 8, value, true); }
+  get program(): number { return this.view().getUint32(this.address + 12, true); }
+  set program(value: number) { this.view().setUint32(this.address + 12, value, true); }
+  get returned(): number { return this.view().getInt32(this.address + 16, true); }
+  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+}
+
+/** sxml_bundle_program_destroy_frame. */
+export class BundleProgramDestroyFrame extends CoreStruct {
+  static readonly sizeOf = 4;
+  static readonly alignOf = 4;
+  static readonly coreFunction = CORE_FUNCTION.BUNDLE_PROGRAM_DESTROY;
+  get program(): number { return this.view().getUint32(this.address + 0, true); }
+  set program(value: number) { this.view().setUint32(this.address + 0, value, true); }
+}
+
+/** sxml_bundle_resolver_as_resource_resolver_frame. */
+export class BundleResolverAsResourceResolverFrame extends CoreStruct {
+  static readonly sizeOf = 12;
+  static readonly alignOf = 4;
+  static readonly coreFunction = CORE_FUNCTION.BUNDLE_RESOLVER_AS_RESOURCE_RESOLVER;
+  get resolver(): number { return this.view().getUint32(this.address + 0, true); }
+  set resolver(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get returned(): ResourceResolver { return new ResourceResolver(this.memory, this.address + 4); }
+}
+
+/** sxml_bundle_resolver_create_frame. */
+export class BundleResolverCreateFrame extends CoreStruct {
+  static readonly sizeOf = 12;
+  static readonly alignOf = 4;
+  static readonly coreFunction = CORE_FUNCTION.BUNDLE_RESOLVER_CREATE;
+  get configuration(): number { return this.view().getUint32(this.address + 0, true); }
+  set configuration(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get resolver(): number { return this.view().getUint32(this.address + 4, true); }
+  set resolver(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get returned(): number { return this.view().getInt32(this.address + 8, true); }
+  set returned(value: number) { this.view().setInt32(this.address + 8, value, true); }
+}
+
+/** sxml_bundle_resolver_destroy_frame. */
+export class BundleResolverDestroyFrame extends CoreStruct {
+  static readonly sizeOf = 4;
+  static readonly alignOf = 4;
+  static readonly coreFunction = CORE_FUNCTION.BUNDLE_RESOLVER_DESTROY;
+  get resolver(): number { return this.view().getUint32(this.address + 0, true); }
+  set resolver(value: number) { this.view().setUint32(this.address + 0, value, true); }
+}
+
+/** sxml_counting_allocator_as_allocator_frame. */
+export class CountingAllocatorAsAllocatorFrame extends CoreStruct {
+  static readonly sizeOf = 12;
+  static readonly alignOf = 4;
+  static readonly coreFunction = CORE_FUNCTION.COUNTING_ALLOCATOR_AS_ALLOCATOR;
+  get countingAllocator(): number { return this.view().getUint32(this.address + 0, true); }
+  set countingAllocator(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get returned(): Allocator { return new Allocator(this.memory, this.address + 4); }
+}
+
 /** sxml_counting_allocator_create_frame. */
 export class CountingAllocatorCreateFrame extends CoreStruct {
   static readonly sizeOf = 20;
@@ -237,12 +319,40 @@ export class CountingAllocatorCreateFrame extends CoreStruct {
   set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
 }
 
+/** sxml_counting_allocator_destroy_frame. */
+export class CountingAllocatorDestroyFrame extends CoreStruct {
+  static readonly sizeOf = 4;
+  static readonly alignOf = 4;
+  static readonly coreFunction = CORE_FUNCTION.COUNTING_ALLOCATOR_DESTROY;
+  get countingAllocator(): number { return this.view().getUint32(this.address + 0, true); }
+  set countingAllocator(value: number) { this.view().setUint32(this.address + 0, value, true); }
+}
+
+/** sxml_counting_allocator_read_counts_frame. */
+export class CountingAllocatorReadCountsFrame extends CoreStruct {
+  static readonly sizeOf = 48;
+  static readonly alignOf = 8;
+  static readonly coreFunction = CORE_FUNCTION.COUNTING_ALLOCATOR_READ_COUNTS;
+  get countingAllocator(): number { return this.view().getUint32(this.address + 0, true); }
+  set countingAllocator(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get returned(): AllocationCounts { return new AllocationCounts(this.memory, this.address + 8); }
+}
+
 /** sxml_default_allocator_frame. */
 export class DefaultAllocatorFrame extends CoreStruct {
   static readonly sizeOf = 8;
   static readonly alignOf = 4;
   static readonly coreFunction = CORE_FUNCTION.DEFAULT_ALLOCATOR;
   get returned(): Allocator { return new Allocator(this.memory, this.address + 0); }
+}
+
+/** sxml_item_heap_clear_raised_error_frame. */
+export class ItemHeapClearRaisedErrorFrame extends CoreStruct {
+  static readonly sizeOf = 4;
+  static readonly alignOf = 4;
+  static readonly coreFunction = CORE_FUNCTION.ITEM_HEAP_CLEAR_RAISED_ERROR;
+  get itemHeap(): number { return this.view().getUint32(this.address + 0, true); }
+  set itemHeap(value: number) { this.view().setUint32(this.address + 0, value, true); }
 }
 
 /** sxml_item_release_frame. */
@@ -350,6 +460,15 @@ export class OutputBufferAsOutputStreamFrame extends CoreStruct {
   get outputBuffer(): number { return this.view().getUint32(this.address + 0, true); }
   set outputBuffer(value: number) { this.view().setUint32(this.address + 0, value, true); }
   get returned(): OutputStream { return new OutputStream(this.memory, this.address + 4); }
+}
+
+/** sxml_output_buffer_clear_frame. */
+export class OutputBufferClearFrame extends CoreStruct {
+  static readonly sizeOf = 4;
+  static readonly alignOf = 4;
+  static readonly coreFunction = CORE_FUNCTION.OUTPUT_BUFFER_CLEAR;
+  get outputBuffer(): number { return this.view().getUint32(this.address + 0, true); }
+  set outputBuffer(value: number) { this.view().setUint32(this.address + 0, value, true); }
 }
 
 /** sxml_output_buffer_create_frame. */
@@ -470,6 +589,44 @@ export class SequenceReleaseFrame extends CoreStruct {
   get sequence(): Sequence { return new Sequence(this.memory, this.address + 0); }
 }
 
+/** sxml_serialization_parameter_reader_create_frame. */
+export class SerializationParameterReaderCreateFrame extends CoreStruct {
+  static readonly sizeOf = 20;
+  static readonly alignOf = 4;
+  static readonly coreFunction = CORE_FUNCTION.SERIALIZATION_PARAMETER_READER_CREATE;
+  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
+  get configuration(): number { return this.view().getUint32(this.address + 8, true); }
+  set configuration(value: number) { this.view().setUint32(this.address + 8, value, true); }
+  get parameterReader(): number { return this.view().getUint32(this.address + 12, true); }
+  set parameterReader(value: number) { this.view().setUint32(this.address + 12, value, true); }
+  get returned(): number { return this.view().getInt32(this.address + 16, true); }
+  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
+}
+
+/** sxml_serialization_parameter_reader_destroy_frame. */
+export class SerializationParameterReaderDestroyFrame extends CoreStruct {
+  static readonly sizeOf = 4;
+  static readonly alignOf = 4;
+  static readonly coreFunction = CORE_FUNCTION.SERIALIZATION_PARAMETER_READER_DESTROY;
+  get parameterReader(): number { return this.view().getUint32(this.address + 0, true); }
+  set parameterReader(value: number) { this.view().setUint32(this.address + 0, value, true); }
+}
+
+/** sxml_serialization_parameter_reader_read_frame. */
+export class SerializationParameterReaderReadFrame extends CoreStruct {
+  static readonly sizeOf = 16;
+  static readonly alignOf = 4;
+  static readonly coreFunction = CORE_FUNCTION.SERIALIZATION_PARAMETER_READER_READ;
+  get parameterReader(): number { return this.view().getUint32(this.address + 0, true); }
+  set parameterReader(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get request(): number { return this.view().getUint32(this.address + 4, true); }
+  set request(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get parameters(): number { return this.view().getUint32(this.address + 8, true); }
+  set parameters(value: number) { this.view().setUint32(this.address + 8, value, true); }
+  get returned(): number { return this.view().getInt32(this.address + 12, true); }
+  set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+}
+
 /** sxml_serialize_sequence_frame. */
 export class SerializeSequenceFrame extends CoreStruct {
   static readonly sizeOf = 20;
@@ -515,6 +672,23 @@ export class StringFromUtf8Frame extends CoreStruct {
   set string(value: number) { this.view().setUint32(this.address + 8, value, true); }
   get returned(): number { return this.view().getInt32(this.address + 12, true); }
   set returned(value: number) { this.view().setInt32(this.address + 12, value, true); }
+}
+
+/** sxml_system_clock_frame. */
+export class SystemClockFrame extends CoreStruct {
+  static readonly sizeOf = 8;
+  static readonly alignOf = 4;
+  static readonly coreFunction = CORE_FUNCTION.SYSTEM_CLOCK;
+  get returned(): Clock { return new Clock(this.memory, this.address + 0); }
+}
+
+/** sxml_version_text_frame. */
+export class VersionTextFrame extends CoreStruct {
+  static readonly sizeOf = 4;
+  static readonly alignOf = 4;
+  static readonly coreFunction = CORE_FUNCTION.VERSION_TEXT;
+  get returned(): number { return this.view().getUint32(this.address + 0, true); }
+  set returned(value: number) { this.view().setUint32(this.address + 0, value, true); }
 }
 
 /** sxml_xpath_expression_create_frame. */
@@ -576,6 +750,19 @@ export class AllocatorOperationsReleaseFrame extends CoreStruct {
   set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
   get memory(): number { return this.view().getUint32(this.address + 4, true); }
   set memory(value: number) { this.view().setUint32(this.address + 4, value, true); }
+}
+
+/** sxml_byte_reader_operations_read_frame. */
+export class ByteReaderOperationsReadFrame extends CoreStruct {
+  static readonly sizeOf = 20;
+  static readonly alignOf = 4;
+  get state(): number { return this.view().getUint32(this.address + 0, true); }
+  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get buffer(): MemoryView { return new MemoryView(this.memory, this.address + 4); }
+  get reading(): number { return this.view().getUint32(this.address + 12, true); }
+  set reading(value: number) { this.view().setUint32(this.address + 12, value, true); }
+  get returned(): number { return this.view().getInt32(this.address + 16, true); }
+  set returned(value: number) { this.view().setInt32(this.address + 16, value, true); }
 }
 
 /** sxml_clock_operations_read_frame. */
@@ -797,6 +984,22 @@ export class CallTarget extends CoreStruct {
   set object(value: number) { this.view().setUint32(this.address + 8, value, true); }
 }
 
+/** sxml_allocation_counts. */
+export class AllocationCounts extends CoreStruct {
+  static readonly sizeOf = 40;
+  static readonly alignOf = 8;
+  get attemptedAllocationCount(): bigint { return this.view().getBigUint64(this.address + 0, true); }
+  set attemptedAllocationCount(value: bigint) { this.view().setBigUint64(this.address + 0, value, true); }
+  get failedAllocationCount(): bigint { return this.view().getBigUint64(this.address + 8, true); }
+  set failedAllocationCount(value: bigint) { this.view().setBigUint64(this.address + 8, value, true); }
+  get releaseCount(): bigint { return this.view().getBigUint64(this.address + 16, true); }
+  set releaseCount(value: bigint) { this.view().setBigUint64(this.address + 16, value, true); }
+  get liveAllocationCount(): bigint { return this.view().getBigUint64(this.address + 24, true); }
+  set liveAllocationCount(value: bigint) { this.view().setBigUint64(this.address + 24, value, true); }
+  get allocatedByteCount(): bigint { return this.view().getBigUint64(this.address + 32, true); }
+  set allocatedByteCount(value: bigint) { this.view().setBigUint64(this.address + 32, value, true); }
+}
+
 /** sxml_allocation_request. */
 export class AllocationRequest extends CoreStruct {
   static readonly sizeOf = 8;
@@ -862,6 +1065,75 @@ export class AvailableDocumentView extends CoreStruct {
   set availableDocumentCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
 }
 
+/** sxml_bundle_program. */
+export class BundleProgram extends CoreStruct {
+  static readonly sizeOf = 20;
+  static readonly alignOf = 4;
+  get language(): number { return this.view().getInt32(this.address + 0, true); }
+  set language(value: number) { this.view().setInt32(this.address + 0, value, true); }
+  get expression(): number { return this.view().getUint32(this.address + 4, true); }
+  set expression(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get query(): number { return this.view().getUint32(this.address + 8, true); }
+  set query(value: number) { this.view().setUint32(this.address + 8, value, true); }
+  get stylesheet(): number { return this.view().getUint32(this.address + 12, true); }
+  set stylesheet(value: number) { this.view().setUint32(this.address + 12, value, true); }
+  get schematron(): number { return this.view().getUint32(this.address + 16, true); }
+  set schematron(value: number) { this.view().setUint32(this.address + 16, value, true); }
+}
+
+/** sxml_bundle_program_request. */
+export class BundleProgramRequest extends CoreStruct {
+  static readonly sizeOf = 24;
+  static readonly alignOf = 4;
+  get processor(): number { return this.view().getUint32(this.address + 0, true); }
+  set processor(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get bundle(): number { return this.view().getUint32(this.address + 4, true); }
+  set bundle(value: number) { this.view().setUint32(this.address + 4, value, true); }
+  get entryUri(): ByteView { return new ByteView(this.memory, this.address + 8); }
+  get language(): number { return this.view().getInt32(this.address + 16, true); }
+  set language(value: number) { this.view().setInt32(this.address + 16, value, true); }
+  get errorRecord(): number { return this.view().getUint32(this.address + 20, true); }
+  set errorRecord(value: number) { this.view().setUint32(this.address + 20, value, true); }
+}
+
+/** sxml_bundle_resolver_configuration. */
+export class BundleResolverConfiguration extends CoreStruct {
+  static readonly sizeOf = 20;
+  static readonly alignOf = 4;
+  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
+  get bundle(): number { return this.view().getUint32(this.address + 8, true); }
+  set bundle(value: number) { this.view().setUint32(this.address + 8, value, true); }
+  get fallback(): ResourceResolver { return new ResourceResolver(this.memory, this.address + 12); }
+}
+
+/** sxml_byte_reader. */
+export class ByteReader extends CoreStruct {
+  static readonly sizeOf = 8;
+  static readonly alignOf = 4;
+  get state(): number { return this.view().getUint32(this.address + 0, true); }
+  set state(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get operations(): number { return this.view().getUint32(this.address + 4, true); }
+  set operations(value: number) { this.view().setUint32(this.address + 4, value, true); }
+}
+
+/** sxml_byte_reader_operations. */
+export class ByteReaderOperations extends CoreStruct {
+  static readonly sizeOf = 4;
+  static readonly alignOf = 4;
+  get read(): number { return this.view().getUint32(this.address + 0, true); }
+  set read(value: number) { this.view().setUint32(this.address + 0, value, true); }
+}
+
+/** sxml_byte_reading. */
+export class ByteReading extends CoreStruct {
+  static readonly sizeOf = 8;
+  static readonly alignOf = 4;
+  get byteCount(): number { return this.view().getUint32(this.address + 0, true); }
+  set byteCount(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get isEnd(): boolean { return this.view().getUint8(this.address + 4) !== 0; }
+  set isEnd(value: boolean) { this.view().setUint8(this.address + 4, value ? 1 : 0); }
+}
+
 /** sxml_byte_view. */
 export class ByteView extends CoreStruct {
   static readonly sizeOf = 8;
@@ -925,6 +1197,37 @@ export class CollationBindingView extends CoreStruct {
   set collationBindings(value: number) { this.view().setUint32(this.address + 0, value, true); }
   get collationBindingCount(): number { return this.view().getUint32(this.address + 4, true); }
   set collationBindingCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+}
+
+/** sxml_collection_member. */
+export class CollectionMember extends CoreStruct {
+  static readonly sizeOf = 16;
+  static readonly alignOf = 4;
+  get uri(): ByteView { return new ByteView(this.memory, this.address + 0); }
+  get mediaType(): ByteView { return new ByteView(this.memory, this.address + 8); }
+}
+
+/** sxml_collection_member_view. */
+export class CollectionMemberView extends CoreStruct {
+  static readonly sizeOf = 8;
+  static readonly alignOf = 4;
+  get members(): number { return this.view().getUint32(this.address + 0, true); }
+  set members(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get memberCount(): number { return this.view().getUint32(this.address + 4, true); }
+  set memberCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+}
+
+/** sxml_collection_selection. */
+export class CollectionSelection extends CoreStruct {
+  static readonly sizeOf = 16;
+  static readonly alignOf = 4;
+  get form(): ByteView { return new ByteView(this.memory, this.address + 0); }
+  get recursion(): number { return this.view().getInt32(this.address + 8, true); }
+  set recursion(value: number) { this.view().setInt32(this.address + 8, value, true); }
+  get hasUriFilter(): boolean { return this.view().getUint8(this.address + 12) !== 0; }
+  set hasUriFilter(value: boolean) { this.view().setUint8(this.address + 12, value ? 1 : 0); }
+  get requiresMemberUris(): boolean { return this.view().getUint8(this.address + 13) !== 0; }
+  set requiresMemberUris(value: boolean) { this.view().setUint8(this.address + 13, value ? 1 : 0); }
 }
 
 /** sxml_counting_allocator_configuration. */
@@ -1244,6 +1547,16 @@ export class Item extends CoreStruct {
   static readonly alignOf = 8;
 }
 
+/** sxml_memory_view. */
+export class MemoryView extends CoreStruct {
+  static readonly sizeOf = 8;
+  static readonly alignOf = 4;
+  get bytes(): number { return this.view().getUint32(this.address + 0, true); }
+  set bytes(value: number) { this.view().setUint32(this.address + 0, value, true); }
+  get byteCount(): number { return this.view().getUint32(this.address + 4, true); }
+  set byteCount(value: number) { this.view().setUint32(this.address + 4, value, true); }
+}
+
 /** sxml_name_identifier. */
 export class NameIdentifier extends CoreStruct {
   static readonly sizeOf = 4;
@@ -1417,6 +1730,43 @@ export class QnameDatum extends CoreStruct {
   get namespacePrefix(): NamespacePrefixIdentifier { return new NamespacePrefixIdentifier(this.memory, this.address + 4); }
 }
 
+/** sxml_resource. */
+export class Resource extends CoreStruct {
+  static readonly sizeOf = 96;
+  static readonly alignOf = 8;
+  get resourceForm(): number { return this.view().getInt32(this.address + 0, true); }
+  set resourceForm(value: number) { this.view().setInt32(this.address + 0, value, true); }
+  get content(): ByteView { return new ByteView(this.memory, this.address + 4); }
+  get encodingName(): ByteView { return new ByteView(this.memory, this.address + 12); }
+  get resourceUri(): ByteView { return new ByteView(this.memory, this.address + 20); }
+  get documentNode(): Item { return new Item(this.memory, this.address + 32); }
+  get description(): ByteView { return new ByteView(this.memory, this.address + 48); }
+  get items(): Sequence { return new Sequence(this.memory, this.address + 56); }
+  get byteReader(): ByteReader { return new ByteReader(this.memory, this.address + 72); }
+  get collectionMembers(): CollectionMemberView { return new CollectionMemberView(this.memory, this.address + 80); }
+  get ignoresCollectionMemberErrors(): boolean { return this.view().getUint8(this.address + 88) !== 0; }
+  set ignoresCollectionMemberErrors(value: boolean) { this.view().setUint8(this.address + 88, value ? 1 : 0); }
+}
+
+/** sxml_resource_request. */
+export class ResourceRequest extends CoreStruct {
+  static readonly sizeOf = 56;
+  static readonly alignOf = 4;
+  get resourceKind(): number { return this.view().getInt32(this.address + 0, true); }
+  set resourceKind(value: number) { this.view().setInt32(this.address + 0, value, true); }
+  get uriReference(): ByteView { return new ByteView(this.memory, this.address + 4); }
+  get absoluteUri(): ByteView { return new ByteView(this.memory, this.address + 12); }
+  get processor(): number { return this.view().getUint32(this.address + 20, true); }
+  set processor(value: number) { this.view().setUint32(this.address + 20, value, true); }
+  get encodingName(): ByteView { return new ByteView(this.memory, this.address + 24); }
+  get isDefaultCollection(): boolean { return this.view().getUint8(this.address + 32) !== 0; }
+  set isDefaultCollection(value: boolean) { this.view().setUint8(this.address + 32, value ? 1 : 0); }
+  get collectionSelection(): number { return this.view().getUint32(this.address + 36, true); }
+  set collectionSelection(value: number) { this.view().setUint32(this.address + 36, value, true); }
+  get targetNamespaceUri(): ByteView { return new ByteView(this.memory, this.address + 40); }
+  get packageVersion(): ByteView { return new ByteView(this.memory, this.address + 48); }
+}
+
 /** sxml_resource_resolver. */
 export class ResourceResolver extends CoreStruct {
   static readonly sizeOf = 8;
@@ -1461,6 +1811,24 @@ export class SequenceType extends CoreStruct {
   get itemType(): TypeIdentifier { return new TypeIdentifier(this.memory, this.address + 0); }
   get occurrence(): number { return this.view().getInt32(this.address + 4, true); }
   set occurrence(value: number) { this.view().setInt32(this.address + 4, value, true); }
+}
+
+/** sxml_serialization_parameter_read_request. */
+export class SerializationParameterReadRequest extends CoreStruct {
+  static readonly sizeOf = 24;
+  static readonly alignOf = 8;
+  get options(): Sequence { return new Sequence(this.memory, this.address + 0); }
+  get errorRecord(): number { return this.view().getUint32(this.address + 16, true); }
+  set errorRecord(value: number) { this.view().setUint32(this.address + 16, value, true); }
+}
+
+/** sxml_serialization_parameter_reader_configuration. */
+export class SerializationParameterReaderConfiguration extends CoreStruct {
+  static readonly sizeOf = 12;
+  static readonly alignOf = 4;
+  get allocator(): Allocator { return new Allocator(this.memory, this.address + 0); }
+  get itemHeap(): number { return this.view().getUint32(this.address + 8, true); }
+  set itemHeap(value: number) { this.view().setUint32(this.address + 8, value, true); }
 }
 
 /** sxml_serialization_parameters. */
