@@ -453,8 +453,8 @@ class Processor(
         return request.handle
     }
 
-    /** The caller's namespaces, prefix and URI in pairs; the host shim
-     *  merges the selected optional features' conventional prefixes. */
+    /** The caller's namespaces, prefix and URI in pairs; the processor
+     *  adds its optional features' conventional prefixes. */
     private fun namespaceTexts(namespaces: Map<String, String>): Array<ByteArray> {
         val texts = ArrayList<ByteArray>()
         for ((prefix, uri) in namespaces) {

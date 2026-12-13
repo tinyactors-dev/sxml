@@ -170,9 +170,9 @@ typedef struct sxml_host_interned_namespaces {
     size_t binding_count;
 } sxml_host_interned_namespaces;
 
-/* Interns the selected optional features' conventional namespace prefixes
-   (unless overridden by input) together with input's caller bindings into
-   output. Caller releases output->bindings with processor->allocator. */
+/* Interns input's caller bindings into output; the processor adds its
+   features' prefixes itself. Caller releases output->bindings with
+   processor->allocator. */
 sxml_status sxml_host_build_namespace_bindings(
     sxml_host_processor *processor, sxml_host_namespace_input input,
     sxml_host_interned_namespaces *output);

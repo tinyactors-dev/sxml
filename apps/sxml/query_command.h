@@ -309,8 +309,9 @@ typedef struct sxml_query_run {
     size_t parameter_count;
     bool has_context_item;
     sxml_item context_item;
-    /* The conventional prefixes of the optional features' namespaces,
-       read from sxml_optional_feature_get_namespace_bindings. */
+    /* The file: prefix the run binds when the processor has no EXPath
+       File (sxml_optional_feature_get_namespace_bindings); the processor
+       binds the prefixes of the features it has. */
     sxml_namespace_binding feature_namespaces[16];
     size_t feature_namespace_count;
     /* The working directory's file URI, file:///DIRECTORY/, owned; empty

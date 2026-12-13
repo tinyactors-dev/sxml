@@ -110,7 +110,10 @@ typedef struct sxml_xquery_query_configuration {
      * The static context the main module starts from, with the rules of
      * include/sxml/xpath.h and these for XQuery:
      * - namespace_bindings are added to XQuery 4.0's predeclared prefixes
-     *   (section 2.1.4: those of XPath and local, output, xq); a prolog
+     *   (section 2.1.4: those of XPath and local, output, xq) and to the
+     *   conventional prefixes of the processor's optional features, which
+     *   they may rebind; a library module sees neither the bindings nor
+     *   the features' prefixes; a prolog
      *   namespace declaration may rebind them, except xml and xmlns
      *   (XQST0070); a prolog default element namespace declaration
      *   replaces a binding with prefix 0;

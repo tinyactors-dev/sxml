@@ -217,9 +217,13 @@ typedef struct sxml_schema_view {
 typedef struct sxml_static_context_configuration {
     /*
      * Statically known namespaces, added to the predeclared prefixes xml,
-     * xs, xsi, fn, map, array, math and err (sxml_well_known_namespace);
-     * a binding may rebind any of them except xml. A binding with prefix 0
-     * sets the default namespace for elements and types (none by default).
+     * xs, xsi, fn, map, array, math and err (sxml_well_known_namespace)
+     * and, for an expression, to the conventional prefixes of the
+     * processor's optional features
+     * (sxml_optional_feature_get_namespace_bindings, such as bin for
+     * EXPath Binary); a binding may rebind any of them except xml. A
+     * binding with prefix 0 sets the default namespace for elements and
+     * types (none by default).
      * Prefixes must be distinct; namespace URI 0 is allowed only with
      * prefix 0.
      */

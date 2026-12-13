@@ -34,6 +34,21 @@ bool sxml_static_context_configuration_is_valid(
 sxml_xpath_static_context sxml_processor_static_context(
     sxml_processor *processor, const sxml_static_context_configuration *context);
 
+/* The namespace bindings an XPath expression or an XQuery main module
+   starts from: the host's, then the conventional prefixes of the
+   processor's optional features (sxml_optional_feature_get_namespace_bindings)
+   that no earlier binding binds. owned is the list's memory, from the
+   processor's allocator, which the caller releases once compiled; NULL
+   when the host's bindings are the whole list. */
+typedef struct sxml_feature_namespaces {
+    sxml_namespace_binding_view namespace_bindings;
+    sxml_namespace_binding *owned;
+} sxml_feature_namespaces;
+
+sxml_status sxml_processor_add_feature_namespaces(sxml_processor *processor,
+                                                  sxml_namespace_binding_view bindings,
+                                                  sxml_feature_namespaces *namespaces);
+
 /* True when context follows the rules of include/sxml/xpath.h (distinct
    variable and document names, document nodes, an xs:language, distinct
    environment variable names). */

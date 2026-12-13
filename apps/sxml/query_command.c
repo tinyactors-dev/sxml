@@ -1180,19 +1180,13 @@ static sxml_status sxml_query_append_feature_namespaces(
     return SXML_STATUS_OK;
 }
 
-/* Binds the conventional prefixes of the optional features' namespaces
-   (sxml_optional_feature_get_namespace_bindings), including file: even
-   without --allow-file-access so calling file:* raises XPST0017 rather
-   than XPST0081. */
+/* The processor binds the prefixes of the features it has; without
+   --allow-file-access it has no EXPath File, and the run binds file:
+   itself, so calling file:* raises XPST0017 rather than XPST0081. */
 static sxml_status sxml_query_bind_feature_namespaces(sxml_query_run *run) {
     run->feature_namespace_count = 0;
-    const sxml_optional_feature_view all_features = sxml_all_optional_features();
-    for (size_t index = 0; index < all_features.optional_feature_count; index += 1) {
-        const sxml_status status = sxml_query_append_feature_namespaces(
-            run, all_features.optional_features[index]);
-        if (status != SXML_STATUS_OK) {
-            return status;
-        }
+    if (sxml_query_allows_file_access(run->invocation)) {
+        return SXML_STATUS_OK;
     }
     return sxml_query_append_feature_namespaces(run, sxml_expath_file_feature());
 }

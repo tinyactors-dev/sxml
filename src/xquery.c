@@ -376,12 +376,20 @@ typedef struct sxml_compiled_query {
 static sxml_status sxml_xquery_compile_query(
     const sxml_xquery_query_configuration *configuration, sxml_compiled_query *compiled) {
     sxml_processor *processor = configuration->processor;
+    sxml_feature_namespaces namespaces = {.namespace_bindings = {0}, .owned = NULL};
+    sxml_status status = sxml_processor_add_feature_namespaces(
+        processor, configuration->static_context.namespace_bindings, &namespaces);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    sxml_static_context_configuration context = configuration->static_context;
+    context.namespace_bindings = namespaces.namespace_bindings;
     const sxml_xpath_static_context static_context =
-        sxml_processor_static_context(processor, &configuration->static_context);
+        sxml_processor_static_context(processor, &context);
     const uint32_t maximum_expression_depth =
         sxml_processor_get_maximum_expression_depth(processor);
     sxml_ast *ast = NULL;
-    sxml_status status = sxml_xquery_build_ast(
+    status = sxml_xquery_build_ast(
         &(sxml_ast_build_request){.expression_text = configuration->expression_text,
                                   .source_name = configuration->source_name,
                                   .allocator = processor->allocator,
@@ -391,6 +399,7 @@ static sxml_status sxml_xquery_compile_query(
                                       sxml_processor_reads_query_text_as_xml_1_1(processor)},
         &ast);
     if (status != SXML_STATUS_OK) {
+        sxml_allocator_release(processor->allocator, namespaces.owned);
         return status;
     }
     if (node_of(ast, module_of(ast))->kind != SXML_AST_KIND_MAIN_MODULE) {
@@ -433,6 +442,7 @@ static sxml_status sxml_xquery_compile_query(
         compiled->revalidation_mode = sxml_xquery_declared_revalidation(ast);
     }
     sxml_ast_destroy(ast);
+    sxml_allocator_release(processor->allocator, namespaces.owned);
     return status;
 }
 

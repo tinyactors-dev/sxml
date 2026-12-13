@@ -242,6 +242,98 @@ sxml_xpath_static_context sxml_processor_static_context(
                                 .in_scope_schemas = context->in_scope_schemas}};
 }
 
+/* True when one of bindings binds prefix. */
+static bool sxml_namespace_bindings_bind(sxml_namespace_binding_view bindings,
+                                         sxml_namespace_prefix_identifier prefix) {
+    for (size_t binding_index = 0; binding_index < bindings.namespace_binding_count;
+         binding_index += 1) {
+        if (bindings.namespace_bindings[binding_index].namespace_prefix.index == prefix.index) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* The bindings of the feature in slot kind_index; none when the processor
+   was not configured with it. */
+static sxml_optional_feature_namespace_binding_view sxml_processor_feature_namespaces(
+    const sxml_processor *processor, size_t kind_index) {
+    return sxml_optional_feature_get_namespace_bindings((sxml_optional_feature){
+        .definition = processor->optional_features.slots[kind_index].definition});
+}
+
+sxml_status sxml_processor_add_feature_namespaces(sxml_processor *processor,
+                                                  sxml_namespace_binding_view bindings,
+                                                  sxml_feature_namespaces *namespaces) {
+    *namespaces = (sxml_feature_namespaces){.namespace_bindings = bindings, .owned = NULL};
+    size_t feature_binding_count = 0;
+    for (size_t kind_index = 0; kind_index < (size_t)SXML_OPTIONAL_FEATURE_KIND_COUNT;
+         kind_index += 1) {
+        feature_binding_count +=
+            sxml_processor_feature_namespaces(processor, kind_index).binding_count;
+    }
+    if (feature_binding_count == 0) {
+        return SXML_STATUS_OK;
+    }
+    size_t binding_count = 0;
+    size_t byte_count = 0;
+    sxml_status status =
+        sxml_size_add(bindings.namespace_binding_count, feature_binding_count, &binding_count);
+    if (status == SXML_STATUS_OK) {
+        status = sxml_size_multiply(binding_count, sizeof(sxml_namespace_binding), &byte_count);
+    }
+    void *memory = NULL;
+    if (status == SXML_STATUS_OK) {
+        status = sxml_allocator_allocate(
+            processor->allocator,
+            (sxml_allocation_request){.byte_count = byte_count,
+                                      .alignment = alignof(sxml_namespace_binding)},
+            &memory);
+    }
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    sxml_namespace_binding *merged = memory;
+    sxml_namespace_binding_view view = {.namespace_bindings = merged,
+                                        .namespace_binding_count = bindings.namespace_binding_count};
+    if (bindings.namespace_binding_count > 0) {
+        memcpy(merged, bindings.namespace_bindings,
+               bindings.namespace_binding_count * sizeof(sxml_namespace_binding));
+    }
+    for (size_t kind_index = 0;
+         status == SXML_STATUS_OK && kind_index < (size_t)SXML_OPTIONAL_FEATURE_KIND_COUNT;
+         kind_index += 1) {
+        const sxml_optional_feature_namespace_binding_view feature =
+            sxml_processor_feature_namespaces(processor, kind_index);
+        for (size_t entry_index = 0;
+             status == SXML_STATUS_OK && entry_index < feature.binding_count;
+             entry_index += 1) {
+            sxml_namespace_binding binding = {.namespace_prefix = {.index = 0},
+                                              .namespace_uri = {.index = 0}};
+            status = sxml_name_pool_intern_namespace_prefix(
+                processor->name_pool, feature.bindings[entry_index].namespace_prefix,
+                &binding.namespace_prefix);
+            if (status != SXML_STATUS_OK ||
+                sxml_namespace_bindings_bind(view, binding.namespace_prefix)) {
+                continue;
+            }
+            status = sxml_name_pool_intern_namespace_uri(
+                processor->name_pool, feature.bindings[entry_index].namespace_uri,
+                &binding.namespace_uri);
+            if (status == SXML_STATUS_OK) {
+                merged[view.namespace_binding_count] = binding;
+                view.namespace_binding_count += 1;
+            }
+        }
+    }
+    if (status != SXML_STATUS_OK) {
+        sxml_allocator_release(processor->allocator, memory);
+        return status;
+    }
+    *namespaces = (sxml_feature_namespaces){.namespace_bindings = view, .owned = merged};
+    return SXML_STATUS_OK;
+}
+
 /* ------------------------------------------------------------ Expressions */
 
 sxml_status sxml_xpath_expression_memory_requirements(
@@ -286,8 +378,16 @@ sxml_status sxml_xpath_expression_initialize(
         }
         memcpy(base_uri_memory, static_base_uri.bytes, static_base_uri.byte_count);
     }
-    sxml_xpath_static_context static_context =
-        sxml_processor_static_context(processor, &configuration->static_context);
+    sxml_feature_namespaces namespaces = {.namespace_bindings = {0}, .owned = NULL};
+    status = sxml_processor_add_feature_namespaces(
+        processor, configuration->static_context.namespace_bindings, &namespaces);
+    if (status != SXML_STATUS_OK) {
+        sxml_allocator_release(processor->allocator, base_uri_memory);
+        return status;
+    }
+    sxml_static_context_configuration context = configuration->static_context;
+    context.namespace_bindings = namespaces.namespace_bindings;
+    sxml_xpath_static_context static_context = sxml_processor_static_context(processor, &context);
     /* XPath only: XQuery has no XPath 1.0 compatibility mode. */
     static_context.has_xpath_1_compatibility_mode =
         configuration->static_context.has_xpath_1_compatibility_mode;
@@ -301,6 +401,7 @@ sxml_status sxml_xpath_expression_initialize(
             .maximum_expression_depth = sxml_processor_get_maximum_expression_depth(processor),
             .error_record = configuration->error_record},
         &unit);
+    sxml_allocator_release(processor->allocator, namespaces.owned);
     if (status != SXML_STATUS_OK) {
         sxml_allocator_release(processor->allocator, base_uri_memory);
         return status;

@@ -465,50 +465,17 @@ static sxml_status sxml_host_populate_described_variables(sxml_host_expression *
     return SXML_STATUS_OK;
 }
 
-static bool sxml_host_caller_has_prefix(sxml_host_namespace_input input,
-                                        sxml_byte_view prefix) {
-    for (size_t index = 0; index < input.namespace_count; index += 1) {
-        const sxml_byte_view candidate = input.namespaces[index].namespace_prefix;
-        if (candidate.byte_count == prefix.byte_count &&
-            (prefix.byte_count == 0 ||
-             memcmp(candidate.bytes, prefix.bytes, prefix.byte_count) == 0)) {
-            return true;
-        }
-    }
-    return false;
-}
-
 sxml_status sxml_host_build_namespace_bindings(
     sxml_host_processor *processor, sxml_host_namespace_input input,
     sxml_host_interned_namespaces *output) {
     *output = (sxml_host_interned_namespaces){.bindings = NULL, .binding_count = 0};
-    sxml_optional_feature selected_features[SXML_HOST_MAXIMUM_FEATURE_COUNT];
-    const sxml_optional_feature_view features =
-        sxml_host_select_features(processor->feature_mask, selected_features);
-
-    size_t feature_binding_count = 0;
-    for (size_t feature_index = 0; feature_index < features.optional_feature_count;
-         feature_index += 1) {
-        const sxml_optional_feature_namespace_binding_view view =
-            sxml_optional_feature_get_namespace_bindings(
-                features.optional_features[feature_index]);
-        for (size_t entry_index = 0; entry_index < view.binding_count; entry_index += 1) {
-            if (!sxml_host_caller_has_prefix(input,
-                                             view.bindings[entry_index].namespace_prefix)) {
-                feature_binding_count += 1;
-            }
-        }
-    }
-
-    size_t total_count = 0;
-    sxml_status status =
-        sxml_size_add(feature_binding_count, input.namespace_count, &total_count);
-    if (status != SXML_STATUS_OK || total_count == 0) {
-        return status;
+    const size_t total_count = input.namespace_count;
+    if (total_count == 0) {
+        return SXML_STATUS_OK;
     }
 
     void *memory = NULL;
-    status = sxml_host_allocate_array(
+    sxml_status status = sxml_host_allocate_array(
         processor->allocator,
         (sxml_host_array_request){
             .element = {.byte_count = sizeof(sxml_namespace_binding),
@@ -521,31 +488,6 @@ sxml_status sxml_host_build_namespace_bindings(
     sxml_namespace_binding *bindings = memory;
     sxml_name_pool *name_pool = sxml_processor_get_name_pool(processor->processor);
     size_t write_index = 0;
-
-    for (size_t feature_index = 0;
-         status == SXML_STATUS_OK && feature_index < features.optional_feature_count;
-         feature_index += 1) {
-        const sxml_optional_feature_namespace_binding_view view =
-            sxml_optional_feature_get_namespace_bindings(
-                features.optional_features[feature_index]);
-        for (size_t entry_index = 0;
-             status == SXML_STATUS_OK && entry_index < view.binding_count;
-             entry_index += 1) {
-            const sxml_optional_feature_namespace_binding source = view.bindings[entry_index];
-            if (sxml_host_caller_has_prefix(input, source.namespace_prefix)) {
-                continue;
-            }
-            status = sxml_name_pool_intern_namespace_prefix(
-                name_pool, source.namespace_prefix,
-                &bindings[write_index].namespace_prefix);
-            if (status == SXML_STATUS_OK) {
-                status = sxml_name_pool_intern_namespace_uri(
-                    name_pool, source.namespace_uri,
-                    &bindings[write_index].namespace_uri);
-            }
-            write_index += 1;
-        }
-    }
 
     for (size_t namespace_index = 0;
          status == SXML_STATUS_OK && namespace_index < input.namespace_count;

@@ -401,8 +401,8 @@ public final class Processor {
         return try adopt(sxml_host_string(handle, &view))
     }
 
-    /// The caller's namespaces; the host shim merges the selected optional
-    /// features' conventional prefixes automatically.
+    /// The caller's namespaces; the processor adds its optional
+    /// features' conventional prefixes itself.
     private func staticNamespaces(_ namespaces: [String: String]) -> [(String, String)] {
         return namespaces.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }
     }
