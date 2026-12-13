@@ -89,44 +89,45 @@ internal object CoreFunction {
     const val SERIALIZATION_PARAMETER_READER_DESTROY: Int = 82
     const val SERIALIZATION_PARAMETER_READER_READ: Int = 83
     const val SERIALIZE_SEQUENCE: Int = 84
-    const val STATUS_HAS_ERROR_RECORD: Int = 85
-    const val STATUS_NAME: Int = 86
-    const val STRING_FROM_UTF8: Int = 87
-    const val SYSTEM_CLOCK: Int = 88
-    const val TREE_BUILDER_COPY_NODE: Int = 89
-    const val TREE_RELEASE: Int = 90
-    const val VERSION_TEXT: Int = 91
-    const val XML_PARSER_CREATE: Int = 92
-    const val XML_PARSER_DESTROY: Int = 93
-    const val XML_PARSER_PARSE: Int = 94
-    const val XPATH_EXPRESSION_CREATE: Int = 95
-    const val XPATH_EXPRESSION_DESTROY: Int = 96
-    const val XPATH_EXPRESSION_EVALUATE: Int = 97
-    const val XPATH_EXPRESSION_GET_VARIABLE: Int = 98
-    const val XPATH_EXPRESSION_LOAD: Int = 99
-    const val XPATH_EXPRESSION_PROGRAM: Int = 100
-    const val XPATH_EXPRESSION_SAVE: Int = 101
-    const val XPATH_EXPRESSION_VARIABLE_COUNT: Int = 102
-    const val XQUERY_QUERY_CREATE: Int = 103
-    const val XQUERY_QUERY_DESTROY: Int = 104
-    const val XQUERY_QUERY_EVALUATE: Int = 105
-    const val XQUERY_QUERY_GET_SERIALIZATION_PARAMETERS: Int = 106
-    const val XQUERY_QUERY_IS_UPDATING: Int = 107
-    const val XQUERY_QUERY_LOAD: Int = 108
-    const val XQUERY_QUERY_PROGRAM: Int = 109
-    const val XQUERY_QUERY_SAVE: Int = 110
-    const val XSLT_RESULT_DOCUMENT_COLLECTOR_AS_HANDLER: Int = 111
-    const val XSLT_RESULT_DOCUMENT_COLLECTOR_CREATE: Int = 112
-    const val XSLT_RESULT_DOCUMENT_COLLECTOR_DESTROY: Int = 113
-    const val XSLT_RESULT_DOCUMENT_COLLECTOR_GET_RESULT_DOCUMENT: Int = 114
-    const val XSLT_RESULT_DOCUMENT_COLLECTOR_GET_RESULT_DOCUMENT_COUNT: Int = 115
-    const val XSLT_STYLESHEET_CREATE: Int = 116
-    const val XSLT_STYLESHEET_DESTROY: Int = 117
-    const val XSLT_STYLESHEET_GET_OUTPUT_DEFINITION: Int = 118
-    const val XSLT_STYLESHEET_LOAD: Int = 119
-    const val XSLT_STYLESHEET_PROGRAM: Int = 120
-    const val XSLT_STYLESHEET_SAVE: Int = 121
-    const val XSLT_STYLESHEET_TRANSFORM: Int = 122
+    const val SOURCE_CODE_CHECK_LANGUAGE: Int = 85
+    const val STATUS_HAS_ERROR_RECORD: Int = 86
+    const val STATUS_NAME: Int = 87
+    const val STRING_FROM_UTF8: Int = 88
+    const val SYSTEM_CLOCK: Int = 89
+    const val TREE_BUILDER_COPY_NODE: Int = 90
+    const val TREE_RELEASE: Int = 91
+    const val VERSION_TEXT: Int = 92
+    const val XML_PARSER_CREATE: Int = 93
+    const val XML_PARSER_DESTROY: Int = 94
+    const val XML_PARSER_PARSE: Int = 95
+    const val XPATH_EXPRESSION_CREATE: Int = 96
+    const val XPATH_EXPRESSION_DESTROY: Int = 97
+    const val XPATH_EXPRESSION_EVALUATE: Int = 98
+    const val XPATH_EXPRESSION_GET_VARIABLE: Int = 99
+    const val XPATH_EXPRESSION_LOAD: Int = 100
+    const val XPATH_EXPRESSION_PROGRAM: Int = 101
+    const val XPATH_EXPRESSION_SAVE: Int = 102
+    const val XPATH_EXPRESSION_VARIABLE_COUNT: Int = 103
+    const val XQUERY_QUERY_CREATE: Int = 104
+    const val XQUERY_QUERY_DESTROY: Int = 105
+    const val XQUERY_QUERY_EVALUATE: Int = 106
+    const val XQUERY_QUERY_GET_SERIALIZATION_PARAMETERS: Int = 107
+    const val XQUERY_QUERY_IS_UPDATING: Int = 108
+    const val XQUERY_QUERY_LOAD: Int = 109
+    const val XQUERY_QUERY_PROGRAM: Int = 110
+    const val XQUERY_QUERY_SAVE: Int = 111
+    const val XSLT_RESULT_DOCUMENT_COLLECTOR_AS_HANDLER: Int = 112
+    const val XSLT_RESULT_DOCUMENT_COLLECTOR_CREATE: Int = 113
+    const val XSLT_RESULT_DOCUMENT_COLLECTOR_DESTROY: Int = 114
+    const val XSLT_RESULT_DOCUMENT_COLLECTOR_GET_RESULT_DOCUMENT: Int = 115
+    const val XSLT_RESULT_DOCUMENT_COLLECTOR_GET_RESULT_DOCUMENT_COUNT: Int = 116
+    const val XSLT_STYLESHEET_CREATE: Int = 117
+    const val XSLT_STYLESHEET_DESTROY: Int = 118
+    const val XSLT_STYLESHEET_GET_OUTPUT_DEFINITION: Int = 119
+    const val XSLT_STYLESHEET_LOAD: Int = 120
+    const val XSLT_STYLESHEET_PROGRAM: Int = 121
+    const val XSLT_STYLESHEET_SAVE: Int = 122
+    const val XSLT_STYLESHEET_TRANSFORM: Int = 123
 }
 
 /** The numbers of the callbacks an upcall answers. */
@@ -433,6 +434,14 @@ internal object CoreEnum {
         const val JSON: Int = 5
         const val CSV: Int = 6
         const val EXI: Int = 7
+    }
+    object SourceCodeLanguageProblem {
+        const val NONE: Int = 0
+        const val NAME: Int = 1
+        const val ABI: Int = 2
+        const val HIGHLIGHTS_QUERY: Int = 3
+        const val LOCALS_QUERY: Int = 4
+        const val INJECTIONS_QUERY: Int = 5
     }
     object SourceLocationPolicy {
         const val AUTOMATIC: Int = 0
@@ -1153,6 +1162,14 @@ internal object Core {
         val outputStream: OutputStream get() = OutputStream(coreBlock, coreOffset + 16)
         var returned: Int get() = getInt(32); set(value) { putInt(32, value) }
         companion object : CoreType<SerializeSequenceFrame>(40, 8, ::SerializeSequenceFrame)
+    }
+
+    /** sxml_source_code_check_language_frame. */
+    class SourceCodeCheckLanguageFrame(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 24, CoreFunction.SOURCE_CODE_CHECK_LANGUAGE) {
+        var language: Long get() = getLong(0); set(value) { putLong(0, value) }
+        var report: Long get() = getLong(8); set(value) { putLong(8, value) }
+        var returned: Int get() = getInt(16); set(value) { putInt(16, value) }
+        companion object : CoreType<SourceCodeCheckLanguageFrame>(24, 8, ::SourceCodeCheckLanguageFrame)
     }
 
     /** sxml_status_has_error_record_frame. */
@@ -2793,6 +2810,14 @@ internal object Core {
         val injectionsQuery: ByteView get() = ByteView(coreBlock, coreOffset + 56)
         val injectionRegex: ByteView get() = ByteView(coreBlock, coreOffset + 72)
         companion object : CoreType<SourceCodeLanguage>(88, 8, ::SourceCodeLanguage)
+    }
+
+    /** sxml_source_code_language_report. */
+    class SourceCodeLanguageReport(block: CoreBlock, offset: Long = 0) : CoreStruct(block, offset, 16) {
+        var problem: Int get() = getInt(0); set(value) { putInt(0, value) }
+        var abiVersion: Int get() = getInt(4); set(value) { putInt(4, value) }
+        var byteOffset: Long get() = getLong(8); set(value) { putLong(8, value) }
+        companion object : CoreType<SourceCodeLanguageReport>(16, 8, ::SourceCodeLanguageReport)
     }
 
     /** sxml_source_code_language_view. */

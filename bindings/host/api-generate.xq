@@ -13,7 +13,6 @@ xquery version "4.0";
  :   sxml xquery --context-item=bindings/host/api.xml \
  :     --param=target=<target> \
  :     [--param=host_described=/path/to/sxml_host.api.json] \
- :     [--param=js_described=/path/to/sxml_javascript.api.json] \
  :     bindings/host/api-generate.xq --method=text
  :)
 
@@ -22,7 +21,6 @@ declare namespace local = "https://www.tinyactors.dev/ns/sxml/api/generate";
 
 declare variable $target as xs:string external := "json";
 declare variable $host_described as xs:string external := "";
-declare variable $js_described as xs:string external := "";
 
 declare variable $nl as xs:string := "&#10;";
 
@@ -51,17 +49,6 @@ declare function local:ts-string($s as xs:string) as xs:string {
 
 declare function local:swift-string($s as xs:string) as xs:string {
   """" || replace(replace($s, "\\", "\\\\"), """", "\\""") || """"
-};
-
-declare function local:wasm32-layouts($path as xs:string) as map(*)? {
-  if ($path = "") then ()
-  else
-    let $doc := json-doc($path)
-    return map:merge(
-      for $t in $doc?types?*
-      where map:contains($t, "layout") and map:contains($t?layout, "wasm32")
-      return map:entry(string($t?name), $t?layout?wasm32)
-    )
 };
 
 declare function local:all-layouts($path as xs:string) as map(*)? {
@@ -228,8 +215,6 @@ declare function local:emit-json($api as element(api:api)) as xs:string {
 };
 
 declare function local:emit-typescript($api as element(api:api)) as xs:string {
-  let $host-wasm := local:wasm32-layouts($host_described)
-  let $js-wasm := local:wasm32-layouts($js_described)
   let $enum := function($name as xs:string) as element(api:enum) { $api/api:types/api:enum[@name = $name] }
   let $union-type := function($e as element(api:enum), $ts-name as xs:string, $doc as xs:string, $exclude as xs:string*) as xs:string {
     "/** " || $doc || " */" || $nl ||
@@ -263,55 +248,6 @@ declare function local:emit-typescript($api as element(api:api)) as xs:string {
         $nl
       ) || $nl || "} as const;"
   }
-  let $layout-entry := function($layouts as map(*)?, $struct-name as xs:string) as xs:string? {
-    if (empty($layouts) or not(map:contains($layouts, $struct-name))) then ()
-    else
-      let $s := $layouts($struct-name)
-      let $size := xs:integer($s?size)
-      let $words := $size idiv 4
-      let $fields :=
-        if (map:contains($s, "offsets")) then
-          string-join(
-            for $fname in map:keys($s?offsets)
-            order by xs:integer($s?offsets($fname)), $fname
-            let $off := xs:integer($s?offsets($fname))
-            return "      " || $fname || ": " || ($off idiv 4) || ",",
-            $nl
-          )
-        else ""
-      return
-        "  " || $struct-name || ": {" || $nl ||
-        "    bytes: " || $size || "," || $nl ||
-        "    words: " || $words || "," || $nl ||
-        "    fieldWords: {" || $nl ||
-        $fields || $nl ||
-        "    }," || $nl ||
-        "  },"
-  }
-  let $wasm-structs := (
-    "sxml_host_error",
-    "sxml_host_side_result",
-    "sxml_host_side_result_list",
-    "sxml_host_validate_request",
-    "sxml_host_transform_request",
-    "sxml_host_query_evaluate_request",
-    "sxml_host_exi_encode_request",
-    "sxml_host_exi_parse_request",
-    "sxml_host_schematron_description",
-    "sxml_host_program_info",
-    "sxml_host_disassemble_request",
-    "sxml_host_expression_description",
-    "sxml_host_bundle_open_options",
-    "sxml_host_bundle_info",
-    "sxml_host_bundle_entry_info",
-    "sxml_host_bundle_write_entry",
-    "sxml_host_bundle_write_request",
-    "sxml_host_bundle_run_request"
-  )
-  let $layout-lines := (
-    for $n in $wasm-structs return $layout-entry($host-wasm, $n),
-    $layout-entry($js-wasm, "sxml_javascript_processor_request")
-  )
   return string-join((
     "// Generated from bindings/host/api.xml by bindings/host/api-generate.xq.",
     "// Do not edit by hand; regenerate via bindings/host/check-api.mjs --update.",
@@ -371,18 +307,6 @@ declare function local:emit-typescript($api as element(api:api)) as xs:string {
     $label-array($enum("sxml_bundle_compression"), "BUNDLE_COMPRESSIONS", "BundleCompression", ()),
     "",
     $const-object($enum("sxml_status"), "SXML_STATUS"),
-    "",
-    $const-object($enum("sxml_resource_form"), "SXML_RESOURCE_FORM"),
-    "",
-    $const-object($enum("sxml_xslt_invocation_kind"), "SXML_XSLT_INVOCATION_KIND"),
-    "",
-    $const-object($enum("sxml_host_output_event_kind"), "SXML_HOST_OUTPUT_EVENT_KIND"),
-    "",
-    $const-object($enum("sxml_host_side_result_kind"), "SXML_HOST_SIDE_RESULT_KIND"),
-    "",
-    "export const WASM32_LAYOUT = {",
-    $layout-lines,
-    "} as const;",
     ""
   ), $nl)
 };
@@ -661,6 +585,8 @@ return
     case "kotlin" return local:emit-kotlin($api)
     case "swift" return local:emit-swift($api)
     default return error(xs:QName("local:unknown-target"), "unknown api-generate target: " || $target)
+
+
 
 
 

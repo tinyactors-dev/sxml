@@ -1,7 +1,7 @@
 // Streamed output and input of the JavaScript package (D294): sinks that
 // receive serialized output a chunk at a time, adapters to WHATWG and
-// Node.js streams, and the router that hands the shim's output events
-// (bindings/host/sxml_host.h, "Streams") to them.
+// Node.js streams, and the router that hands a call's output events
+// (ChunkedOutput, src/core-processor.ts) to them.
 //
 // An evaluation runs synchronously inside sxml.wasm, so a sink is called
 // during the call that serializes, once per chunk (64 KiB by default,
@@ -153,10 +153,10 @@ export interface GatheredDocument {
 }
 
 /**
- * Routes one call's output events (sxml_host_output_event) to sinks: bytes
- * go to the principal sink, or to the sink of the result document opened
- * and not yet closed, which openDocument chooses; a document without one
- * is gathered as text. @internal
+ * Routes one call's output events (bytes, a result document opened or
+ * closed) to sinks: bytes go to the principal sink, or to the sink of the
+ * result document opened and not yet closed, which openDocument chooses;
+ * a document without one is gathered as text. @internal
  */
 export class OutputRouter {
   private readonly principal: OutputSink | undefined;

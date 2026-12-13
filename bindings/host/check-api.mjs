@@ -52,8 +52,8 @@ try {
   // 1. Validate bindings/host/api.xml against bindings/host/api.xsd.
   run(sxmlBin, ['validate', '--schema=bindings/host/api.xsd', 'bindings/host/api.xml']);
 
-  // 2. Describe bindings/host/sxml_host.h, the five re-exported enum headers,
-  //    and bindings/javascript/sxml_javascript.h via Clang AST + probes.
+  // 2. Describe bindings/host/sxml_host.h and the re-exported enum headers
+  //    via Clang AST + probes.
   const describeScript = join(scriptDir, 'api-describe.mjs');
   const describeSpecs = [
     { out: 'sxml_host.api.json', args: ['bindings/host/sxml_host.h', 'sxml_host_', 'include', '--layouts'] },
@@ -64,7 +64,6 @@ try {
     { out: 'exi.h.json', args: ['include/sxml/exi.h', 'sxml_', 'include'] },
     { out: 'program.h.json', args: ['include/sxml/program.h', 'sxml_', 'include'] },
     { out: 'bundle.h.json', args: ['include/sxml/bundle.h', 'sxml_', 'include'] },
-    { out: 'sxml_javascript.api.json', args: ['bindings/javascript/sxml_javascript.h', 'sxml_javascript_', 'include', 'bindings/host', '--layouts'] },
   ];
 
   const jsonPaths = {};
@@ -124,10 +123,7 @@ try {
     {
       name: 'typescript',
       path: 'bindings/javascript/src/generated.ts',
-      extra: [
-        `--param=host_described=${jsonPaths['sxml_host.api.json']}`,
-        `--param=js_described=${jsonPaths['sxml_javascript.api.json']}`,
-      ],
+      extra: [],
     },
     {
       name: 'kotlin',

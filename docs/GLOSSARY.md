@@ -494,7 +494,7 @@ One spelling per concept. Identifiers use these words exactly. Add a term
 | `ixml_grammar` | An Invisible XML grammar compiled for the Earley parser: rules, alternatives, terminals and marks |
 | `ixml_mark` | How a rule, nonterminal or terminal appears in the XML of a parse: as an element (`^`), an attribute (`@`) or hidden (`-`; the Specification's "deleted") |
 | `javascript_package` | The hand-written TypeScript package in `bindings/javascript/` (npm name `@tinyactors/sxml`, D239) that loads `sxml.wasm` in Node.js and browsers (D10, D138) |
-| `javascript_shim` | The export files of the JavaScript package (`bindings/javascript/sxml_javascript_exports.c`, `sxml_javascript_full_exports.c` and the resolver over the import `sxml_host.resolve` in `sxml_javascript_host.c`): the names under which `sxml.wasm` and `sxml-full.wasm` export the `host_shim` (D138, D240) |
+| `javascript_shim` | The one C file of the JavaScript package (`bindings/javascript/sxml_javascript_core.c`): the upcall through which sxml.wasm reaches the package's callbacks, knowing no core function; the package calls core through sxml_call alone (D138, D342) |
 | `jni_glue` | The one C file of the Kotlin binding (`bindings/kotlin/src/main/c/sxml_kotlin_core.c`): natives that call core through sxml_call and run its callbacks, knowing no core function (D238, D342) |
 | `join` / `split` | Concatenate two array trees, keeping balance / cut an array tree before a member index into two |
 | `json_event` | One step of walking a JSON text: the start or end of an object or array, a key, or a scalar; what a JSON sink receives |

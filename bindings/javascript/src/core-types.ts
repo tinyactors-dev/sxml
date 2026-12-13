@@ -89,44 +89,45 @@ export const CORE_FUNCTION = {
   SERIALIZATION_PARAMETER_READER_DESTROY: 82,
   SERIALIZATION_PARAMETER_READER_READ: 83,
   SERIALIZE_SEQUENCE: 84,
-  STATUS_HAS_ERROR_RECORD: 85,
-  STATUS_NAME: 86,
-  STRING_FROM_UTF8: 87,
-  SYSTEM_CLOCK: 88,
-  TREE_BUILDER_COPY_NODE: 89,
-  TREE_RELEASE: 90,
-  VERSION_TEXT: 91,
-  XML_PARSER_CREATE: 92,
-  XML_PARSER_DESTROY: 93,
-  XML_PARSER_PARSE: 94,
-  XPATH_EXPRESSION_CREATE: 95,
-  XPATH_EXPRESSION_DESTROY: 96,
-  XPATH_EXPRESSION_EVALUATE: 97,
-  XPATH_EXPRESSION_GET_VARIABLE: 98,
-  XPATH_EXPRESSION_LOAD: 99,
-  XPATH_EXPRESSION_PROGRAM: 100,
-  XPATH_EXPRESSION_SAVE: 101,
-  XPATH_EXPRESSION_VARIABLE_COUNT: 102,
-  XQUERY_QUERY_CREATE: 103,
-  XQUERY_QUERY_DESTROY: 104,
-  XQUERY_QUERY_EVALUATE: 105,
-  XQUERY_QUERY_GET_SERIALIZATION_PARAMETERS: 106,
-  XQUERY_QUERY_IS_UPDATING: 107,
-  XQUERY_QUERY_LOAD: 108,
-  XQUERY_QUERY_PROGRAM: 109,
-  XQUERY_QUERY_SAVE: 110,
-  XSLT_RESULT_DOCUMENT_COLLECTOR_AS_HANDLER: 111,
-  XSLT_RESULT_DOCUMENT_COLLECTOR_CREATE: 112,
-  XSLT_RESULT_DOCUMENT_COLLECTOR_DESTROY: 113,
-  XSLT_RESULT_DOCUMENT_COLLECTOR_GET_RESULT_DOCUMENT: 114,
-  XSLT_RESULT_DOCUMENT_COLLECTOR_GET_RESULT_DOCUMENT_COUNT: 115,
-  XSLT_STYLESHEET_CREATE: 116,
-  XSLT_STYLESHEET_DESTROY: 117,
-  XSLT_STYLESHEET_GET_OUTPUT_DEFINITION: 118,
-  XSLT_STYLESHEET_LOAD: 119,
-  XSLT_STYLESHEET_PROGRAM: 120,
-  XSLT_STYLESHEET_SAVE: 121,
-  XSLT_STYLESHEET_TRANSFORM: 122,
+  SOURCE_CODE_CHECK_LANGUAGE: 85,
+  STATUS_HAS_ERROR_RECORD: 86,
+  STATUS_NAME: 87,
+  STRING_FROM_UTF8: 88,
+  SYSTEM_CLOCK: 89,
+  TREE_BUILDER_COPY_NODE: 90,
+  TREE_RELEASE: 91,
+  VERSION_TEXT: 92,
+  XML_PARSER_CREATE: 93,
+  XML_PARSER_DESTROY: 94,
+  XML_PARSER_PARSE: 95,
+  XPATH_EXPRESSION_CREATE: 96,
+  XPATH_EXPRESSION_DESTROY: 97,
+  XPATH_EXPRESSION_EVALUATE: 98,
+  XPATH_EXPRESSION_GET_VARIABLE: 99,
+  XPATH_EXPRESSION_LOAD: 100,
+  XPATH_EXPRESSION_PROGRAM: 101,
+  XPATH_EXPRESSION_SAVE: 102,
+  XPATH_EXPRESSION_VARIABLE_COUNT: 103,
+  XQUERY_QUERY_CREATE: 104,
+  XQUERY_QUERY_DESTROY: 105,
+  XQUERY_QUERY_EVALUATE: 106,
+  XQUERY_QUERY_GET_SERIALIZATION_PARAMETERS: 107,
+  XQUERY_QUERY_IS_UPDATING: 108,
+  XQUERY_QUERY_LOAD: 109,
+  XQUERY_QUERY_PROGRAM: 110,
+  XQUERY_QUERY_SAVE: 111,
+  XSLT_RESULT_DOCUMENT_COLLECTOR_AS_HANDLER: 112,
+  XSLT_RESULT_DOCUMENT_COLLECTOR_CREATE: 113,
+  XSLT_RESULT_DOCUMENT_COLLECTOR_DESTROY: 114,
+  XSLT_RESULT_DOCUMENT_COLLECTOR_GET_RESULT_DOCUMENT: 115,
+  XSLT_RESULT_DOCUMENT_COLLECTOR_GET_RESULT_DOCUMENT_COUNT: 116,
+  XSLT_STYLESHEET_CREATE: 117,
+  XSLT_STYLESHEET_DESTROY: 118,
+  XSLT_STYLESHEET_GET_OUTPUT_DEFINITION: 119,
+  XSLT_STYLESHEET_LOAD: 120,
+  XSLT_STYLESHEET_PROGRAM: 121,
+  XSLT_STYLESHEET_SAVE: 122,
+  XSLT_STYLESHEET_TRANSFORM: 123,
 } as const;
 
 /** The numbers of the callbacks an upcall answers. */
@@ -433,6 +434,14 @@ export const CORE_ENUM = {
     JSON: 5,
     CSV: 6,
     EXI: 7,
+  },
+  SourceCodeLanguageProblem: {
+    NONE: 0,
+    NAME: 1,
+    ABI: 2,
+    HIGHLIGHTS_QUERY: 3,
+    LOCALS_QUERY: 4,
+    INJECTIONS_QUERY: 5,
   },
   SourceLocationPolicy: {
     AUTOMATIC: 0,
@@ -1491,6 +1500,19 @@ export class SerializeSequenceFrame extends CoreStruct {
   get outputStream(): OutputStream { return new OutputStream(this.coreMemory, this.coreAddress + 8); }
   get returned(): number { return this.coreView().getInt32(this.coreAddress + 16, true); }
   set returned(value: number) { this.coreView().setInt32(this.coreAddress + 16, value, true); }
+}
+
+/** sxml_source_code_check_language_frame. */
+export class SourceCodeCheckLanguageFrame extends CoreStruct {
+  static readonly sizeOf = 12;
+  static readonly alignOf = 4;
+  static readonly coreFunction = CORE_FUNCTION.SOURCE_CODE_CHECK_LANGUAGE;
+  get language(): number { return this.coreView().getUint32(this.coreAddress + 0, true); }
+  set language(value: number) { this.coreView().setUint32(this.coreAddress + 0, value, true); }
+  get report(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set report(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get returned(): number { return this.coreView().getInt32(this.coreAddress + 8, true); }
+  set returned(value: number) { this.coreView().setInt32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_status_has_error_record_frame. */
@@ -3810,6 +3832,18 @@ export class SourceCodeLanguage extends CoreStruct {
   get localsQuery(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 20); }
   get injectionsQuery(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 28); }
   get injectionRegex(): ByteView { return new ByteView(this.coreMemory, this.coreAddress + 36); }
+}
+
+/** sxml_source_code_language_report. */
+export class SourceCodeLanguageReport extends CoreStruct {
+  static readonly sizeOf = 12;
+  static readonly alignOf = 4;
+  get problem(): number { return this.coreView().getInt32(this.coreAddress + 0, true); }
+  set problem(value: number) { this.coreView().setInt32(this.coreAddress + 0, value, true); }
+  get abiVersion(): number { return this.coreView().getUint32(this.coreAddress + 4, true); }
+  set abiVersion(value: number) { this.coreView().setUint32(this.coreAddress + 4, value, true); }
+  get byteOffset(): number { return this.coreView().getUint32(this.coreAddress + 8, true); }
+  set byteOffset(value: number) { this.coreView().setUint32(this.coreAddress + 8, value, true); }
 }
 
 /** sxml_source_code_language_view. */

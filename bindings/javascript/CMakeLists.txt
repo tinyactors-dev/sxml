@@ -1,49 +1,40 @@
-# The JavaScript package (D10, D138): the host shim (bindings/host, D238)
-# under the export names of the JavaScript shim, linked with the library
-# into the WebAssembly modules, and the TypeScript package in src/ that
-# loads them.
+# The JavaScript package (D10, D138): the TypeScript package in src/,
+# which calls core through sxml_call (bindings/host/sxml_call.h, D342),
+# and the WebAssembly module it loads.
 #
-#   sxml_javascript              the export files as a library, in every
-#                                build, so that -Werror and the lint gates
-#                                see them.
+#   sxml_javascript              sxml_javascript_core.c as a library, in
+#                                every build, so that -Werror and the lint
+#                                gates see it.
 #   sxml_javascript_module       under WASI only: sxml.wasm, the one module
-#                                (D272), a reactor (no main) exporting the
-#                                shim's functions (sxml_javascript_exports.c
-#                                and sxml_javascript_full_exports.c) with
-#                                every language and every optional feature
-#                                (sxml_host_full_features.c, D189).
-#
-# sxml_javascript_host.c is the resolver the package's processors use: it
-# calls the import sxml_host.resolve.
+#                                (D272), a reactor (no main) exporting
+#                                sxml_call, sxml_call_operations,
+#                                sxml_call_through and the upcall of
+#                                sxml_javascript_core.c, with every language
+#                                and every optional feature (D189).
 #
 # Tests (WASI only, Node.js): javascript/package runs test/package.test.ts
 # and javascript/languages test/full.test.ts on the module;
 # javascript/exi test/exi.test.ts (D333);
 # javascript/code_languages test/code-language.test.ts on language modules
 # built here (D293); javascript/streams test/stream.test.ts (D294);
-# javascript/typecheck runs tsc (after `npm ci` here); javascript/size_budget
-# checks the size budgets of D93, D138, D189 and D272.
+# javascript/core test/core.test.ts (D343); javascript/api_scenarios
+# test/api-scenarios.test.ts; javascript/typecheck runs tsc (after `npm ci`
+# here); javascript/size_budget checks the size budgets of D93, D138, D189
+# and D272.
 
-add_library(sxml_javascript STATIC sxml_javascript_exports.c sxml_javascript_full_exports.c
-    sxml_javascript_host.c sxml_javascript_stream.c sxml_javascript_core.c)
-target_link_libraries(sxml_javascript PUBLIC sxml_host sxml_call)
+add_library(sxml_javascript STATIC sxml_javascript_core.c)
+target_link_libraries(sxml_javascript PUBLIC sxml_call)
 sxml_apply_project_flags(sxml_javascript)
 
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "WASI")
     return()
 endif()
 
-# One module with everything (D272): the shim's exports for XPath and for
-# XQuery, XSLT and XSD, and every optional feature. The host shim keeps
-# its two source lists (bindings/host/CMakeLists.txt); this links both.
-add_executable(sxml_javascript_module sxml_javascript_exports.c sxml_javascript_full_exports.c
-    sxml_javascript_host.c sxml_javascript_stream.c sxml_javascript_core.c
-    ${SXML_HOST_CORE_SOURCES} ${SXML_HOST_FULL_SOURCES}
-    "${SXML_HOST_INCLUDE_DIRECTORY}/sxml_host_full_features.c")
-target_include_directories(sxml_javascript_module PRIVATE "${SXML_HOST_INCLUDE_DIRECTORY}")
+# One module with everything (D272): every language and every optional
+# feature, reached through sxml_call's entry points, through which
+# src/core-call.ts calls core.
+add_executable(sxml_javascript_module sxml_javascript_core.c)
 target_link_libraries(sxml_javascript_module PRIVATE sxml_call sxml)
-# sxml_call's entry points (bindings/host/sxml_call.h), through which
-# src/core.ts calls core.
 target_link_options(sxml_javascript_module PRIVATE -Wl,--export=sxml_call
     -Wl,--export=sxml_call_operations -Wl,--export=sxml_call_through)
 set_target_properties(sxml_javascript_module PROPERTIES OUTPUT_NAME sxml SUFFIX ".wasm")

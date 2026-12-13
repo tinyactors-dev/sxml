@@ -861,7 +861,7 @@
   <enum-type type="sxml_sequence_representation" header="include/sxml/xdm.h" seeded="clang"/>
   <enum-type type="sxml_serialization_flag" header="include/sxml/serialize.h"/>
   <enum-type type="sxml_serialization_method" header="include/sxml/serialize.h"/>
-  <enum-type type="sxml_source_code_language_problem" header="include/sxml/processor.h" seeded="clang"/>
+  <enum-type type="sxml_source_code_language_problem" header="include/sxml/processor.h"/>
   <enum-type type="sxml_source_location_policy" header="include/sxml/processor.h"/>
   <enum-type type="sxml_standalone" header="include/sxml/serialize.h"/>
   <enum-type type="sxml_status" header="include/sxml/status.h"/>
@@ -2161,7 +2161,7 @@
     <field name="injections_query" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life" kept-by="sxml_processor" optional="true"/>
     <field name="injection_regex" c-type="sxml_byte_view" crossing="view" lifetime="for-owner-life" kept-by="sxml_processor" optional="true"/>
   </struct>
-  <struct type="sxml_source_code_language_report" header="include/sxml/processor.h" seeded="clang">
+  <struct type="sxml_source_code_language_report" header="include/sxml/processor.h">
     <field name="problem" c-type="sxml_source_code_language_problem" crossing="copy"/>
     <field name="abi_version" c-type="uint32_t" crossing="copy"/>
     <field name="byte_offset" c-type="size_t" crossing="copy"/>
@@ -3913,7 +3913,7 @@
     <param name="product" c-type="size_t *" crossing="out" ownership="filled"/>
     <result crossing="copy"/>
   </function>
-  <function name="sxml_source_code_check_language" header="include/sxml/processor.h" returns="sxml_status" seeded="clang" group="lifecycle">
+  <function name="sxml_source_code_check_language" header="include/sxml/processor.h" returns="sxml_status" group="lifecycle">
     <param name="language" c-type="const sxml_source_code_language *" crossing="in" lifetime="for-call"/>
     <param name="report" c-type="sxml_source_code_language_report *" crossing="out" ownership="filled"/>
     <result crossing="copy"/>

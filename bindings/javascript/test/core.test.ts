@@ -1,6 +1,6 @@
 // Tests of a processor over core alone (D342, D343): the package's calls
-// through sxml_call, beside the host shim until the package moves over
-// (ctest javascript/core, wasm preset). SXML_WASM_PATH names the
+// through sxml_call, below its public API (ctest javascript/core, wasm
+// preset). SXML_WASM_PATH names the
 // sxml.wasm to load.
 import assert from 'node:assert/strict';
 import { env } from 'node:process';

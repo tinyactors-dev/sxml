@@ -16,8 +16,8 @@
 //
 // Every object that owns memory in the module (Processor, XPathExpression,
 // XQuery, Stylesheet, Schema, Value) has dispose(); one that is never disposed is released when it is
-// garbage collected (FinalizationRegistry). The C side is the shim in
-// ../sxml_javascript.c; the word offsets below follow its structs.
+// garbage collected (FinalizationRegistry). Every call goes into core
+// through sxml_call (D342), over the structs of core-types.ts.
 
 import {
   BUNDLE_COMPRESSIONS,
@@ -40,25 +40,60 @@ import {
   type ResultDelivery,
   SOURCE_LOCATION_POLICIES,
   type SourceLocationPolicy,
-  SXML_HOST_SIDE_RESULT_KIND,
-  SXML_RESOURCE_FORM,
-  SXML_STATUS,
-  SXML_XSLT_INVOCATION_KIND,
   VALIDITIES,
   type ValidationMode,
   type Validity,
-  WASM32_LAYOUT,
 } from './generated.ts';
 import { Core, type CoreExports } from './core-call.ts';
-import { linkLanguageModule } from './linker.ts';
+import * as C from './core-types.ts';
+import { CORE_ENUM } from './core-types.ts';
 import {
-  type ChunkSource,
-  ChunkReader,
-  type GatheredDocument,
-  type OutputSink,
-  OutputRouter,
-  readWhole,
-} from './stream.ts';
+  ChunkedOutput,
+  CoreExpression,
+  type CoreMessage,
+  type CoreOwned,
+  CoreProcessor,
+  type CoreValue,
+  statusName,
+} from './core-processor.ts';
+import {
+  compileQuery,
+  compileSchema,
+  compileSchematron,
+  compileStylesheet,
+  type CoreExiEncoding,
+  type CoreExiOptions,
+  CoreQuery,
+  type CoreResultDocument,
+  type CoreSchema,
+  type CoreSchematron,
+  type CoreStylesheet,
+  type CoreTransformInputs,
+  type CoreUpdate,
+  encodeExi,
+  evaluateQuery,
+  parseExi,
+  serializeQueryOutput,
+  transform,
+  validate,
+  validateSchematron,
+} from './core-languages.ts';
+import {
+  bundleProgram,
+  type CoreBundle,
+  type CoreProgram,
+  disassembleProgram,
+  inspectProgram,
+  loadExpression,
+  loadQuery,
+  loadSchematron,
+  loadStylesheet,
+  openBundle,
+  saveProgram,
+  writeBundle,
+} from './core-programs.ts';
+import { linkLanguageModule } from './linker.ts';
+import { type ChunkSource, type GatheredDocument, type OutputSink, OutputRouter } from './stream.ts';
 import { wasiImports } from './wasi.ts';
 
 export type {
@@ -563,16 +598,14 @@ export interface ExiOptions {
 
 /** The alignments of ExiOptions, in sxml_exi_alignment's order. */
 const exi_alignments: readonly string[] = EXI_ALIGNMENTS;
-/** The items of ExiOptions.preserve, in the order of the words of
- *  sxml_host_exi_options. */
+/** The items of ExiOptions.preserve. */
 const exi_preserved_items: readonly string[] = ['comments', 'pis', 'dtd', 'prefixes', 'lexical-values'];
 
-/** The two words of an optional count of ExiOptions (whether it is given,
- *  its value); a RangeError for a number that is not an integer from 0 to
- *  2^32 - 1. */
-function exiCountWords(name: string, count: number | undefined): [number, number] {
+/** An optional count of ExiOptions; a RangeError for a number that is not
+ *  an integer from 0 to 2^32 - 1. */
+function exiCount(name: string, count: number | undefined): number | undefined {
   if (count === undefined) {
-    return [0, 0];
+    return undefined;
   }
   if (typeof count !== 'number') {
     throw new TypeError(`sxml: the EXI option ${name} is not a number`);
@@ -580,7 +613,7 @@ function exiCountWords(name: string, count: number | undefined): [number, number
   if (!Number.isInteger(count) || count < 0 || count > 0xffffffff) {
     throw new RangeError(`sxml: the EXI option ${name} is not an integer from 0 to 4294967295`);
   }
-  return [1, count];
+  return count;
 }
 
 /** Whether an optional flag of ExiOptions is set; a TypeError for a value
@@ -592,10 +625,10 @@ function exiFlag(name: string, flag: boolean | undefined): boolean {
   return flag === true;
 }
 
-/** The sixteen words of sxml_host_exi_options, checked: a TypeError for
- *  an unknown alignment or preserve item, a RangeError for a count out of
- *  range. The schema's handle is the last word. */
-function exiOptionWords(options: ExiOptions, schemaAddress: number): number[] {
+/** options as core takes them, checked: a TypeError for an unknown
+ *  alignment or preserve item, a RangeError for a count out of range.
+ *  schema is the compiled schema's, 0 for none. */
+function exiOptions(options: ExiOptions, schema: number): CoreExiOptions {
   const alignment = exi_alignments.indexOf(options.alignment ?? 'bit-packed');
   if (alignment < 0) {
     throw new TypeError(`sxml: unknown EXI alignment ${String(options.alignment)}`);
@@ -609,17 +642,22 @@ function exiOptionWords(options: ExiOptions, schemaAddress: number): number[] {
       throw new TypeError(`sxml: unknown EXI preserve item ${String(item)}`);
     }
   }
-  return [
+  const preserves = (item: string): boolean => (preserve as unknown[]).includes(item);
+  return {
     alignment,
-    ...exi_preserved_items.map((item) => ((preserve as unknown[]).includes(item) ? 1 : 0)),
-    exiFlag('fragment', options.fragment) ? 1 : 0,
-    exiFlag('strict', options.strict) ? 1 : 0,
-    exiFlag('selfContained', options.selfContained) ? 1 : 0,
-    ...exiCountWords('blockSize', options.blockSize),
-    ...exiCountWords('valueMaxLength', options.valueMaxLength),
-    ...exiCountWords('valuePartitionCapacity', options.valuePartitionCapacity),
-    schemaAddress,
-  ];
+    preservesComments: preserves('comments'),
+    preservesProcessingInstructions: preserves('pis'),
+    preservesDtd: preserves('dtd'),
+    preservesPrefixes: preserves('prefixes'),
+    preservesLexicalValues: preserves('lexical-values'),
+    isFragment: exiFlag('fragment', options.fragment),
+    isStrict: exiFlag('strict', options.strict),
+    allowsSelfContained: exiFlag('selfContained', options.selfContained),
+    blockSize: exiCount('blockSize', options.blockSize),
+    valueMaxLength: exiCount('valueMaxLength', options.valueMaxLength),
+    valuePartitionCapacity: exiCount('valuePartitionCapacity', options.valuePartitionCapacity),
+    schema,
+  };
 }
 
 // ----------------------------------------------------------------- Errors
@@ -933,248 +971,116 @@ export class SchemaError extends SxmlError {
 // -------------------------------------------------------------- The module
 
 interface Exports extends CoreExports {
-  memory: WebAssembly.Memory;
   _initialize(): void;
-  sxml_javascript_processor_create(request: number): number;
-  sxml_javascript_check_code_language(language: number, report: number): number;
   // For language modules (src/linker.ts, D293): the function table, the
   // stack pointer and the C library functions of external scanners.
   __indirect_function_table: WebAssembly.Table;
   __stack_pointer: WebAssembly.Global;
-  malloc(byteCount: number): number;
-  free(address: number): void;
-  sxml_javascript_feature_count(): number;
-  sxml_javascript_feature_name_bytes(featureIndex: number): number;
-  sxml_javascript_feature_name_byte_count(featureIndex: number): number;
-  sxml_javascript_processor_destroy(processor: number): number;
-  sxml_javascript_allocate(processor: number, byteCount: number): number;
-  sxml_javascript_release(processor: number, address: number): void;
-  sxml_javascript_live_allocation_count(processor: number): number;
-  sxml_javascript_error_of(processor: number): number;
-  sxml_javascript_output_of(processor: number): number;
-  sxml_javascript_version_text(): number;
-  sxml_javascript_parse(processor: number, request: number): number;
-  sxml_javascript_value_release(value: number): void;
-  sxml_javascript_compile(processor: number, request: number): number;
-  sxml_javascript_expression_destroy(expression: number): void;
-  sxml_javascript_evaluate(expression: number, request: number): number;
-  sxml_javascript_serialize(processor: number, request: number): number;
-  sxml_javascript_string(processor: number, text: number): number;
-  // XQuery, XSLT and XSD (sxml_javascript.h, "Full module").
-  sxml_javascript_query_compile(processor: number, request: number): number;
-  sxml_javascript_query_destroy(query: number): void;
-  sxml_javascript_query_is_updating(query: number): number;
-  sxml_javascript_query_evaluate(query: number, request: number): number;
-  sxml_javascript_query_serialize(query: number, value: number): number;
-  sxml_javascript_stylesheet_compile(processor: number, request: number): number;
-  sxml_javascript_stylesheet_destroy(stylesheet: number): void;
-  sxml_javascript_stylesheet_transform(stylesheet: number, request: number): number;
-  sxml_javascript_schema_create(processor: number): number;
-  sxml_javascript_schema_destroy(schema: number): void;
-  sxml_javascript_schema_compile(schema: number, request: number): number;
-  sxml_javascript_schema_validate(schema: number, request: number): number;
-  sxml_javascript_compile_reports_of(processor: number): number;
-  sxml_javascript_schematron_create(processor: number): number;
-  sxml_javascript_schematron_destroy(schematron: number): void;
-  sxml_javascript_schematron_compile(schematron: number, request: number): number;
-  sxml_javascript_schematron_describe(schematron: number, description: number): void;
-  sxml_javascript_schematron_validate(schematron: number, request: number): number;
-  // EXI (D333).
-  sxml_javascript_exi_encode(processor: number, request: number): number;
-  sxml_javascript_exi_parse(processor: number, request: number): number;
-  // Precompiled programs & bytecode disassembly.
-  sxml_javascript_program_inspect(image: number, info: number): number;
-  sxml_javascript_expression_save(expression: number): number;
-  sxml_javascript_expression_load(processor: number, image: number): number;
-  sxml_javascript_expression_describe(expression: number, description: number): void;
-  sxml_javascript_expression_disassemble(expression: number, request: number): number;
-  sxml_javascript_query_save(query: number): number;
-  sxml_javascript_query_load(processor: number, image: number): number;
-  sxml_javascript_query_disassemble(query: number, request: number): number;
-  sxml_javascript_stylesheet_save(stylesheet: number): number;
-  sxml_javascript_stylesheet_load(processor: number, image: number): number;
-  sxml_javascript_stylesheet_disassemble(stylesheet: number, request: number): number;
-  sxml_javascript_schematron_save(schematron: number): number;
-  sxml_javascript_schematron_load(processor: number, image: number): number;
-  sxml_javascript_schematron_disassemble(schematron: number, request: number): number;
-  // Application bundles.
-  sxml_javascript_bundle_open(archive: number, options: number, bundleOut: number): number;
-  sxml_javascript_bundle_destroy(bundle: number): void;
-  sxml_javascript_bundle_get_info(bundle: number, info: number): number;
-  sxml_javascript_bundle_get_entry(bundle: number, entryIndex: number, entry: number): number;
-  sxml_javascript_bundle_find_uri(bundle: number, uri: number, entryIndexOut: number): number;
-  sxml_javascript_bundle_read_entry(bundle: number, entryIndex: number, bytesOut: number): number;
-  sxml_javascript_processor_mount_bundle(processor: number, bundle: number): number;
-  sxml_javascript_processor_run_bundle(processor: number, request: number): number;
-  sxml_javascript_bundle_write(processor: number, request: number): number;
-  // Streams (sxml_javascript_stream.c, D294).
-  sxml_javascript_set_output(processor: number, chunkByteCount: number): number;
-  sxml_javascript_set_byte_reader(processor: number): number;
 }
-
-// sxml_status values the package itself returns from the resolver import.
-const status_ok: number = SXML_STATUS.OK;
-const status_out_of_memory: number = SXML_STATUS.OUT_OF_MEMORY;
-const status_input_output_failed: number = SXML_STATUS.INPUT_OUTPUT_FAILED;
-
-const resource_kinds: readonly ResourceKind[] = RESOURCE_KINDS;
-
-/** The URI the uca-collation feature asks for its DUCET by. */
-const ducet_uri = 'http://www.unicode.org/Public/UCA/16.0.0/allkeys.txt';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-/** The kinds of handle a processor makes. */
-type HandleKind = 'value' | 'expression' | 'query' | 'stylesheet' | 'schema' | 'schematron';
-
-/** What a handle's finalizer needs: kept apart from the JavaScript object,
- *  which is gone by then. */
+/** What a finalizer needs: kept apart from the JavaScript object, which is
+ *  gone by then. Without owned, the processor itself. */
 interface Held {
-  processor: ProcessorState;
-  kind: 'processor' | HandleKind;
-  address: number;
+  state: ProcessorState;
+  owned: CoreOwned | undefined;
 }
 
-/** A processor's C side and the handles made with it, so that destroying
- *  it releases them first (they could not outlive it in C). */
+/** A processor over core and what was made with it, so that destroying it
+ *  releases them first (they could not outlive it in C). */
 class ProcessorState {
   readonly module: Sxml;
-  address: number;
-  readonly resolver: Resolver | undefined;
-  /** Handles not yet released: address to kind. */
-  readonly live = new Map<number, HandleKind>();
-  /** The exception the resolver threw during the current call. */
-  pendingException: unknown = undefined;
-  isInResolver = false;
-  /** Whether an output sink or chunk source is running (D294). */
-  isInSink = false;
-  /** The router of the current streaming call's output (D294). */
-  outputRouter: OutputRouter | undefined = undefined;
-  /** The chunk sources the resolver delivered, by reader identifier. */
-  readonly readers = new Map<number, ChunkReader>();
-  nextReaderIdentifier = 1;
+  /** The processor over core; undefined once destroyed. */
+  core: CoreProcessor | undefined;
+  /** What was made and not yet released. */
+  readonly live = new Set<CoreOwned>();
   /** ProcessorOptions.outputChunkByteCount. */
-  outputChunkByteCount = default_output_chunk_byte_count;
+  readonly outputChunkByteCount: number;
   /** parse-json($json), compiled when first needed. */
-  jsonExpression = 0;
-  /** What sxml_javascript_processor_destroy found still allocated. */
+  jsonExpression: CoreExpression | undefined = undefined;
+  /** The bundle mounted now, kept reachable while it is. */
+  mountedBundle: Bundle | undefined = undefined;
+  /** What destroy found still allocated. */
   leakedAllocationCount = 0;
   /** The processor's sxml_source_code_language_view and its array, made
    *  with malloc, which must outlive it; 0 for none. */
-  codeLanguageView = 0;
+  readonly codeLanguageView: number;
 
-  constructor(module: Sxml, address: number, resolver: Resolver | undefined) {
+  constructor(module: Sxml, core: CoreProcessor, outputChunkByteCount: number, codeLanguageView: number) {
     this.module = module;
-    this.address = address;
-    this.resolver = resolver;
+    this.core = core;
+    this.outputChunkByteCount = outputChunkByteCount;
+    this.codeLanguageView = codeLanguageView;
   }
 
-  /** The caller's namespace bindings; the host shim merges the processor's
-   *  selected optional features' conventional prefixes automatically. */
-  staticNamespaces(namespaces: Record<string, string> | undefined): [string, string][] {
-    return Object.entries(namespaces ?? {});
-  }
-
-  releaseHandle(kind: HandleKind, address: number): void {
-    if (this.address === 0 || !this.live.delete(address)) {
+  /** Releases what was made unless the processor released it already. */
+  release(owned: CoreOwned): void {
+    if (this.core === undefined || !this.live.delete(owned)) {
       return;
     }
-    this.destroyHandle(kind, address);
+    owned.release();
   }
 
-  /** Releases a handle by its kind's export. */
-  private destroyHandle(kind: HandleKind, address: number): void {
-    const exports = this.module.exports;
-    switch (kind) {
-      case 'value':
-        exports.sxml_javascript_value_release(address);
-        break;
-      case 'expression':
-        exports.sxml_javascript_expression_destroy(address);
-        break;
-      case 'query':
-        exports.sxml_javascript_query_destroy?.(address);
-        break;
-      case 'stylesheet':
-        exports.sxml_javascript_stylesheet_destroy?.(address);
-        break;
-      case 'schema':
-        exports.sxml_javascript_schema_destroy?.(address);
-        break;
-      case 'schematron':
-        exports.sxml_javascript_schematron_destroy?.(address);
-        break;
-    }
-  }
-
+  /** Releases everything made, then the processor. */
   destroy(): void {
-    if (this.address === 0) {
+    const core = this.core;
+    if (core === undefined) {
       return;
     }
-    for (const [address, kind] of this.live) {
-      this.destroyHandle(kind, address);
+    for (const owned of this.live) {
+      owned.release();
     }
     this.live.clear();
-    if (this.jsonExpression !== 0) {
-      this.module.exports.sxml_javascript_expression_destroy(this.jsonExpression);
-      this.jsonExpression = 0;
-    }
-    this.module.processors.delete(this.address);
-    this.leakedAllocationCount = this.module.exports.sxml_javascript_processor_destroy(
-      this.address,
-    );
-    this.address = 0;
+    this.jsonExpression?.release();
+    this.jsonExpression = undefined;
+    this.mountedBundle = undefined;
+    this.leakedAllocationCount = core.destroy();
+    this.core = undefined;
     if (this.codeLanguageView !== 0) {
-      this.module.exports.free(this.codeLanguageView);
-      this.codeLanguageView = 0;
+      this.module.core.free(this.codeLanguageView);
     }
   }
 }
 
-/** Memory for one call's request: texts and words, released together. */
-class Scratch {
-  private readonly state: ProcessorState;
-  private readonly addresses: number[] = [];
+/**
+ * What a processor made, held by the object the caller has (a value, an
+ * expression, a query, a stylesheet, a schema or a Schematron schema). It
+ * is released once: by dispose(), by disposing its processor, or by the
+ * finalizer after the owner is unreachable.
+ */
+class Handle<T extends CoreOwned> {
+  private owned: T | undefined;
+  private readonly processor: Processor;
+  private readonly what: string;
 
-  constructor(state: ProcessorState) {
-    this.state = state;
+  constructor(owner: object, processor: Processor, owned: T, what: string) {
+    this.processor = processor;
+    this.owned = owned;
+    this.what = what;
+    processor.track(owner, owned);
   }
 
-  allocate(byteCount: number): number {
-    const address = this.state.module.exports.sxml_javascript_allocate(
-      this.state.address,
-      byteCount,
-    );
-    if (address === 0) {
-      throw outOfMemory();
+  /** What was made, checked usable. */
+  get(): T {
+    if (this.owned === undefined || !this.processor.isOpen) {
+      throw disposed(this.what);
     }
-    this.addresses.push(address);
-    return address;
+    return this.owned;
   }
 
-  /** Copies text (UTF-8) or bytes in; returns the two words of a byte
-   *  view. */
-  view(content: string | Uint8Array): [number, number] {
-    const bytes = typeof content === 'string' ? encoder.encode(content) : content;
-    const address = this.allocate(bytes.byteLength);
-    this.state.module.bytes().set(bytes, address);
-    return [address, bytes.byteLength];
-  }
-
-  /** Writes 32-bit words; returns their address. */
-  words(words: number[]): number {
-    const address = this.allocate(words.length * 4);
-    this.state.module.words().set(words, address / 4);
-    return address;
-  }
-
-  release(): void {
-    for (const address of this.addresses) {
-      this.state.module.exports.sxml_javascript_release(this.state.address, address);
+  dispose(owner: object): void {
+    const owned = this.owned;
+    if (owned !== undefined) {
+      this.owned = undefined;
+      this.processor.release(owner, owned);
     }
-    this.addresses.length = 0;
   }
+}
+
+function disposed(what: string): Error {
+  return new Error(`sxml: this ${what} has been disposed`);
 }
 
 function outOfMemory(): SxmlError {
@@ -1189,52 +1095,39 @@ function outOfMemory(): SxmlError {
   });
 }
 
-function disposed(what: string): Error {
-  return new Error(`sxml: this ${what} has been disposed`);
+/** A failure without an error record: a status and a description. */
+function plainError(status: number, description: string): SxmlError {
+  return new SxmlError({
+    status: statusName(status),
+    codeNamespaceUri: '',
+    codeLocalName: '',
+    codePrefix: '',
+    description,
+    lineNumber: 0,
+    columnNumber: 0,
+  });
 }
 
-/** sxml_host_side_result_kind. */
-const side_result_updated_tree: number = SXML_HOST_SIDE_RESULT_KIND.UPDATED_TREE;
-const side_result_put_document: number = SXML_HOST_SIDE_RESULT_KIND.PUT_DOCUMENT;
-const side_result_result_document: number = SXML_HOST_SIDE_RESULT_KIND.RESULT_DOCUMENT;
-const side_result_message: number = SXML_HOST_SIDE_RESULT_KIND.MESSAGE;
-const side_result_schema_report: number = SXML_HOST_SIDE_RESULT_KIND.SCHEMA_REPORT;
-
-/** sxml_xslt_invocation_kind and sxml_xslt_result_delivery. */
-const invocation_apply_templates: number = SXML_XSLT_INVOCATION_KIND.APPLY_TEMPLATES;
-const invocation_call_template: number = SXML_XSLT_INVOCATION_KIND.CALL_TEMPLATE;
-const invocation_call_function: number = SXML_XSLT_INVOCATION_KIND.CALL_FUNCTION;
-const result_deliveries: Readonly<Record<ResultDelivery, number>> = RESULT_DELIVERIES;
-
-/** sxml_validity. */
-const validities: readonly Validity[] = VALIDITIES;
-
-/** A side result as read from the module (sxml_javascript_side_result). */
-interface SideResult {
-  kind: number;
-  uri: string;
-  text: string;
-  code: string;
-  first: Value | undefined;
-  second: Value | undefined;
-  lineNumber: number;
-  columnNumber: number;
-  isTerminating: boolean;
-}
-
-/** The four words of a name (sxml_javascript_name); '' gives none. */
-function nameWords(scratch: Scratch, name: string | undefined): number[] {
-  if (name === undefined || name === '') {
-    return [0, 0, 0, 0];
+/** Runs call, which serializes into router's sinks, and ends them as it
+ *  ends: aborted with its failure, which is rethrown (what an abort throws
+ *  is dropped), or closed, when what a close throws is thrown. */
+function finishing<R>(router: OutputRouter | undefined, call: () => R): R {
+  if (router === undefined) {
+    return call();
   }
-  const [namespaceUri, localName] = splitName(name);
-  return [...scratch.view(namespaceUri), ...scratch.view(localName)];
-}
-
-/** Splits an NCName or Q{uri}local into namespace URI and local name. */
-function splitName(name: string): [string, string] {
-  const match = /^Q\{([^{}]*)\}(.+)$/.exec(name);
-  return match === null ? ['', name] : [match[1] ?? '', match[2] ?? ''];
+  let result: R;
+  try {
+    result = call();
+  } catch (failure) {
+    try {
+      router.finish(true, failure);
+    } catch {
+      // The call's failure is the one to throw.
+    }
+    throw failure;
+  }
+  router.finish(false);
+  return result;
 }
 
 /** The loaded module: makes processors. One per page or process is enough;
@@ -1252,68 +1145,37 @@ export class Sxml {
   /** The DUCET served for 'collation-data' (LoadOptions.collationData).
    *  @internal */
   collationData: Uint8Array | undefined;
-  /** Processors by address, for the resolver import. @internal */
-  readonly processors = new Map<number, ProcessorState>();
   private readonly registry: FinalizationRegistry<Held>;
-  private readonly bundleRegistry: FinalizationRegistry<number>;
+  private readonly bundleRegistry: FinalizationRegistry<CoreBundle>;
 
   /** @internal Use load(). */
   constructor(exports: Exports) {
     this.exports = exports;
-    this.core = new Core(exports);
+    const core = new Core(exports);
+    this.core = core;
     this.registry = new FinalizationRegistry((held: Held) => {
-      if (held.kind === 'processor') {
-        held.processor.destroy();
+      if (held.owned === undefined) {
+        held.state.destroy();
       } else {
-        held.processor.releaseHandle(held.kind, held.address);
+        held.state.release(held.owned);
       }
     });
-    this.bundleRegistry = new FinalizationRegistry((address: number) => {
-      exports.sxml_javascript_bundle_destroy(address);
+    this.bundleRegistry = new FinalizationRegistry((bundle: CoreBundle) => bundle.release());
+    const [version, features] = core.scoped((arena): [string, string[]] => {
+      // sxml_version_text: a NUL-terminated string of static storage.
+      const text = arena.call(C.VersionTextFrame).returned;
+      const bytes = core.bytes();
+      const end = bytes.indexOf(0, text);
+      const all = arena.call(C.AllOptionalFeaturesFrame).returned;
+      const names: string[] = [];
+      for (let index = 0; index < all.optionalFeatureCount; index += 1) {
+        const feature = core.at(C.OptionalFeature, all.optionalFeatures, index);
+        names.push(core.text(arena.call(C.OptionalFeatureGetNameFrame, (frame) => frame.feature.copyFrom(feature)).returned));
+      }
+      return [decoder.decode(bytes.subarray(text, end)), names];
     });
-    const versionAddress = exports.sxml_javascript_version_text();
-    const bytes = this.bytes();
-    let end = versionAddress;
-    while (bytes[end] !== 0) {
-      end += 1;
-    }
-    this.version = decoder.decode(bytes.subarray(versionAddress, end));
-    const features: string[] = [];
-    for (let index = 0; index < exports.sxml_javascript_feature_count(); index += 1) {
-      features.push(
-        this.text(
-          exports.sxml_javascript_feature_name_bytes(index),
-          exports.sxml_javascript_feature_name_byte_count(index),
-        ),
-      );
-    }
+    this.version = version;
     this.features = Object.freeze(features);
-  }
-
-  /** @internal Registers a bundle handle for GC fallback cleanup. */
-  registerBundle(bundle: Bundle, address: number): void {
-    this.bundleRegistry.register(bundle, address, bundle);
-  }
-
-  /** @internal Unregisters a bundle handle after explicit dispose(). */
-  unregisterBundle(bundle: Bundle): void {
-    this.bundleRegistry.unregister(bundle);
-  }
-
-  /** The module's memory as bytes; a new view after every call, since
-   *  memory may have grown. @internal */
-  bytes(): Uint8Array {
-    return new Uint8Array(this.exports.memory.buffer);
-  }
-
-  /** @internal */
-  words(): Uint32Array {
-    return new Uint32Array(this.exports.memory.buffer);
-  }
-
-  /** @internal */
-  text(address: number, byteCount: number): string {
-    return decoder.decode(this.bytes().subarray(address, address + byteCount));
   }
 
   /** @internal */
@@ -1328,42 +1190,90 @@ export class Sxml {
 
   /** Validates a `.sxmlc` container header and CRC-32 checksum and returns its metadata. */
   inspectProgram(image: Uint8Array): ProgramInfo {
-    const processor = this.createProcessor();
-    try {
-      return processor.inspectProgram(image);
-    } finally {
-      processor.dispose();
+    if (!(image instanceof Uint8Array)) {
+      throw new TypeError('sxml: image must be a Uint8Array');
     }
+    const header = inspectProgram(this.core, image);
+    if (typeof header === 'number') {
+      throw plainError(header, 'invalid or unsupported .sxmlc program container');
+    }
+    return {
+      language: PROGRAM_LANGUAGES[header.language] ?? 'none',
+      codeFormat: PROGRAM_CODE_FORMATS[header.codeFormat] ?? 'none',
+      formatVersion: header.formatVersion,
+      requiredOptionalFeaturesMask: header.requiredOptionalFeaturesMask,
+      payloadByteCount: header.payloadByteCount,
+      nativeTableFingerprint: header.nativeTableFingerprint,
+      featuresFingerprint: header.featuresFingerprint,
+    };
   }
 
   /** Reads only `fast.xml` from a `.fast` bundle without loading payloads. */
   inspectBundle(archive: Uint8Array): Bundle {
-    const processor = this.createProcessor();
-    try {
-      return processor.inspectBundle(archive);
-    } finally {
-      processor.dispose();
-    }
+    return this.openBundleWith(archive, true, undefined);
   }
 
   /** Opens a `.fast` SXML application bundle. */
   openBundle(archive: Uint8Array, options?: BundleOpenOptions): Bundle {
-    const processor = this.createProcessor();
+    return this.openBundleWith(archive, false, options);
+  }
+
+  private openBundleWith(archive: Uint8Array, inspectOnly: boolean, options: BundleOpenOptions | undefined): Bundle {
+    if (!(archive instanceof Uint8Array)) {
+      throw new TypeError('sxml: archive must be a Uint8Array');
+    }
+    const opened = openBundle(this.core, archive, inspectOnly, options?.maximumUncompressedByteCount ?? 0);
+    if (typeof opened === 'number') {
+      throw plainError(opened, 'invalid or unsupported sxml bundle archive');
+    }
     try {
-      return processor.openBundle(archive, options);
-    } finally {
-      processor.dispose();
+      const text = (view: C.ByteView): string => this.core.text(view);
+      const info = opened.info((read): BundleInfo => ({
+        name: text(read.name),
+        baseUri: text(read.baseUri),
+        entrypointUri: text(read.entrypointUri),
+        entrypointLanguage: PROGRAM_LANGUAGES[read.entrypointLanguage] ?? 'none',
+        requiredOptionalFeaturesMask: read.requiredOptionalFeaturesMask,
+        formatVersion: read.formatVersion,
+        entryCount: read.entryCount,
+        isCompressed: read.isCompressed !== 0,
+      }));
+      const entries: BundleEntryInfo[] = [];
+      for (let index = 0; index < info.entryCount; index += 1) {
+        entries.push(
+          opened.entry(index, (entry) => ({
+            path: text(entry.path),
+            uri: text(entry.uri),
+            mediaType: text(entry.mediaType),
+            phase: text(entry.phase),
+            kind: BUNDLE_ENTRY_KINDS[entry.kind] ?? 'none',
+            encoding: BUNDLE_ENTRY_ENCODINGS[entry.encoding] ?? 'raw',
+            byteCount: entry.byteCount,
+            isLoaded: entry.isLoaded !== 0,
+          })),
+        );
+      }
+      const bundle = new Bundle(this, opened, info, entries);
+      this.bundleRegistry.register(bundle, opened, bundle);
+      return bundle;
+    } catch (failure) {
+      opened.release();
+      throw failure;
     }
   }
 
+  /** @internal Releases a bundle disposed of explicitly. */
+  releaseBundle(bundle: Bundle, opened: CoreBundle): void {
+    this.bundleRegistry.unregister(bundle);
+    opened.release();
+  }
+
   createProcessor(options: ProcessorOptions = {}): Processor {
-    let featureMask = 0;
-    for (const name of options.features ?? this.features) {
-      const index = this.features.indexOf(name);
-      if (index < 0) {
+    const features = options.features ?? this.features;
+    for (const name of features) {
+      if (!this.features.includes(name)) {
         throw new Error(`sxml: this module has no optional feature '${name}'`);
       }
-      featureMask |= 1 << index;
     }
     const stepCount = options.maximumEvaluationStepCount ?? 0;
     if (!Number.isSafeInteger(stepCount) || stepCount < 0) {
@@ -1373,40 +1283,41 @@ export class Sxml {
     if (locationPolicy < 0) {
       throw new RangeError("sxml: locations must be 'automatic', 'always' or 'never'");
     }
+    const outputChunkByteCount = options.outputChunkByteCount ?? default_output_chunk_byte_count;
+    if (!Number.isInteger(outputChunkByteCount) || outputChunkByteCount < 1) {
+      throw new RangeError('sxml: outputChunkByteCount must be a positive integer');
+    }
     const codeLanguageView = this.codeLanguageView(options.codeLanguages ?? []);
-    // sxml_javascript_processor_request (sxml_javascript.h): four words
-    // and the step count's two, low first.
-    const request = this.exports.malloc(processor_request_byte_count);
-    if (request === 0) {
+    const resolver = options.resolver;
+    let core: CoreProcessor;
+    try {
+      core = new CoreProcessor(this.core, {
+        resolver:
+          resolver === undefined
+            ? undefined
+            : (request) =>
+                resolver({
+                  kind: RESOURCE_KINDS[request.kind] ?? 'xml-document',
+                  uriReference: request.uriReference,
+                  absoluteUri: request.absoluteUri,
+                }),
+        features,
+        collationData: () => this.collationData,
+        failingAllocationNumber: options.failingAllocationNumber ?? 0,
+        locations: locationPolicy,
+        stepLimit: stepCount,
+        codeLanguages: codeLanguageView,
+        error: (failure) => new SxmlError(failure),
+      });
+    } catch (failure) {
       if (codeLanguageView !== 0) {
-        this.exports.free(codeLanguageView);
+        this.core.free(codeLanguageView);
       }
-      throw outOfMemory();
+      throw failure;
     }
-    this.words().set(
-      [options.failingAllocationNumber ?? 0, featureMask >>> 0, codeLanguageView, locationPolicy, stepCount % 2 ** 32, Math.floor(stepCount / 2 ** 32)],
-      request / 4,
-    );
-    const address = this.exports.sxml_javascript_processor_create(request);
-    this.exports.free(request);
-    if (address === 0) {
-      if (codeLanguageView !== 0) {
-        this.exports.free(codeLanguageView);
-      }
-      throw outOfMemory();
-    }
-    const state = new ProcessorState(this, address, options.resolver);
-    state.codeLanguageView = codeLanguageView;
-    this.exports.sxml_javascript_set_byte_reader(address);
-    if (options.outputChunkByteCount !== undefined) {
-      if (!Number.isInteger(options.outputChunkByteCount) || options.outputChunkByteCount < 1) {
-        throw new RangeError('sxml: outputChunkByteCount must be a positive integer');
-      }
-      state.outputChunkByteCount = options.outputChunkByteCount;
-    }
-    this.processors.set(address, state);
+    const state = new ProcessorState(this, core, outputChunkByteCount, codeLanguageView);
     const processor = new Processor(state);
-    this.track(processor, { processor: state, kind: 'processor', address });
+    this.track(processor, { state, owned: undefined });
     return processor;
   }
 
@@ -1439,40 +1350,40 @@ export class Sxml {
         reserve: (byteCount, alignment) => {
           const address = this.reserve(byteCount + alignment - 1);
           const aligned = Math.ceil(address / alignment) * alignment;
-          this.bytes().fill(0, aligned, aligned + byteCount);
+          this.core.bytes().fill(0, aligned, aligned + byteCount);
           return aligned;
         },
       },
       options.name,
     );
     const name = options.name ?? linked.functionName;
-    // sxml_source_code_language (processor.h): six byte views but the
-    // grammar, eleven words; the texts stay with the language.
-    const view = (text: string | undefined): [number, number] => {
+    // sxml_source_code_language (processor.h); the texts stay with the
+    // language, as long as this Sxml.
+    const language = this.core.at(C.SourceCodeLanguage, this.reserve(C.SourceCodeLanguage.sizeOf));
+    const view = (field: C.ByteView, text: string | undefined): void => {
       const bytes = encoder.encode(text ?? '');
-      const address = this.reserve(bytes.byteLength);
-      this.bytes().set(bytes, address);
-      return [address, bytes.byteLength];
+      field.bytes = this.reserve(bytes.byteLength);
+      field.byteCount = bytes.byteLength;
+      this.core.bytes().set(bytes, field.bytes);
     };
-    const words = [
-      ...view(name),
-      linked.languageAddress,
-      ...view(options.highlights),
-      ...view(options.locals),
-      ...view(options.injections),
-      ...view(options.injectionRegex),
-    ];
-    const language = this.reserve(code_language_byte_count);
-    this.words().set(words, language / 4);
-    // sxml_source_code_language_report: problem, abi_version, byte_offset.
-    const report = this.reserve(12);
-    const status = exports.sxml_javascript_check_code_language(language, report);
-    const [problem = 0, abiVersion = 0, byteOffset = 0] = this.words().subarray(report / 4, report / 4 + 3);
-    exports.free(report);
-    if (status === status_out_of_memory) {
+    view(language.languageName, name);
+    language.grammar = linked.languageAddress;
+    view(language.highlightsQuery, options.highlights);
+    view(language.localsQuery, options.locals);
+    view(language.injectionsQuery, options.injections);
+    view(language.injectionRegex, options.injectionRegex);
+    const [status, problem, abiVersion, byteOffset] = this.core.scoped((arena) => {
+      const report = arena.struct(C.SourceCodeLanguageReport);
+      const checked = arena.call(C.SourceCodeCheckLanguageFrame, (frame) => {
+        frame.language = language.coreAddress;
+        frame.report = report.coreAddress;
+      }).returned;
+      return [checked, report.problem, report.abiVersion, report.byteOffset];
+    });
+    if (status === CORE_ENUM.Status.OUT_OF_MEMORY) {
       throw outOfMemory();
     }
-    if (status !== status_ok) {
+    if (status !== CORE_ENUM.Status.OK) {
       throw new Error(codeLanguageProblem(problem, { name, abiVersion, byteOffset }));
     }
     return new CodeLanguage(this, language, name, abiVersion);
@@ -1504,157 +1415,20 @@ export class Sxml {
       }
       names.add(language.name);
     }
-    const view = this.reserve(8 + languages.length * code_language_byte_count);
-    const bytes = this.bytes();
+    const address = this.reserve(C.SourceCodeLanguageView.sizeOf + languages.length * C.SourceCodeLanguage.sizeOf);
+    const view = this.core.at(C.SourceCodeLanguageView, address);
+    view.languages = address + C.SourceCodeLanguageView.sizeOf;
+    view.languageCount = languages.length;
     languages.forEach((language, index) => {
-      const at = view + 8 + index * code_language_byte_count;
-      bytes.copyWithin(at, language.address, language.address + code_language_byte_count);
+      this.core.at(C.SourceCodeLanguage, view.languages, index).copyFrom(language.language);
     });
-    this.words().set([view + 8, languages.length], view / 4);
-    return view;
-  }
-
-  /** The resolver import (sxml_javascript_host_resolve). @internal */
-  resolve(processorAddress: number, requestAddress: number, resourceAddress: number): number {
-    const state = this.processors.get(processorAddress);
-    if (state === undefined) {
-      return status_ok;
-    }
-    const request = this.words().subarray(requestAddress / 4, requestAddress / 4 + 5);
-    const resourceRequest: ResourceRequest = {
-      kind: resource_kinds[request[0] ?? 0] ?? 'xml-document',
-      uriReference: this.text(request[1] ?? 0, request[2] ?? 0),
-      absoluteUri: this.text(request[3] ?? 0, request[4] ?? 0),
-    };
-    let answer: string | Uint8Array | ChunkSource | null | undefined;
-    if (state.resolver !== undefined) {
-      state.isInResolver = true;
-      try {
-        answer = state.resolver(resourceRequest);
-      } catch (exception) {
-        state.pendingException = exception;
-        return status_input_output_failed;
-      } finally {
-        state.isInResolver = false;
-      }
-    }
-    if (
-      (answer === null || answer === undefined) &&
-      resourceRequest.kind === 'collation-data' &&
-      resourceRequest.absoluteUri === ducet_uri
-    ) {
-      answer = this.collationData;
-    }
-    if (answer === null || answer === undefined) {
-      return status_ok;
-    }
-    if (typeof answer !== 'string' && !(answer instanceof Uint8Array)) {
-      // A chunk source (D294): read as it is parsed for an XML document,
-      // whole for the other kinds.
-      if (resourceRequest.kind === 'xml-document') {
-        const identifier = state.nextReaderIdentifier;
-        state.nextReaderIdentifier += 1;
-        state.readers.set(identifier, new ChunkReader(answer));
-        this.words().set([resource_form_byte_reader, 0, 0, identifier], resourceAddress / 4);
-        return status_ok;
-      }
-      try {
-        state.isInResolver = true;
-        answer = readWhole(answer);
-      } catch (exception) {
-        state.pendingException = exception;
-        return status_input_output_failed;
-      } finally {
-        state.isInResolver = false;
-      }
-    }
-    const bytes = typeof answer === 'string' ? encoder.encode(answer) : answer;
-    const address = this.exports.sxml_javascript_allocate(processorAddress, bytes.byteLength);
-    if (address === 0) {
-      return status_out_of_memory;
-    }
-    this.bytes().set(bytes, address);
-    this.words().set([1, address, bytes.byteLength, 0], resourceAddress / 4);
-    return status_ok;
-  }
-
-  /** The import sxml_host.write (sxml_host_output_event: kind, bytes,
-   *  is_abandoned). @internal */
-  write(processorAddress: number, eventAddress: number): number {
-    const state = this.processors.get(processorAddress);
-    const router = state?.outputRouter;
-    if (state === undefined || router === undefined) {
-      return status_ok;
-    }
-    const [kind = 0, address = 0, byteCount = 0, isAbandoned = 0] = this.words().subarray(
-      eventAddress / 4,
-      eventAddress / 4 + 4,
-    );
-    state.isInSink = true;
-    try {
-      router.event(kind, this.bytes().subarray(address, address + byteCount), isAbandoned !== 0, () =>
-        this.text(address, byteCount),
-      );
-      return status_ok;
-    } catch (exception) {
-      state.pendingException = exception;
-      return status_input_output_failed;
-    } finally {
-      state.isInSink = false;
-    }
-  }
-
-  /** The import sxml_host.read (sxml_host_read_request: identifier,
-   *  buffer, byte_count, is_end). @internal */
-  read(processorAddress: number, requestAddress: number): number {
-    const state = this.processors.get(processorAddress);
-    const at = requestAddress / 4;
-    const [identifier = 0, buffer = 0, bufferByteCount = 0] = this.words().subarray(at, at + 3);
-    const reader = state?.readers.get(identifier);
-    if (state === undefined || reader === undefined) {
-      this.words().set([0, 1], at + 3);
-      return status_ok;
-    }
-    state.isInSink = true;
-    try {
-      const [byteCount, isEnd] = reader.read(this.bytes().subarray(buffer, buffer + bufferByteCount));
-      this.words().set([byteCount, isEnd ? 1 : 0], at + 3);
-      return status_ok;
-    } catch (exception) {
-      state.pendingException = exception;
-      return status_input_output_failed;
-    } finally {
-      state.isInSink = false;
-    }
-  }
-
-  /** The import sxml_host.release_reader. @internal */
-  releaseReader(processorAddress: number, identifier: number): void {
-    const state = this.processors.get(processorAddress);
-    const reader = state?.readers.get(identifier);
-    if (state === undefined || reader === undefined) {
-      return;
-    }
-    state.readers.delete(identifier);
-    try {
-      reader.close();
-    } catch (exception) {
-      state.pendingException ??= exception;
-    }
+    return address;
   }
 }
 
 /** ProcessorOptions.outputChunkByteCount's default. */
 const default_output_chunk_byte_count = 65536;
 
-/** SXML_RESOURCE_FORM_BYTE_READER (include/sxml/processor.h). */
-const resource_form_byte_reader = SXML_RESOURCE_FORM.BYTE_READER;
-
-/** The size of sxml_source_code_language in sxml.wasm (checked by the
- *  shim, sxml_javascript_exports.c). */
-const code_language_byte_count = 44;
-/** sizeof(sxml_javascript_processor_request) on wasm32 (D295). */
-const processor_request_byte_count = WASM32_LAYOUT.sxml_javascript_processor_request.bytes;
 /** The values of ProcessorOptions.locations, in the order of the C
  *  enumeration sxml_source_location_policy. */
 const locationPolicies: readonly string[] = SOURCE_LOCATION_POLICIES;
@@ -1666,10 +1440,10 @@ function codeLanguageProblem(
   { name, abiVersion, byteOffset }: { name: string; abiVersion: number; byteOffset: number },
 ): string {
   const queries = ['highlights', 'locals', 'injections'];
-  if (problem === 1) {
+  if (problem === CORE_ENUM.SourceCodeLanguageProblem.NAME) {
     return `sxml: '${name}' is no language name (ASCII letters, digits, '_', '-', '+' and '.')`;
   }
-  if (problem === 2) {
+  if (problem === CORE_ENUM.SourceCodeLanguageProblem.ABI) {
     return `sxml: the grammar's ABI is ${abiVersion}; sxml reads 13 to 15`;
   }
   return `sxml: the ${queries[problem - 3] ?? 'highlights'} query does not fit the grammar at byte ${byteOffset}`;
@@ -1681,16 +1455,16 @@ export class CodeLanguage {
   /** @internal */
   readonly module: Sxml;
   /** @internal Its sxml_source_code_language in the module's memory. */
-  readonly address: number;
+  readonly language: C.SourceCodeLanguage;
   /** Its name in tree-sitter:parse. */
   readonly name: string;
   /** The grammar's tree-sitter language ABI, 13 to 15. */
   readonly abiVersion: number;
 
   /** @internal Use Sxml.loadCodeLanguage(). */
-  constructor(module: Sxml, address: number, name: string, abiVersion: number) {
+  constructor(module: Sxml, language: C.SourceCodeLanguage, name: string, abiVersion: number) {
     this.module = module;
-    this.address = address;
+    this.language = language;
     this.name = name;
     this.abiVersion = abiVersion;
   }
@@ -1708,24 +1482,14 @@ export async function load(options: LoadOptions = {}): Promise<Sxml> {
       }
       return memory;
     }),
-    sxml_host: {
-      resolve: (processor: number, request: number, resource: number): number =>
-        sxml === undefined ? status_ok : sxml.resolve(processor, request, resource),
-      write: (processor: number, event: number): number =>
-        sxml === undefined ? status_ok : sxml.write(processor, event),
-      read: (processor: number, request: number): number =>
-        sxml === undefined ? status_ok : sxml.read(processor, request),
-      release_reader: (processor: number, identifier: number): void =>
-        sxml?.releaseReader(processor, identifier),
-    },
     sxml_call: {
       upcall: (target: number, callback: number, frame: number): void =>
         sxml?.core.upcall(target, callback, frame),
     },
   });
   const exports = instance.exports as unknown as Exports;
-  if (typeof exports.sxml_javascript_query_compile !== 'function') {
-    // A module of an older package, without XQuery, XSLT and XSD.
+  if (typeof exports.sxml_call !== 'function') {
+    // A module of an older package, which called core through a shim.
     throw new Error('sxml: this module is not the package\'s sxml.wasm');
   }
   memory = exports.memory;
@@ -1805,25 +1569,19 @@ export class Processor {
 
   /** Parses an XML document and returns its document node. */
   parse(xml: string | Uint8Array, options: { uri?: string } = {}): Value {
-    const state = this.enter();
-    const scratch = new Scratch(state);
-    try {
-      const request = scratch.words([...scratch.view(xml), ...scratch.view(options.uri ?? '')]);
-      return this.adopt(state.module.exports.sxml_javascript_parse(state.address, request));
-    } finally {
-      scratch.release();
-    }
+    const core = this.enter();
+    return this.adopt(core.parse(xml, options.uri ?? ''));
   }
 
   /** Compiles an XPath 4.0 expression, for evaluating it many times. */
   compile(expression: string, options: CompileOptions = {}): XPathExpression {
-    const state = this.enter();
+    const core = this.enter();
     const variables = options.variables ?? [];
-    const address = this.compileAddress(expression, options, variables);
-    state.live.set(address, 'expression');
-    const compiled = new XPathExpression(this, address, variables);
-    state.module.track(compiled, { processor: state, kind: 'expression', address });
-    return compiled;
+    return new XPathExpression(
+      this,
+      core.compile(expression, variables, options.namespaces, options.baseUri ?? ''),
+      variables,
+    );
   }
 
   /** Compiles and evaluates an expression once; the variables are those
@@ -1844,31 +1602,8 @@ export class Processor {
    *  imports (the resolver is asked for them, kind 'xquery-module'), for
    *  evaluating it many times. */
   compileQuery(query: string, options: QueryCompileOptions = {}): XQuery {
-    const exports = this.exports();
-    const state = this.enter();
-    const scratch = new Scratch(state);
-    let address: number;
-    try {
-      const namespaceWords: number[] = [];
-      for (const [prefix, uri] of state.staticNamespaces(options.namespaces)) {
-        namespaceWords.push(...scratch.view(prefix), ...scratch.view(uri));
-      }
-      const request = scratch.words([
-        ...scratch.view(query),
-        ...scratch.view(options.baseUri ?? ''),
-        namespaceWords.length > 0 ? scratch.words(namespaceWords) : 0,
-        namespaceWords.length / 4,
-      ]);
-      address = exports.sxml_javascript_query_compile(state.address, request);
-      if (address === 0) {
-        throw this.failure();
-      }
-    } finally {
-      scratch.release();
-    }
-    const compiled = new XQuery(this, address, exports.sxml_javascript_query_is_updating(address) !== 0);
-    this.track(compiled, 'query', address);
-    return compiled;
+    const core = this.enter();
+    return new XQuery(this, compileQuery(core, query, options.namespaces, options.baseUri ?? ''));
   }
 
   /** Compiles an XSLT 4.0 stylesheet, with the modules it includes and
@@ -1877,33 +1612,20 @@ export class Processor {
    *  throws a SchemaError with every error as its reports (codes with
    *  their prefix, such as 'err:XPST0003'). */
   compileStylesheet(stylesheet: string | Uint8Array, options: StylesheetCompileOptions = {}): Stylesheet {
-    const exports = this.exports();
-    const state = this.enter();
-    const scratch = new Scratch(state);
+    const core = this.enter();
     const made: Value[] = [];
-    let address: number;
+    const reports: SchemaReport[] = [];
     try {
-      const request = scratch.words([
-        ...scratch.view(stylesheet),
-        ...scratch.view(options.baseUri ?? ''),
-        ...this.bindingWords(scratch, options.staticParameters, made),
-      ]);
-      address = exports.sxml_javascript_stylesheet_compile(state.address, request);
-      if (address === 0) {
-        // Every error of the compilation (D320), on the exception.
-        const reports = schemaReports(this.sideResults(exports.sxml_javascript_compile_reports_of(state.address) / 4));
-        const failure = this.failure();
-        throw failure instanceof SxmlError && reports.length > 0 ? new SchemaError(failure, reports) : failure;
-      }
+      const parameters = this.inputs(options.staticParameters, made);
+      return new Stylesheet(this, compileStylesheet(core, stylesheet, options.baseUri ?? '', parameters, reports));
+    } catch (failure) {
+      // Every error of the compilation (D320), on the exception.
+      throw failure instanceof SxmlError && reports.length > 0 ? new SchemaError(failure, reports) : failure;
     } finally {
-      scratch.release();
       for (const value of made) {
         value.dispose();
       }
     }
-    const compiled = new Stylesheet(this, address);
-    this.track(compiled, 'stylesheet', address);
-    return compiled;
   }
 
   /** Compiles an XSD 1.1 schema from one or more schema documents (a
@@ -1915,42 +1637,16 @@ export class Processor {
     documents: string | SchemaDocument | (string | SchemaDocument)[],
     options: SchemaCompileOptions = {},
   ): Schema {
-    const exports = this.exports();
-    const state = this.enter();
-    const address = exports.sxml_javascript_schema_create(state.address);
-    if (address === 0) {
-      throw outOfMemory();
-    }
-    const schema = new Schema(this, address);
-    this.track(schema, 'schema', address);
-    const scratch = new Scratch(state);
+    const core = this.enter();
+    const list = (Array.isArray(documents) ? documents : [documents]).map((document) =>
+      typeof document === 'string' ? { text: document, uri: '' } : { text: document.text, uri: document.uri ?? '' },
+    );
+    const reports: SchemaReport[] = [];
     try {
-      const documentWords: number[] = [];
-      const list = Array.isArray(documents) ? documents : [documents];
-      for (const document of list) {
-        const { text, uri } = typeof document === 'string' ? { text: document, uri: '' } : document;
-        documentWords.push(...(text === undefined ? [0, 0] : scratch.view(text)), ...scratch.view(uri ?? ''));
-      }
-      const request = scratch.words([
-        documentWords.length > 0 ? scratch.words(documentWords) : 0,
-        list.length,
-        ...scratch.view(options.baseUri ?? ''),
-        0,
-        0,
-      ]);
-      const status = exports.sxml_javascript_schema_compile(address, request);
-      const reports = schemaReports(this.sideResults(request / 4 + 4));
-      if (status !== status_ok) {
-        const failure = this.failure();
-        throw failure instanceof SxmlError ? new SchemaError(failure, reports) : failure;
-      }
-    } catch (exception) {
-      schema.dispose();
-      throw exception;
-    } finally {
-      scratch.release();
+      return new Schema(this, compileSchema(core, list, options.baseUri ?? '', reports));
+    } catch (failure) {
+      throw failure instanceof SxmlError ? new SchemaError(failure, reports) : failure;
     }
-    return schema;
   }
 
   /** Compiles a Schematron schema (ISO/IEC 19757-3:2025) from its text or
@@ -1961,226 +1657,54 @@ export class Processor {
    *  SchemaError with every error when it does not compile (codes such as
    *  'schematron:syntax', 'err:XPST0003'). */
   compileSchematron(schema: string | SchemaDocument, options: SchematronCompileOptions = {}): Schematron {
-    const exports = this.exports();
-    const state = this.enter();
-    const address = exports.sxml_javascript_schematron_create(state.address);
-    if (address === 0) {
-      throw outOfMemory();
-    }
-    const compiled = new Schematron(this, address);
-    this.track(compiled, 'schematron', address);
-    const scratch = new Scratch(state);
+    const core = this.enter();
+    const { text, uri } = typeof schema === 'string' ? { text: schema, uri: '' } : schema;
+    const reports: SchemaReport[] = [];
+    let compiled: CoreSchematron;
     try {
-      const { text, uri } = typeof schema === 'string' ? { text: schema, uri: '' } : schema;
-      const parameterWords: number[] = [];
-      const parameters = Object.entries(options.parameters ?? {});
-      for (const [name, value] of parameters) {
-        parameterWords.push(...scratch.view(name), ...scratch.view(value));
-      }
-      const request = scratch.words([
-        ...(text === undefined ? [0, 0] : scratch.view(text)),
-        ...scratch.view(uri ?? ''),
-        ...scratch.view(options.baseUri ?? ''),
-        ...scratch.view(options.phase ?? ''),
-        parameterWords.length > 0 ? scratch.words(parameterWords) : 0,
-        parameters.length,
-        0,
-        0,
-      ]);
-      const status = exports.sxml_javascript_schematron_compile(address, request);
-      const reports = schemaReports(this.sideResults(request / 4 + 10));
-      const warnings = reports.filter(isSchematronWarning);
-      if (status !== status_ok) {
-        const failure = this.failure();
-        throw failure instanceof SxmlError
-          ? new SchemaError(failure, reports.filter((report) => !isSchematronWarning(report)))
-          : failure;
-      }
-      const description = scratch.words([0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-      exports.sxml_javascript_schematron_describe(address, description);
-      const words = state.module.words();
-      const field = (index: number): string =>
-        state.module.text(words[description / 4 + index * 2] ?? 0, words[description / 4 + index * 2 + 1] ?? 0);
-      compiled.describe({
-        title: field(0),
-        schemaVersion: field(1),
-        schematronEdition: field(2),
-        queryBinding: field(3),
-        phase: field(4),
-        warnings,
-      });
-    } catch (exception) {
-      compiled.dispose();
-      throw exception;
-    } finally {
-      scratch.release();
+      compiled = compileSchematron(
+        core,
+        text,
+        uri ?? '',
+        options.baseUri ?? '',
+        options.phase ?? '',
+        Object.entries(options.parameters ?? {}),
+        reports,
+      );
+    } catch (failure) {
+      throw failure instanceof SxmlError
+        ? new SchemaError(failure, reports.filter((report) => !isSchematronWarning(report)))
+        : failure;
     }
-    return compiled;
+    return new Schematron(this, compiled, reports.filter(isSchematronWarning));
   }
 
   /** Validates a `.sxmlc` container header and CRC-32 checksum and returns its metadata. */
   inspectProgram(image: Uint8Array): ProgramInfo {
-    if (!(image instanceof Uint8Array)) {
-      throw new TypeError('sxml: image must be a Uint8Array');
-    }
-    const state = this.enter();
-    const scratch = new Scratch(state);
-    try {
-      const view = scratch.words(scratch.view(image));
-      const layout = WASM32_LAYOUT.sxml_host_program_info;
-      const info = scratch.words(new Array<number>(layout.words).fill(0));
-      const status = state.module.exports.sxml_javascript_program_inspect(view, info);
-      if (status !== status_ok) {
-        const name =
-          Object.entries(SXML_STATUS).find(([, value]) => value === status)?.[0] ?? 'MALFORMED_INPUT';
-        throw new SxmlError({
-          status: name,
-          codeNamespaceUri: '',
-          codeLocalName: '',
-          codePrefix: '',
-          description: 'invalid or unsupported .sxmlc program container',
-          lineNumber: 0,
-          columnNumber: 0,
-        });
-      }
-      const words = state.module.words();
-      const base = info / 4;
-      const f = layout.fieldWords;
-      const lowNative = BigInt(words[base + f.native_table_fingerprint_low] ?? 0);
-      const highNative = BigInt(words[base + f.native_table_fingerprint_high] ?? 0);
-      const lowFeatures = BigInt(words[base + f.features_fingerprint_low] ?? 0);
-      const highFeatures = BigInt(words[base + f.features_fingerprint_high] ?? 0);
-      return {
-        language: PROGRAM_LANGUAGES[words[base + f.language] ?? 0] ?? 'none',
-        codeFormat: PROGRAM_CODE_FORMATS[words[base + f.code_format] ?? 0] ?? 'none',
-        formatVersion: words[base + f.format_version] ?? 0,
-        requiredOptionalFeaturesMask: words[base + f.required_optional_features_mask] ?? 0,
-        payloadByteCount: words[base + f.payload_byte_count] ?? 0,
-        nativeTableFingerprint: (highNative << 32n) | lowNative,
-        featuresFingerprint: (highFeatures << 32n) | lowFeatures,
-      };
-    } finally {
-      scratch.release();
-    }
+    this.enter();
+    return this.state.module.inspectProgram(image);
   }
 
   /** Reads only `fast.xml` from a `.fast` bundle without loading payloads. */
   inspectBundle(archive: Uint8Array): Bundle {
-    return this.openBundleInternal(archive, true);
+    this.enter();
+    return this.state.module.inspectBundle(archive);
   }
 
   /** Opens a `.fast` SXML application bundle. */
   openBundle(archive: Uint8Array, options?: BundleOpenOptions): Bundle {
-    return this.openBundleInternal(archive, false, options);
+    this.enter();
+    return this.state.module.openBundle(archive, options);
   }
 
-  private openBundleInternal(
-    archive: Uint8Array,
-    inspectOnly: boolean,
-    options?: BundleOpenOptions,
-  ): Bundle {
-    if (!(archive instanceof Uint8Array)) {
-      throw new TypeError('sxml: archive must be a Uint8Array');
-    }
-    const state = this.enter();
-    const exports = state.module.exports;
-    const scratch = new Scratch(state);
-    try {
-      const archiveView = scratch.words(scratch.view(archive));
-      const optLayout = WASM32_LAYOUT.sxml_host_bundle_open_options;
-      const optWords = new Array<number>(optLayout.words).fill(0);
-      optWords[optLayout.fieldWords.inspect_only] = inspectOnly ? 1 : 0;
-      optWords[optLayout.fieldWords.maximum_uncompressed_byte_count] =
-        options?.maximumUncompressedByteCount ?? 0;
-      const optAddr = scratch.words(optWords);
-      const handleOut = scratch.words([0]);
-      const status = exports.sxml_javascript_bundle_open(archiveView, optAddr, handleOut);
-      if (status !== status_ok) {
-        const name =
-          Object.entries(SXML_STATUS).find(([, value]) => value === status)?.[0] ?? 'MALFORMED_INPUT';
-        throw new SxmlError({
-          status: name,
-          codeNamespaceUri: '',
-          codeLocalName: '',
-          codePrefix: '',
-          description: 'invalid or unsupported sxml bundle archive',
-          lineNumber: 0,
-          columnNumber: 0,
-        });
-      }
-      const handle = state.module.words()[handleOut / 4] ?? 0;
-      const infoLayout = WASM32_LAYOUT.sxml_host_bundle_info;
-      const infoAddr = scratch.words(new Array<number>(infoLayout.words).fill(0));
-      if (exports.sxml_javascript_bundle_get_info(handle, infoAddr) !== status_ok) {
-        exports.sxml_javascript_bundle_destroy(handle);
-        throw new Error('sxml: failed to read bundle metadata');
-      }
-      const words = state.module.words();
-      const ib = infoAddr / 4;
-      const ifw = infoLayout.fieldWords;
-      const info: BundleInfo = {
-        name: state.module.text(words[ib + ifw.name] ?? 0, words[ib + ifw.name + 1] ?? 0),
-        baseUri: state.module.text(words[ib + ifw.base_uri] ?? 0, words[ib + ifw.base_uri + 1] ?? 0),
-        entrypointUri: state.module.text(
-          words[ib + ifw.entrypoint_uri] ?? 0,
-          words[ib + ifw.entrypoint_uri + 1] ?? 0,
-        ),
-        entrypointLanguage: PROGRAM_LANGUAGES[words[ib + ifw.entrypoint_language] ?? 0] ?? 'none',
-        requiredOptionalFeaturesMask: words[ib + ifw.required_optional_features_mask] ?? 0,
-        formatVersion: words[ib + ifw.format_version] ?? 0,
-        entryCount: words[ib + ifw.entry_count] ?? 0,
-        isCompressed: (words[ib + ifw.is_compressed] ?? 0) !== 0,
-      };
-      const entryLayout = WASM32_LAYOUT.sxml_host_bundle_entry_info;
-      const entryAddr = scratch.words(new Array<number>(entryLayout.words).fill(0));
-      const payloadViewAddr = scratch.words([0, 0]);
-      const entries: BundleEntryInfo[] = [];
-      const payloads: Array<readonly [number, number] | null> = [];
-      const efw = entryLayout.fieldWords;
-      for (let index = 0; index < info.entryCount; index += 1) {
-        if (exports.sxml_javascript_bundle_get_entry(handle, index, entryAddr) !== status_ok) {
-          exports.sxml_javascript_bundle_destroy(handle);
-          throw new Error('sxml: failed to read bundle entry metadata');
-        }
-        const ew = state.module.words();
-        const eb = entryAddr / 4;
-        const isLoaded = (ew[eb + efw.is_loaded] ?? 0) !== 0;
-        entries.push({
-          path: state.module.text(ew[eb + efw.path] ?? 0, ew[eb + efw.path + 1] ?? 0),
-          uri: state.module.text(ew[eb + efw.uri] ?? 0, ew[eb + efw.uri + 1] ?? 0),
-          mediaType: state.module.text(ew[eb + efw.media_type] ?? 0, ew[eb + efw.media_type + 1] ?? 0),
-          phase: state.module.text(ew[eb + efw.phase] ?? 0, ew[eb + efw.phase + 1] ?? 0),
-          kind: BUNDLE_ENTRY_KINDS[ew[eb + efw.kind] ?? 0] ?? 'none',
-          encoding: BUNDLE_ENTRY_ENCODINGS[ew[eb + efw.encoding] ?? 0] ?? 'raw',
-          byteCount: ew[eb + efw.byte_count] ?? 0,
-          isLoaded,
-        });
-        if (isLoaded) {
-          if (exports.sxml_javascript_bundle_read_entry(handle, index, payloadViewAddr) !== status_ok) {
-            exports.sxml_javascript_bundle_destroy(handle);
-            throw new Error('sxml: failed to read bundle entry payload');
-          }
-          const pw = state.module.words();
-          const pb = payloadViewAddr / 4;
-          payloads.push([pw[pb] ?? 0, pw[pb + 1] ?? 0]);
-        } else {
-          payloads.push(null);
-        }
-      }
-      return new Bundle(state.module, handle, info, entries, payloads);
-    } finally {
-      scratch.release();
-    }
-  }
-
-  /** Mounts `bundle` as this processor's primary resource resolver, or unmounts with `null`. */
+  /** Mounts `bundle` as this processor's primary resource resolver, or
+   *  unmounts with `null`: resources are asked of the bundle first, then
+   *  of the processor's resolver. Keep the bundle open while it is
+   *  mounted. */
   mountBundle(bundle: Bundle | null): void {
-    const state = this.enter();
-    const handle = bundle === null ? 0 : bundle.address();
-    const status = state.module.exports.sxml_javascript_processor_mount_bundle(state.address, handle);
-    if (status !== status_ok) {
-      throw this.failure();
-    }
+    const core = this.enter();
+    core.mount(bundle === null ? 0 : bundle.handle().bundle);
+    this.state.mountedBundle = bundle ?? undefined;
   }
 
   /**
@@ -2191,278 +1715,182 @@ export class Processor {
    * `loadSchematron(bundle.readEntry(uri))`.
    */
   runBundle(bundle: Bundle | Uint8Array, options: BundleRunOptions = {}): Value {
-    const owned = bundle instanceof Uint8Array;
-    const opened = owned ? this.openBundle(bundle) : bundle;
-    try {
-      const state = this.enter();
-      const scratch = new Scratch(state);
-      const made: Value[] = [];
-      let result = 0;
-      let failure: unknown;
+    if (bundle instanceof Uint8Array) {
+      const opened = this.openBundle(bundle);
       try {
-        const entryUri =
-          options.entryUri === undefined || options.entryUri.length === 0
-            ? [0, 0]
-            : scratch.view(options.entryUri);
-        const contextAddress =
-          options.context === undefined ? 0 : this.input(options.context, made).address();
-        const request = scratch.words([
-          opened.address(),
-          entryUri[0]!,
-          entryUri[1]!,
-          contextAddress,
-          ...this.bindingWords(scratch, options.variables, made),
-        ]);
-        result = state.module.exports.sxml_javascript_processor_run_bundle(state.address, request);
-        if (result === 0) {
-          failure = this.failure();
-        }
+        return this.runBundle(opened, options);
       } finally {
-        scratch.release();
-        for (const value of made) {
-          value.dispose();
+        opened.dispose();
+      }
+    }
+    const core = this.enter();
+    const opened = bundle.handle();
+    const named = options.entryUri ?? '';
+    const target = named === '' ? bundle.info.entrypointUri : named;
+    if (target === '') {
+      throw plainError(CORE_ENUM.Status.INVALID_ARGUMENT, 'bundle has no entrypoint URI; pass entryUri');
+    }
+    const index = bundle.findUri(target);
+    if (index === null) {
+      throw plainError(CORE_ENUM.Status.INDEX_OUT_OF_RANGE, 'bundle entry URI not found');
+    }
+    if (bundle.entries[index]?.isLoaded !== true) {
+      throw plainError(CORE_ENUM.Status.INVALID_ARGUMENT, 'bundle entry payload is not loaded');
+    }
+    const previous = core.mountedBundle;
+    const made: Value[] = [];
+    const messages: CoreMessage[] = [];
+    const updates: CoreUpdate[] = [];
+    const documents: CoreResultDocument[] = [];
+    // Its imports, includes and documents come from the bundle first.
+    core.mount(opened.bundle);
+    try {
+      const program = bundleProgram(core, opened, named);
+      if (typeof program === 'number') {
+        throw plainError(program, 'bundle entry is not a runnable XPath, XQuery, or XSLT program');
+      }
+      const compiled = program.program;
+      if (compiled === undefined) {
+        throw plainError(
+          CORE_ENUM.Status.INVALID_ARGUMENT,
+          'Schematron bundle entries return a validation report; use mountBundle and loadSchematron',
+        );
+      }
+      try {
+        const context = options.context === undefined ? undefined : this.input(options.context, made).sequence();
+        if (compiled instanceof CoreExpression) {
+          const names = core.calling((call) => compiled.variableNames.map((name) => core.nameText(call, name)));
+          const variables = options.variables ?? {};
+          const values = names.map((name) =>
+            Object.hasOwn(variables, name) ? this.input(variables[name] as Input, made).sequence() : undefined,
+          );
+          return this.adopt(core.evaluate(compiled, context, values));
+        }
+        if (compiled instanceof CoreQuery) {
+          const variables = this.inputs(options.variables, made);
+          return this.adopt(evaluateQuery(core, compiled, context, variables, false, messages, updates));
+        }
+        const inputs: CoreTransformInputs = {
+          context,
+          selection: context,
+          stylesheetParameters: this.inputs(options.variables, made),
+          templateParameters: [],
+          tunnelParameters: [],
+          arguments: [],
+          modeName: undefined,
+          templateName: undefined,
+          functionName: undefined,
+          baseOutputUri: '',
+          serializationOptions: undefined,
+          invocationKind: CORE_ENUM.XsltInvocationKind.APPLY_TEMPLATES,
+          delivery: CORE_ENUM.XsltResultDelivery.RAW,
+          resultDocumentDelivery: CORE_ENUM.XsltResultDelivery.RAW,
+          selectsUnnamedMode: false,
+          streamedSourceUri: undefined,
+          writesDocuments: false,
+        };
+        return this.adopt(transform(core, compiled as CoreStylesheet, inputs, undefined, messages, documents)[0]);
+      } finally {
+        compiled.release();
+      }
+    } finally {
+      core.mount(previous);
+      for (const value of made) {
+        value.dispose();
+      }
+      for (const update of updates) {
+        if (update.kind === 'updated-tree') {
+          update.original.release();
+          update.updated.release();
+        } else {
+          update.node.release();
+          update.parameters?.release();
         }
       }
-      if (result === 0) {
-        throw failure;
-      }
-      return this.adopt(result);
-    } finally {
-      if (owned) {
-        opened.dispose();
+      for (const document of documents) {
+        document.value?.release();
       }
     }
   }
 
   /** Packages entries into a `.fast` SXML application bundle. */
   writeBundle(request: BundleWriteRequest): Uint8Array {
-    const state = this.enter();
-    const exports = state.module.exports;
-    const scratch = new Scratch(state);
-    try {
-      const entryLayout = WASM32_LAYOUT.sxml_host_bundle_write_entry;
-      const efw = entryLayout.fieldWords;
-      const allEntryWords = new Array<number>(request.entries.length * entryLayout.words).fill(0);
-      for (let index = 0; index < request.entries.length; index += 1) {
-        const entry = request.entries[index]!;
-        const base = index * entryLayout.words;
-        const pathView = scratch.view(encoder.encode(entry.path));
-        const uriView = scratch.view(encoder.encode(entry.uri));
-        const mediaView = scratch.view(encoder.encode(entry.mediaType ?? ''));
-        const phaseView = scratch.view(encoder.encode(entry.phase ?? ''));
-        const contentBytes =
-          typeof entry.content === 'string' ? encoder.encode(entry.content) : entry.content;
-        const contentView = scratch.view(contentBytes);
-        const kindIdx = BUNDLE_ENTRY_KINDS.indexOf(entry.kind);
-        const encIdx = BUNDLE_ENTRY_ENCODINGS.indexOf(entry.encoding ?? 'raw');
-        allEntryWords[base + efw.path] = pathView[0];
-        allEntryWords[base + efw.path + 1] = pathView[1];
-        allEntryWords[base + efw.uri] = uriView[0];
-        allEntryWords[base + efw.uri + 1] = uriView[1];
-        allEntryWords[base + efw.media_type] = mediaView[0];
-        allEntryWords[base + efw.media_type + 1] = mediaView[1];
-        allEntryWords[base + efw.phase] = phaseView[0];
-        allEntryWords[base + efw.phase + 1] = phaseView[1];
-        allEntryWords[base + efw.kind] = kindIdx >= 0 ? kindIdx : 0;
-        allEntryWords[base + efw.encoding] = encIdx >= 0 ? encIdx : 0;
-        allEntryWords[base + efw.content] = contentView[0];
-        allEntryWords[base + efw.content + 1] = contentView[1];
-      }
-      const entriesAddr = request.entries.length > 0 ? scratch.words(allEntryWords) : 0;
-      const reqLayout = WASM32_LAYOUT.sxml_host_bundle_write_request;
-      const rfw = reqLayout.fieldWords;
-      const reqWords = new Array<number>(reqLayout.words).fill(0);
-      const compIdx = BUNDLE_COMPRESSIONS.indexOf(request.compression ?? 'gzip');
-      const langIdx = PROGRAM_LANGUAGES.indexOf(request.entrypointLanguage ?? 'none');
-      const nameView = scratch.view(encoder.encode(request.name ?? ''));
-      const baseUriView = scratch.view(encoder.encode(request.baseUri ?? ''));
-      const epView = scratch.view(encoder.encode(request.entrypointUri ?? ''));
-      reqWords[rfw.compression] = compIdx >= 0 ? compIdx : 0;
-      reqWords[rfw.name] = nameView[0];
-      reqWords[rfw.name + 1] = nameView[1];
-      reqWords[rfw.base_uri] = baseUriView[0];
-      reqWords[rfw.base_uri + 1] = baseUriView[1];
-      reqWords[rfw.entrypoint_uri] = epView[0];
-      reqWords[rfw.entrypoint_uri + 1] = epView[1];
-      reqWords[rfw.entrypoint_language] = langIdx >= 0 ? langIdx : 0;
-      reqWords[rfw.entries] = entriesAddr;
-      reqWords[rfw.entry_count] = request.entries.length;
-      const reqAddr = scratch.words(reqWords);
-      const status = exports.sxml_javascript_bundle_write(state.address, reqAddr);
-      if (status !== status_ok) {
-        throw this.failure();
-      }
-      return this.outputBytes();
-    } finally {
-      scratch.release();
-    }
+    const core = this.enter();
+    const index = (list: readonly string[], name: string): number => Math.max(list.indexOf(name), 0);
+    return writeBundle(core, {
+      compression: index(BUNDLE_COMPRESSIONS, request.compression ?? 'gzip'),
+      name: request.name ?? '',
+      baseUri: request.baseUri ?? '',
+      entrypointUri: request.entrypointUri ?? '',
+      entrypointLanguage: index(PROGRAM_LANGUAGES, request.entrypointLanguage ?? 'none'),
+      entries: request.entries.map((entry) => ({
+        path: entry.path,
+        uri: entry.uri,
+        mediaType: entry.mediaType ?? '',
+        phase: entry.phase ?? '',
+        kind: index(BUNDLE_ENTRY_KINDS, entry.kind),
+        encoding: index(BUNDLE_ENTRY_ENCODINGS, entry.encoding ?? 'raw'),
+        content: entry.content,
+      })),
+    });
   }
 
   /** Loads a precompiled XPath 4.0 expression from a `.sxmlc` container image. */
   loadExpression(image: Uint8Array): XPathExpression {
-    if (!(image instanceof Uint8Array)) {
-      throw new TypeError('sxml: image must be a Uint8Array');
-    }
-    const state = this.enter();
-    const exports = state.module.exports;
-    const scratch = new Scratch(state);
-    try {
-      const view = scratch.words(scratch.view(image));
-      const address = exports.sxml_javascript_expression_load(state.address, view);
-      if (address === 0) {
-        throw this.failure();
-      }
-      const layout = WASM32_LAYOUT.sxml_host_expression_description;
-      const description = scratch.words(new Array<number>(layout.words).fill(0));
-      exports.sxml_javascript_expression_describe(address, description);
-      const words = state.module.words();
-      const base = description / 4;
-      const variablesAddress = words[base + layout.fieldWords.variables] ?? 0;
-      const variableCount = words[base + layout.fieldWords.variable_count] ?? 0;
-      const variables: string[] = [];
-      for (let index = 0; index < variableCount; index += 1) {
-        const entry = variablesAddress / 4 + index * 4;
-        const namespaceUri = state.module.text(words[entry] ?? 0, words[entry + 1] ?? 0);
-        const localName = state.module.text(words[entry + 2] ?? 0, words[entry + 3] ?? 0);
-        variables.push(namespaceUri === '' ? localName : `Q{${namespaceUri}}${localName}`);
-      }
-      const expression = new XPathExpression(this, address, variables);
-      this.track(expression, 'expression', address);
-      return expression;
-    } finally {
-      scratch.release();
-    }
+    const core = this.enterWithImage(image);
+    const [expression, variables] = loadExpression(core, image);
+    return new XPathExpression(this, expression, variables);
   }
 
   /** Loads a precompiled XQuery 4.0 main module from a `.sxmlc` container image. */
   loadQuery(image: Uint8Array): XQuery {
-    if (!(image instanceof Uint8Array)) {
-      throw new TypeError('sxml: image must be a Uint8Array');
-    }
-    const state = this.enter();
-    const exports = state.module.exports;
-    const scratch = new Scratch(state);
-    try {
-      const view = scratch.words(scratch.view(image));
-      const address = exports.sxml_javascript_query_load(state.address, view);
-      if (address === 0) {
-        throw this.failure();
-      }
-      const query = new XQuery(this, address, exports.sxml_javascript_query_is_updating(address) !== 0);
-      this.track(query, 'query', address);
-      return query;
-    } finally {
-      scratch.release();
-    }
+    return new XQuery(this, loadQuery(this.enterWithImage(image), image));
   }
 
   /** Loads a precompiled XSLT 4.0 stylesheet from a `.sxmlc` container image. */
   loadStylesheet(image: Uint8Array): Stylesheet {
-    if (!(image instanceof Uint8Array)) {
-      throw new TypeError('sxml: image must be a Uint8Array');
-    }
-    const state = this.enter();
-    const exports = state.module.exports;
-    const scratch = new Scratch(state);
-    try {
-      const view = scratch.words(scratch.view(image));
-      const address = exports.sxml_javascript_stylesheet_load(state.address, view);
-      if (address === 0) {
-        throw this.failure();
-      }
-      const stylesheet = new Stylesheet(this, address);
-      this.track(stylesheet, 'stylesheet', address);
-      return stylesheet;
-    } finally {
-      scratch.release();
-    }
+    return new Stylesheet(this, loadStylesheet(this.enterWithImage(image), image));
   }
 
   /** Loads a precompiled ISO Schematron schema from a `.sxmlc` container image. */
   loadSchematron(image: Uint8Array): Schematron {
-    if (!(image instanceof Uint8Array)) {
-      throw new TypeError('sxml: image must be a Uint8Array');
-    }
-    const state = this.enter();
-    const exports = state.module.exports;
-    const scratch = new Scratch(state);
-    try {
-      const view = scratch.words(scratch.view(image));
-      const address = exports.sxml_javascript_schematron_load(state.address, view);
-      if (address === 0) {
-        throw this.failure();
-      }
-      const loaded = new Schematron(this, address);
-      this.track(loaded, 'schematron', address);
-      const description = scratch.words([0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-      exports.sxml_javascript_schematron_describe(address, description);
-      const words = state.module.words();
-      const field = (index: number): string =>
-        state.module.text(words[description / 4 + index * 2] ?? 0, words[description / 4 + index * 2 + 1] ?? 0);
-      loaded.describe({
-        title: field(0),
-        schemaVersion: field(1),
-        schematronEdition: field(2),
-        queryBinding: field(3),
-        phase: field(4),
-        warnings: [],
-      });
-      return loaded;
-    } finally {
-      scratch.release();
-    }
+    return new Schematron(this, loadSchematron(this.enterWithImage(image), image), []);
   }
 
-  /** @internal */
-  saveProgram(call: () => number): Uint8Array;
-  /** @internal */
-  saveProgram(call: () => number, sink: OutputSink): void;
-  /** @internal */
-  saveProgram(call: () => number, sink?: OutputSink): Uint8Array | void {
-    this.enter();
-    const status = this.streaming(new OutputRouter(sink), sink !== undefined, call);
-    if (status !== status_ok) {
-      throw this.failure();
-    }
-    return sink === undefined ? this.outputBytes() : undefined;
+  /** @internal Saves a program as .sxmlc: its bytes, or into sink. */
+  saveProgram(program: CoreProgram, sink: OutputSink | undefined): Uint8Array {
+    const core = this.enter();
+    const router = sink === undefined ? undefined : new OutputRouter(sink);
+    return finishing(router, () => saveProgram(core, program, this.chunked(router)));
   }
 
-  /** @internal */
-  disassembleProgram(call: (request: number) => number, options?: DisassembleOptions): string;
-  /** @internal */
-  disassembleProgram(call: (request: number) => number, options: DisassembleOptions | undefined, sink: OutputSink): void;
-  /** @internal */
-  disassembleProgram(
-    call: (request: number) => number,
-    options: DisassembleOptions = {},
-    sink?: OutputSink,
-  ): string | void {
+  /** @internal Disassembles a program: its text, or into sink. */
+  disassembleProgram(program: CoreProgram, options: DisassembleOptions = {}, sink?: OutputSink): string {
     const formatName = options.format ?? 'text';
-    const formatNumber = PROGRAM_DISASSEMBLY_FORMATS.indexOf(formatName);
-    if (formatNumber < 0) {
+    const format = PROGRAM_DISASSEMBLY_FORMATS.indexOf(formatName);
+    if (format < 0) {
       throw new RangeError(`sxml: unknown disassembly format '${String(formatName)}'`);
     }
     const functionIndex = options.functionIndex ?? 0;
     if (!Number.isInteger(functionIndex) || functionIndex < 0 || functionIndex > 0xffffffff) {
       throw new RangeError('sxml: functionIndex must be a non-negative 32-bit integer');
     }
-    const state = this.enter();
-    const scratch = new Scratch(state);
-    try {
-      const request = scratch.words([
-        formatNumber,
-        options.omitSourceLocations === true ? 1 : 0,
-        options.omitConstants === true ? 1 : 0,
-        functionIndex,
-      ]);
-      const status = this.streaming(new OutputRouter(sink), sink !== undefined, () => call(request));
-      if (status !== status_ok) {
-        throw this.failure();
-      }
-      return sink === undefined ? this.output() : undefined;
-    } finally {
-      scratch.release();
-    }
+    const core = this.enter();
+    const router = sink === undefined ? undefined : new OutputRouter(sink);
+    const bytes = finishing(router, () =>
+      disassembleProgram(
+        core,
+        program,
+        {
+          format,
+          omitSourceLocations: options.omitSourceLocations === true,
+          omitConstants: options.omitConstants === true,
+          functionIndex,
+        },
+        this.chunked(router),
+      ),
+    );
+    return decoder.decode(bytes);
   }
 
   /** Converts JSON-like data to a value (see JsonData). */
@@ -2470,25 +1898,17 @@ export class Processor {
     if (data instanceof Value) {
       return data;
     }
-    const state = this.enter();
-    const scratch = new Scratch(state);
-    let text: Value;
-    try {
-      const view = scratch.words(scratch.view(typeof data === 'string' ? data : JSON.stringify(data)));
-      text = this.adopt(state.module.exports.sxml_javascript_string(state.address, view));
-    } finally {
-      scratch.release();
-    }
+    const core = this.enter();
     if (typeof data === 'string') {
-      return text;
+      return this.adopt(core.string(data));
     }
+    const text = core.string(JSON.stringify(data));
     try {
-      if (state.jsonExpression === 0) {
-        state.jsonExpression = this.compileAddress('parse-json($json)', {}, ['json']);
-      }
-      return this.evaluateAddress(state.jsonExpression, { variableValues: [text] });
+      const state = this.state;
+      state.jsonExpression ??= core.compile('parse-json($json)', ['json'], undefined, '');
+      return this.adopt(core.evaluate(state.jsonExpression, undefined, [text.sequence]));
     } finally {
-      text.dispose();
+      text.release();
     }
   }
 
@@ -2526,31 +1946,22 @@ export class Processor {
    *  content the options cannot represent. */
   encodeExi(node: Value, options: ExiOptions = {}): Uint8Array {
     this.check(node);
-    const words = exiOptionWords(options, this.exiSchemaAddress(options));
+    const exi = exiOptions(options, this.exiSchema(options));
     const names = options.selfContainedElements ?? [];
     if (!Array.isArray(names) || names.some((name) => typeof name !== 'string')) {
       throw new TypeError('sxml: the EXI option selfContainedElements is not an array of strings');
     }
-    const headerWords = [
-      exiFlag('includeCookie', options.includeCookie) ? 1 : 0,
-      exiFlag('includeOptions', options.includeOptions) ? 1 : 0,
-      exiFlag('canonical', options.canonical) ? 1 : 0,
-      exiFlag('includeSchemaId', options.includeSchemaId) ? 1 : 0,
-      exiFlag('omitOptionsDocument', options.omitOptionsDocument) ? 1 : 0,
-      exiFlag('utcTime', options.utcTime) ? 1 : 0,
-    ];
-    const state = this.enter();
-    const scratch = new Scratch(state);
-    try {
-      const nameViews = names.length === 0 ? 0 : scratch.words(names.flatMap((name) => scratch.view(name)));
-      const request = scratch.words([node.address(), ...words, ...headerWords, nameViews, names.length]);
-      if (state.module.exports.sxml_javascript_exi_encode(state.address, request) !== status_ok) {
-        throw this.failure();
-      }
-      return this.outputBytes();
-    } finally {
-      scratch.release();
-    }
+    const encoding: CoreExiEncoding = {
+      includesCookie: exiFlag('includeCookie', options.includeCookie),
+      includesOptions: exiFlag('includeOptions', options.includeOptions),
+      isCanonical: exiFlag('canonical', options.canonical),
+      includesSchemaIdentifier: exiFlag('includeSchemaId', options.includeSchemaId),
+      omitsOptionsDocument: exiFlag('omitOptionsDocument', options.omitOptionsDocument),
+      usesUtcTime: exiFlag('utcTime', options.utcTime),
+      selfContainedElements: names,
+    };
+    const core = this.enter();
+    return encodeExi(core, node.sequence(), exi, encoding);
   }
 
   /** Decodes an EXI stream into a new document and returns its document
@@ -2559,15 +1970,9 @@ export class Processor {
    *  options.uri is the document URI. A stream that is not EXI throws an
    *  SxmlError with status 'MALFORMED_INPUT'. */
   parseExi(stream: Uint8Array, options: ExiOptions & { uri?: string } = {}): Value {
-    const words = exiOptionWords(options, this.exiSchemaAddress(options));
-    const state = this.enter();
-    const scratch = new Scratch(state);
-    try {
-      const request = scratch.words([...scratch.view(stream), ...scratch.view(options.uri ?? ''), ...words]);
-      return this.adopt(state.module.exports.sxml_javascript_exi_parse(state.address, request));
-    } finally {
-      scratch.release();
-    }
+    const exi = exiOptions(options, this.exiSchema(options));
+    const core = this.enter();
+    return this.adopt(parseExi(core, stream, options.uri ?? '', exi));
   }
 
   /** Releases the processor and every value and expression made with it. */
@@ -2580,27 +1985,37 @@ export class Processor {
    *  dispose(), those that were left when it was destroyed (0 unless the
    *  package or sxml leaked). */
   liveAllocationCount(): number {
-    if (this.state.address === 0) {
-      return this.state.leakedAllocationCount;
-    }
-    return this.state.module.exports.sxml_javascript_live_allocation_count(this.state.address);
+    const core = this.state.core;
+    return core === undefined ? this.state.leakedAllocationCount : core.liveAllocationCount;
   }
 
   // ----------------------------------------------------- For the package
 
-  /** @internal The state, checked usable. */
-  enter(): ProcessorState {
-    if (this.state.address === 0) {
+  /** @internal Whether the processor has not been disposed. */
+  get isOpen(): boolean {
+    return this.state.core !== undefined;
+  }
+
+  /** @internal The processor over core, checked usable at the start of a
+   *  call. */
+  enter(): CoreProcessor {
+    const core = this.state.core;
+    if (core === undefined) {
       throw disposed('processor');
     }
-    if (this.state.isInResolver) {
-      throw new Error('sxml: a resolver must not use its processor');
+    if (core.isInCallback) {
+      throw new Error('sxml: a resolver, output sink or chunk source must not use its processor');
     }
-    if (this.state.isInSink) {
-      throw new Error('sxml: an output sink or chunk source must not use its processor');
+    core.forgetCallbackFailure();
+    return core;
+  }
+
+  /** @internal enter() for a call that loads image. */
+  private enterWithImage(image: Uint8Array): CoreProcessor {
+    if (!(image instanceof Uint8Array)) {
+      throw new TypeError('sxml: image must be a Uint8Array');
     }
-    this.state.pendingException = undefined;
-    return this.state;
+    return this.enter();
   }
 
   /** @internal Throws unless value belongs to this processor. */
@@ -2610,74 +2025,28 @@ export class Processor {
     }
   }
 
-  /** @internal Wraps the address an operation returned, or throws its
-   *  failure. */
-  adopt(address: number): Value {
-    if (address === 0) {
-      throw this.failure();
-    }
-    this.state.live.set(address, 'value');
-    const value = new Value(this, address);
-    this.state.module.track(value, { processor: this.state, kind: 'value', address });
-    return value;
+  /** @internal Tracks what owner holds, so that disposing the processor
+   *  releases it and the finalizer does when owner is unreachable. */
+  track(owner: object, owned: CoreOwned): void {
+    this.state.live.add(owned);
+    this.state.module.track(owner, { state: this.state, owned });
   }
 
-  /** @internal Releases a value or expression made with this processor. */
-  releaseHandle(owner: object, kind: HandleKind, address: number): void {
+  /** @internal Releases what owner held. */
+  release(owner: object, owned: CoreOwned): void {
     this.state.module.untrack(owner);
-    this.state.releaseHandle(kind, address);
+    this.state.release(owned);
   }
 
-  /** @internal Compiles; returns the expression's address. */
-  compileAddress(expression: string, options: StaticOptions, variables: string[]): number {
-    const state = this.state;
-    const scratch = new Scratch(state);
-    try {
-      const namespaceWords: number[] = [];
-      for (const [prefix, uri] of state.staticNamespaces(options.namespaces)) {
-        namespaceWords.push(...scratch.view(prefix), ...scratch.view(uri));
-      }
-      const variableWords: number[] = [];
-      for (const name of variables) {
-        const [namespaceUri, localName] = splitName(name);
-        variableWords.push(...scratch.view(namespaceUri), ...scratch.view(localName));
-      }
-      const request = scratch.words([
-        ...scratch.view(expression),
-        ...scratch.view(options.baseUri ?? ''),
-        namespaceWords.length > 0 ? scratch.words(namespaceWords) : 0,
-        namespaceWords.length / 4,
-        variableWords.length > 0 ? scratch.words(variableWords) : 0,
-        variables.length,
-      ]);
-      const address = state.module.exports.sxml_javascript_compile(state.address, request);
-      if (address === 0) {
-        throw this.failure();
-      }
-      return address;
-    } finally {
-      scratch.release();
-    }
+  /** @internal A value of this processor that holds value. */
+  adopt(value: CoreValue): Value {
+    return new Value(this, value);
   }
 
-  /** @internal Evaluates the expression at address. */
-  evaluateAddress(
-    expression: number,
-    request: { context?: Value; variableValues: (Value | undefined)[] },
-  ): Value {
-    const state = this.enter();
-    const scratch = new Scratch(state);
-    try {
-      const values = request.variableValues.map((value) => value?.address() ?? 0);
-      const words = scratch.words([
-        request.context?.address() ?? 0,
-        values.length > 0 ? scratch.words(values) : 0,
-        values.length,
-      ]);
-      return this.adopt(state.module.exports.sxml_javascript_evaluate(expression, words));
-    } finally {
-      scratch.release();
-    }
+  /** @internal Evaluates a compiled expression. */
+  evaluateWith(expression: CoreExpression, context: Value | undefined, values: readonly (Value | undefined)[]): Value {
+    const core = this.enter();
+    return this.adopt(core.evaluate(expression, context?.sequence(), values.map((value) => value?.sequence())));
   }
 
   /** @internal options as the map fn:serialize takes, keys in kebab
@@ -2694,91 +2063,23 @@ export class Processor {
   }
 
   /** @internal Serializes value with a map or element of parameters, or
-   *  by the adaptive method without; to sink when given. */
-  serializeWith(value: Value, options: Value | undefined): string;
-  /** @internal */
-  serializeWith(value: Value, options: Value | undefined, sink: OutputSink): void;
-  /** @internal */
-  serializeWith(value: Value, options: Value | undefined, sink?: OutputSink): string | void {
-    const state = this.enter();
-    const scratch = new Scratch(state);
-    try {
-      const request = scratch.words([value.address(), options?.address() ?? 0]);
-      const status = this.streaming(new OutputRouter(sink), sink !== undefined, () =>
-        state.module.exports.sxml_javascript_serialize(state.address, request),
-      );
-      if (status !== status_ok) {
-        throw this.failure();
-      }
-      return sink === undefined ? this.output() : undefined;
-    } finally {
-      scratch.release();
-    }
+   *  by the adaptive method without; to sink when given (the text is then
+   *  ''). */
+  serializeWith(value: Value, options: Value | undefined, sink?: OutputSink): string {
+    const core = this.enter();
+    const router = sink === undefined ? undefined : new OutputRouter(sink);
+    const output = finishing(router, () => core.serialize(value.sequence(), options?.sequence(), this.chunked(router)));
+    return decoder.decode(output);
   }
 
-  /** @internal Runs call, a call of the shim that serializes, with its
-   *  output written to router's sinks when streams is true (D294); ends
-   *  them as the call ends, failed when it returned failed (0 or a status
-   *  other than OK, as isFailure says) or threw. */
-  streaming<T>(router: OutputRouter, streams: boolean, call: () => T, isFailure?: (result: T) => boolean): T {
-    if (!streams) {
-      return call();
-    }
-    const state = this.state;
-    const exports = state.module.exports;
-    exports.sxml_javascript_set_output(state.address, state.outputChunkByteCount);
-    state.outputRouter = router;
-    let result: T;
-    try {
-      result = call();
-    } catch (exception) {
-      router.finish(true, exception);
-      throw exception;
-    } finally {
-      state.outputRouter = undefined;
-      exports.sxml_javascript_set_output(state.address, 0);
-    }
-    const failed = isFailure !== undefined ? isFailure(result) : result !== status_ok;
-    if (failed) {
-      // The failure stays readable: failure() reads it, and the sinks are
-      // aborted with it after the caller has.
-      const reason = this.peekFailure();
-      router.finish(true, reason);
-    } else {
-      router.finish(false);
-    }
-    return result;
+  /** @internal The chunked output of a call that writes to router's
+   *  sinks; undefined without a router. */
+  chunked(router: OutputRouter | undefined): ChunkedOutput | undefined {
+    return router === undefined ? undefined : new ChunkedOutput(router, this.state.outputChunkByteCount);
   }
 
-  /** @internal The last failure without taking the resolver's exception. */
-  peekFailure(): unknown {
-    if (this.state.pendingException !== undefined) {
-      return this.state.pendingException;
-    }
-    return this.failureRecord();
-  }
-
-  /** @internal The text of the processor's last serialization. */
-  output(): string {
-    const module = this.state.module;
-    const output = module.exports.sxml_javascript_output_of(this.state.address) / 4;
-    const words = module.words();
-    return module.text(words[output] ?? 0, words[output + 1] ?? 0);
-  }
-
-  /** @internal A copy of the bytes of the processor's last
-   *  serialization. */
-  outputBytes(): Uint8Array {
-    const module = this.state.module;
-    const output = module.exports.sxml_javascript_output_of(this.state.address) / 4;
-    const words = module.words();
-    const address = words[output] ?? 0;
-    return module.bytes().slice(address, address + (words[output + 1] ?? 0));
-  }
-
-  /** @internal The handle of options.schema, a schema of this processor;
-   *  0 for none. */
-  exiSchemaAddress(options: ExiOptions): number {
+  /** @internal The compiled schema options.schema names, 0 for none. */
+  private exiSchema(options: ExiOptions): number {
     const schema = options.schema;
     if (schema === undefined) {
       return 0;
@@ -2789,7 +2090,7 @@ export class Processor {
     if (schema.processor !== this) {
       throw new Error('sxml: the schema belongs to another processor');
     }
-    return schema.address();
+    return schema.schema().schema;
   }
 
   /** @internal An input as a value of this processor; values it made are
@@ -2804,117 +2105,20 @@ export class Processor {
     return value;
   }
 
-  /** @internal The words of bindings (sxml_javascript_binding: name,
-   *  value), as a binding list's two words. */
-  bindingWords(scratch: Scratch, bindings: Record<string, Input> | undefined, made: Value[]): number[] {
-    const words: number[] = [];
-    const entries = Object.entries(bindings ?? {});
-    for (const [name, data] of entries) {
-      words.push(...nameWords(scratch, name), this.input(data, made).address());
+  /** @internal Names bound to inputs, as sequences of this processor;
+   *  values it made are pushed to made. */
+  inputs(bindings: Record<string, Input> | undefined, made: Value[]): [string, C.Sequence][] {
+    return Object.entries(bindings ?? {}).map(([name, data]) => [name, this.input(data, made).sequence()]);
+  }
+
+  /** @internal Hands trace events to a callback. */
+  deliverMessages(messages: readonly CoreMessage[], receive: ((message: Message) => void) | undefined): void {
+    if (receive === undefined) {
+      return;
     }
-    return [words.length > 0 ? scratch.words(words) : 0, entries.length];
-  }
-
-  /** @internal The module's exports. */
-  exports(): Exports {
-    return this.state.module.exports;
-  }
-
-  /** @internal Registers the handle of a compiled object. */
-  track(owner: object, kind: HandleKind, address: number): void {
-    this.state.live.set(address, kind);
-    this.state.module.track(owner, { processor: this.state, kind, address });
-  }
-
-  /** @internal Adopts a value handle that may be 0 (none). */
-  adoptOptional(address: number): Value | undefined {
-    return address === 0 ? undefined : this.adopt(address);
-  }
-
-  /** @internal The side results a call wrote at words[at], [at + 1]
-   *  (sxml_javascript_side_result_list), every value adopted. */
-  sideResults(at: number): SideResult[] {
-    const module = this.state.module;
-    const list = module.words();
-    const listFields = WASM32_LAYOUT.sxml_host_side_result_list.fieldWords;
-    const first = (list[at + listFields.side_results] ?? 0) / 4;
-    const count = list[at + listFields.side_result_count] ?? 0;
-    const stride = WASM32_LAYOUT.sxml_host_side_result.words;
-    const f = WASM32_LAYOUT.sxml_host_side_result.fieldWords;
-    const words = module.words().slice(first, first + count * stride);
-    const results: SideResult[] = [];
-    for (let index = 0; index < count; index += 1) {
-      const word = (offset: number): number => words[index * stride + offset] ?? 0;
-      const text = (offset: number): string => module.text(word(offset), word(offset + 1));
-      results.push({
-        kind: word(f.side_result_kind),
-        uri: text(f.uri),
-        text: text(f.text),
-        code: text(f.code),
-        // Every value is the package's now (sxml_javascript.h).
-        first: this.adoptOptional(word(f.first_value)),
-        second: this.adoptOptional(word(f.second_value)),
-        lineNumber: word(f.line_number),
-        columnNumber: word(f.column_number),
-        isTerminating: word(f.is_terminating) !== 0,
-      });
+    for (const message of messages) {
+      receive({ ...message });
     }
-    return results;
-  }
-
-  /** @internal Hands the MESSAGE side results to a callback. */
-  deliverMessages(results: SideResult[], receive: ((message: Message) => void) | undefined): void {
-    for (const result of results) {
-      if (result.kind === side_result_message && receive !== undefined) {
-        receive({
-          text: result.text,
-          code: result.code,
-          isTerminating: result.isTerminating,
-          sourceName: result.uri,
-          lineNumber: result.lineNumber,
-          columnNumber: result.columnNumber,
-        });
-      }
-    }
-  }
-
-  /** @internal Whether the last operation failed: its error has a
-   *  status, or the resolver threw. */
-  hasFailed(): boolean {
-    const state = this.state;
-    const at = state.module.exports.sxml_javascript_error_of(state.address) / 4;
-    return state.pendingException !== undefined || (state.module.words()[at] ?? 0) !== 0;
-  }
-
-  /** @internal The last operation's failure, or the resolver's exception. */
-  failure(): unknown {
-    const state = this.state;
-    if (state.pendingException !== undefined) {
-      const exception = state.pendingException;
-      state.pendingException = undefined;
-      return exception;
-    }
-    return this.failureRecord();
-  }
-
-  /** @internal The processor's error as an SxmlError. */
-  failureRecord(): SxmlError {
-    const state = this.state;
-    const module = state.module;
-    const at = module.exports.sxml_javascript_error_of(state.address) / 4;
-    const words = module.words().slice(at, at + 15);
-    const word = (index: number): number => words[index] ?? 0;
-    const text = (index: number): string => module.text(word(index), word(index + 1));
-    return new SxmlError({
-      status: text(1).replace(/^SXML_STATUS_/, ''),
-      codeNamespaceUri: text(3),
-      codeLocalName: text(5),
-      codePrefix: text(7),
-      description: text(9),
-      sourceName: text(11),
-      lineNumber: word(13),
-      columnNumber: word(14),
-    });
   }
 }
 
@@ -2925,41 +2129,28 @@ export class XPathExpression {
   readonly processor: Processor;
   /** The external variables, in the order compile() was given them. */
   readonly variables: readonly string[];
-  private handle: number;
+  private readonly handle: Handle<CoreExpression>;
 
   /** @internal Use Processor.compile(). */
-  constructor(processor: Processor, address: number, variables: string[]) {
+  constructor(processor: Processor, expression: CoreExpression, variables: readonly string[]) {
     this.processor = processor;
-    this.handle = address;
     this.variables = [...variables];
+    this.handle = new Handle(this, processor, expression, 'expression');
   }
 
   /** Evaluates the expression; the result is a new value. */
   evaluate(options: EvaluateOptions = {}): Value {
-    if (this.handle === 0) {
-      throw disposed('expression');
-    }
+    const expression = this.handle.get();
     const made: Value[] = [];
-    const convert = (input: Input | undefined): Value | undefined => {
-      if (input === undefined) {
-        return undefined;
-      }
-      if (input instanceof Value) {
-        this.processor.check(input);
-        return input;
-      }
-      const value = this.processor.value(input);
-      made.push(value);
-      return value;
-    };
     try {
+      const convert = (input: Input | undefined): Value | undefined =>
+        input === undefined ? undefined : this.processor.input(input, made);
       const bindings = options.variables ?? {};
-      return this.processor.evaluateAddress(this.handle, {
-        context: convert(options.context),
-        variableValues: this.variables.map((name) =>
-          Object.hasOwn(bindings, name) ? convert(bindings[name]) : undefined,
-        ),
-      });
+      return this.processor.evaluateWith(
+        expression,
+        convert(options.context),
+        this.variables.map((name) => (Object.hasOwn(bindings, name) ? convert(bindings[name]) : undefined)),
+      );
     } finally {
       for (const value of made) {
         value.dispose();
@@ -2969,38 +2160,22 @@ export class XPathExpression {
 
   /** Serializes this compiled XPath expression into a portable `.sxmlc` image. */
   save(): Uint8Array {
-    const address = this.address();
-    return this.processor.saveProgram(() =>
-      this.processor.exports().sxml_javascript_expression_save(address),
-    );
+    return this.processor.saveProgram(this.handle.get(), undefined);
   }
 
   /** Streams this compiled XPath expression's `.sxmlc` container to `sink`. */
   saveTo(sink: OutputSink): void {
-    const address = this.address();
-    this.processor.saveProgram(
-      () => this.processor.exports().sxml_javascript_expression_save(address),
-      sink,
-    );
+    this.processor.saveProgram(this.handle.get(), sink);
   }
 
   /** Disassembles this expression's linear register bytecode in text, JSON, or XML format. */
   disassemble(options?: DisassembleOptions): string {
-    const address = this.address();
-    return this.processor.disassembleProgram(
-      (request) => this.processor.exports().sxml_javascript_expression_disassemble(address, request),
-      options,
-    );
+    return this.processor.disassembleProgram(this.handle.get(), options);
   }
 
   /** Streams this expression's bytecode disassembly to `sink`. */
   disassembleTo(sink: OutputSink, options?: DisassembleOptions): void {
-    const address = this.address();
-    this.processor.disassembleProgram(
-      (request) => this.processor.exports().sxml_javascript_expression_disassemble(address, request),
-      options,
-      sink,
-    );
+    this.processor.disassembleProgram(this.handle.get(), options, sink);
   }
 
   /** Returns the structured bytecode disassembly (functions, instructions, constants, globals). */
@@ -3009,17 +2184,7 @@ export class XPathExpression {
   }
 
   dispose(): void {
-    if (this.handle !== 0) {
-      this.processor.releaseHandle(this, 'expression', this.handle);
-      this.handle = 0;
-    }
-  }
-
-  private address(): number {
-    if (this.handle === 0) {
-      throw disposed('expression');
-    }
-    return this.handle;
+    this.handle.dispose(this);
   }
 }
 
@@ -3032,47 +2197,40 @@ export class XQuery {
   /** Whether its body is an updating expression (XQUF 3.0, 2.2): its
    *  result is then empty and its changes go to options.updates. */
   readonly isUpdating: boolean;
-  private handle: number;
+  private readonly handle: Handle<CoreQuery>;
 
   /** @internal Use Processor.compileQuery(). */
-  constructor(processor: Processor, address: number, isUpdating: boolean) {
+  constructor(processor: Processor, query: CoreQuery) {
     this.processor = processor;
-    this.handle = address;
-    this.isUpdating = isUpdating;
+    this.isUpdating = query.isUpdating;
+    this.handle = new Handle(this, processor, query, 'query');
   }
 
   /** Evaluates the query; the result is a new value. */
   evaluate(options: QueryEvaluateOptions = {}): Value {
     const processor = this.processor;
-    const exports = processor.exports();
-    const address = this.address();
-    const state = processor.enter();
-    const scratch = new Scratch(state);
+    const core = processor.enter();
+    const query = this.handle.get();
     const made: Value[] = [];
-    let result = 0;
+    const messages: CoreMessage[] = [];
+    const updates: CoreUpdate[] = [];
+    let value: Value | undefined;
     let failure: unknown;
-    let sideResults: SideResult[] = [];
     try {
-      const request = scratch.words([
-        options.context === undefined ? 0 : processor.input(options.context, made).address(),
-        ...processor.bindingWords(scratch, options.variables, made),
-        options.updates?.putDocument === undefined ? 0 : 1,
-        0,
-        0,
-      ]);
-      result = exports.sxml_javascript_query_evaluate(address, request);
-      // Read before a callback can use the processor.
-      failure = result === 0 ? processor.failure() : undefined;
-      sideResults = processor.sideResults(request / 4 + WASM32_LAYOUT.sxml_host_query_evaluate_request.fieldWords.side_results);
+      const context = options.context === undefined ? undefined : processor.input(options.context, made).sequence();
+      const variables = processor.inputs(options.variables, made);
+      value = processor.adopt(
+        evaluateQuery(core, query, context, variables, options.updates?.putDocument !== undefined, messages, updates),
+      );
+    } catch (thrown) {
+      failure = thrown;
     } finally {
-      scratch.release();
-      for (const value of made) {
-        value.dispose();
+      for (const made1 of made) {
+        made1.dispose();
       }
     }
-    const value = result === 0 ? undefined : processor.adopt(result);
-    processor.deliverMessages(sideResults, options.messages);
-    deliverUpdates(processor, sideResults, options.updates);
+    processor.deliverMessages(messages, options.messages);
+    deliverUpdates(processor, updates, options.updates);
     if (value === undefined) {
       throw failure;
     }
@@ -3083,8 +2241,7 @@ export class XQuery {
    *  output declarations give (XQuery 4.0, 5.22: method xml unless they
    *  name another). Value.serialize(options) uses options instead. */
   serialize(value: Value): string {
-    this.serializeOutput(value, undefined);
-    return this.processor.output();
+    return this.serializeOutput(value, undefined);
   }
 
   /** Serializes a value as serialize() does, writing the output to sink a
@@ -3114,54 +2271,36 @@ export class XQuery {
     }
   }
 
-  private serializeOutput(value: Value, sink: OutputSink | undefined): void {
+  private serializeOutput(value: Value, sink: OutputSink | undefined): string {
     const processor = this.processor;
-    const exports = processor.exports();
-    processor.enter();
+    const core = processor.enter();
     processor.check(value);
-    const address = this.address();
-    const status = processor.streaming(new OutputRouter(sink), sink !== undefined, () =>
-      exports.sxml_javascript_query_serialize(address, value.address()),
+    const query = this.handle.get();
+    const router = sink === undefined ? undefined : new OutputRouter(sink);
+    const output = finishing(router, () =>
+      serializeQueryOutput(core, query, value.sequence(), processor.chunked(router)),
     );
-    if (status !== status_ok) {
-      throw processor.failure();
-    }
+    return decoder.decode(output);
   }
 
   /** Serializes this compiled XQuery module into a portable `.sxmlc` image. */
   save(): Uint8Array {
-    const address = this.address();
-    return this.processor.saveProgram(() =>
-      this.processor.exports().sxml_javascript_query_save(address),
-    );
+    return this.processor.saveProgram(this.handle.get(), undefined);
   }
 
   /** Streams this compiled XQuery module's `.sxmlc` container to `sink`. */
   saveTo(sink: OutputSink): void {
-    const address = this.address();
-    this.processor.saveProgram(
-      () => this.processor.exports().sxml_javascript_query_save(address),
-      sink,
-    );
+    this.processor.saveProgram(this.handle.get(), sink);
   }
 
   /** Disassembles this query's linear register bytecode in text, JSON, or XML format. */
   disassemble(options?: DisassembleOptions): string {
-    const address = this.address();
-    return this.processor.disassembleProgram(
-      (request) => this.processor.exports().sxml_javascript_query_disassemble(address, request),
-      options,
-    );
+    return this.processor.disassembleProgram(this.handle.get(), options);
   }
 
   /** Streams this query's bytecode disassembly to `sink`. */
   disassembleTo(sink: OutputSink, options?: DisassembleOptions): void {
-    const address = this.address();
-    this.processor.disassembleProgram(
-      (request) => this.processor.exports().sxml_javascript_query_disassemble(address, request),
-      options,
-      sink,
-    );
+    this.processor.disassembleProgram(this.handle.get(), options, sink);
   }
 
   /** Returns the structured bytecode disassembly (functions, instructions, constants, globals). */
@@ -3170,68 +2309,53 @@ export class XQuery {
   }
 
   dispose(): void {
-    if (this.handle !== 0) {
-      this.processor.releaseHandle(this, 'query', this.handle);
-      this.handle = 0;
-    }
-  }
-
-  private address(): number {
-    if (this.handle === 0) {
-      throw disposed('query');
-    }
-    return this.handle;
+    this.handle.dispose(this);
   }
 }
 
-/** Hands UPDATED_TREE and PUT_DOCUMENT side results to the sink; disposes
- *  what it does not take. */
-function deliverUpdates(processor: Processor, results: SideResult[], sink: UpdateSink | undefined): void {
-  for (const result of results) {
-    if (result.kind === side_result_updated_tree && result.first !== undefined && result.second !== undefined) {
+/** Hands updated trees and stored documents to the sink; disposes what it
+ *  does not take. */
+function deliverUpdates(processor: Processor, updates: readonly CoreUpdate[], sink: UpdateSink | undefined): void {
+  for (const update of updates) {
+    if (update.kind === 'updated-tree') {
+      const original = processor.adopt(update.original);
+      const updated = processor.adopt(update.updated);
       if (sink?.updatedTree !== undefined) {
-        sink.updatedTree({ original: result.first, updated: result.second });
+        sink.updatedTree({ original, updated });
       } else {
-        result.first.dispose();
-        result.second.dispose();
+        original.dispose();
+        updated.dispose();
       }
-    } else if (result.kind === side_result_put_document && result.first !== undefined) {
-      const node = result.first;
-      const parameters = result.second;
-      if (sink?.putDocument !== undefined) {
-        sink.putDocument({
-          uri: result.uri,
-          node,
-          parameters,
-          serialize: (): string => {
-            if (parameters !== undefined) {
-              return processor.serializeWith(node, parameters);
-            }
-            const options = processor.value({});
-            try {
-              return processor.serializeWith(node, options);
-            } finally {
-              options.dispose();
-            }
-          },
-          serializeTo: (sink: OutputSink): void => {
-            if (parameters !== undefined) {
-              processor.serializeWith(node, parameters, sink);
-              return;
-            }
-            const options = processor.value({});
-            try {
-              processor.serializeWith(node, options, sink);
-            } finally {
-              options.dispose();
-            }
-          },
-        });
-      } else {
-        node.dispose();
-        parameters?.dispose();
-      }
+      continue;
     }
+    const node = processor.adopt(update.node);
+    const parameters = update.parameters === undefined ? undefined : processor.adopt(update.parameters);
+    if (sink?.putDocument === undefined) {
+      node.dispose();
+      parameters?.dispose();
+      continue;
+    }
+    // Without fn:put's $params, the node is serialized by method xml.
+    const serialize = (to: OutputSink | undefined): string => {
+      if (parameters !== undefined) {
+        return processor.serializeWith(node, parameters, to);
+      }
+      const options = processor.value({});
+      try {
+        return processor.serializeWith(node, options, to);
+      } finally {
+        options.dispose();
+      }
+    };
+    sink.putDocument({
+      uri: update.uri,
+      node,
+      parameters,
+      serialize: (): string => serialize(undefined),
+      serializeTo: (to: OutputSink): void => {
+        serialize(to);
+      },
+    });
   }
 }
 
@@ -3241,23 +2365,18 @@ function deliverUpdates(processor: Processor, results: SideResult[], sink: Updat
  *  Processor.compileStylesheet makes it. */
 export class Stylesheet {
   readonly processor: Processor;
-  private handle: number;
+  private readonly handle: Handle<CoreStylesheet>;
 
   /** @internal Use Processor.compileStylesheet(). */
-  constructor(processor: Processor, address: number) {
+  constructor(processor: Processor, stylesheet: CoreStylesheet) {
     this.processor = processor;
-    this.handle = address;
+    this.handle = new Handle(this, processor, stylesheet, 'stylesheet');
   }
 
   /** Runs one transformation (XSLT 4.0, 2.3): applies templates to the
    *  source, or calls options.initialTemplate or options.initialFunction. */
   transform(options: TransformOptions = {}): TransformResult {
     const processor = this.processor;
-    const exports = processor.exports();
-    const address = this.address();
-    const state = processor.enter();
-    const scratch = new Scratch(state);
-    const made: Value[] = [];
     const delivery = options.delivery ?? 'serialized';
     const resultDocumentDelivery = options.resultDocumentDelivery ?? 'serialized';
     if (options.output !== undefined && delivery !== 'serialized') {
@@ -3269,96 +2388,99 @@ export class Stylesheet {
     ) {
       throw new Error('sxml: TransformOptions.streamedSource is the initial match selection');
     }
+    const core = processor.enter();
+    const stylesheet = this.handle.get();
     // With a sink, the serialized results are written in chunks (D294).
-    const router = new OutputRouter(options.output, options.resultDocumentOutput);
-    const streams =
-      options.output !== undefined ||
-      (options.resultDocumentOutput !== undefined && resultDocumentDelivery === 'serialized');
-    let result = 0;
+    const writesDocuments = options.resultDocumentOutput !== undefined && resultDocumentDelivery === 'serialized';
+    const router =
+      options.output !== undefined || writesDocuments
+        ? new OutputRouter(options.output, options.resultDocumentOutput)
+        : undefined;
+    const made: Value[] = [];
+    const messages: CoreMessage[] = [];
+    const documents: CoreResultDocument[] = [];
+    let outcome: [Value, Uint8Array] | undefined;
     let failure: unknown;
-    let output: string | undefined;
-    let sideResults: SideResult[] = [];
     try {
-      const input = (data: Input | undefined): number =>
-        data === undefined ? 0 : processor.input(data, made).address();
-      const args = (options.args ?? []).map(input);
+      const input = (data: Input | undefined): C.Sequence | undefined =>
+        data === undefined ? undefined : processor.input(data, made).sequence();
       const serialization = processor.serializationOptions(options.serialization);
       if (serialization !== undefined) {
         made.push(serialization);
       }
-      const invocation =
-        options.initialFunction !== undefined
-          ? invocation_call_function
-          : options.initialTemplate !== undefined ||
-              (options.source === undefined &&
-                options.initialMatchSelection === undefined &&
-                options.streamedSource === undefined)
-            ? invocation_call_template
-            : invocation_apply_templates;
       const unnamedMode = options.initialMode === '#unnamed';
-      const request = scratch.words([
-        input(options.source),
-        input(options.initialMatchSelection),
-        ...processor.bindingWords(scratch, options.parameters, made),
-        ...processor.bindingWords(scratch, options.templateParameters, made),
-        ...processor.bindingWords(scratch, options.tunnelParameters, made),
-        args.length > 0 ? scratch.words(args) : 0,
-        args.length,
-        ...scratch.view(options.baseOutputUri ?? ''),
-        serialization?.address() ?? 0,
-        ...nameWords(scratch, unnamedMode ? undefined : options.initialMode),
-        ...nameWords(scratch, options.initialTemplate),
-        ...nameWords(scratch, options.initialFunction),
-        invocation,
-        result_deliveries[delivery],
-        result_deliveries[resultDocumentDelivery],
-        unnamedMode ? 1 : 0,
-        0,
-        0,
-        ...scratch.view(options.streamedSource ?? ''),
-      ]);
-      result = processor.streaming(
-        router,
-        streams,
-        () => exports.sxml_javascript_stylesheet_transform(address, request),
-        (made) => made === 0,
-      );
-      // Read before a callback can use the processor.
-      failure = result === 0 ? processor.failure() : undefined;
-      if (result !== 0 && delivery === 'serialized' && options.output === undefined) {
-        output = streams ? router.principalOutput() : processor.output();
-      }
-      sideResults = processor.sideResults(request / 4 + WASM32_LAYOUT.sxml_host_transform_request.fieldWords.side_results);
+      const inputs: CoreTransformInputs = {
+        context: input(options.source),
+        selection: input(options.initialMatchSelection),
+        stylesheetParameters: processor.inputs(options.parameters, made),
+        templateParameters: processor.inputs(options.templateParameters, made),
+        tunnelParameters: processor.inputs(options.tunnelParameters, made),
+        arguments: (options.args ?? []).map((argument) => processor.input(argument, made).sequence()),
+        modeName: unnamedMode || options.initialMode === '' ? undefined : options.initialMode,
+        templateName: options.initialTemplate === '' ? undefined : options.initialTemplate,
+        functionName: options.initialFunction === '' ? undefined : options.initialFunction,
+        baseOutputUri: options.baseOutputUri ?? '',
+        serializationOptions: serialization?.sequence(),
+        invocationKind:
+          options.initialFunction !== undefined
+            ? CORE_ENUM.XsltInvocationKind.CALL_FUNCTION
+            : options.initialTemplate !== undefined ||
+                (options.source === undefined &&
+                  options.initialMatchSelection === undefined &&
+                  options.streamedSource === undefined)
+              ? CORE_ENUM.XsltInvocationKind.CALL_TEMPLATE
+              : CORE_ENUM.XsltInvocationKind.APPLY_TEMPLATES,
+        delivery: RESULT_DELIVERIES[delivery],
+        resultDocumentDelivery: RESULT_DELIVERIES[resultDocumentDelivery],
+        selectsUnnamedMode: unnamedMode,
+        streamedSourceUri: options.streamedSource,
+        writesDocuments,
+      };
+      const [value, bytes] = transform(core, stylesheet, inputs, processor.chunked(router), messages, documents);
+      outcome = [processor.adopt(value), bytes];
+    } catch (thrown) {
+      failure = thrown;
     } finally {
-      scratch.release();
       for (const value of made) {
         value.dispose();
       }
     }
-    const value = result === 0 ? undefined : processor.adopt(result);
-    processor.deliverMessages(sideResults, options.messages);
-    const resultDocuments: ResultDocument[] = router.gathered.map((document: GatheredDocument) => ({
+    // The sinks end with the call: aborted when it failed.
+    if (router !== undefined) {
+      try {
+        router.finish(outcome === undefined, failure);
+      } catch (thrown) {
+        if (outcome !== undefined) {
+          outcome[0].dispose();
+          outcome = undefined;
+          failure = thrown;
+        }
+      }
+    }
+    processor.deliverMessages(messages, options.messages);
+    const resultDocuments: ResultDocument[] = (router?.gathered ?? []).map((document: GatheredDocument) => ({
       uri: document.uri,
       output: document.output,
       value: undefined,
     }));
-    for (const side of sideResults) {
-      if (side.kind === side_result_result_document) {
-        resultDocuments.push({
-          uri: side.uri,
-          output: side.first === undefined ? side.text : undefined,
-          value: side.first,
-        });
-      }
+    for (const document of documents) {
+      resultDocuments.push({
+        uri: document.uri,
+        output: document.value === undefined ? document.text : undefined,
+        value: document.value === undefined ? undefined : processor.adopt(document.value),
+      });
     }
-    if (value === undefined) {
+    if (outcome === undefined) {
       for (const document of resultDocuments) {
         document.value?.dispose();
       }
       throw failure;
     }
+    const [value, bytes] = outcome;
     if (delivery === 'serialized') {
       value.dispose();
+      const output =
+        options.output !== undefined ? undefined : router !== undefined ? router.principalOutput() : decoder.decode(bytes);
       return { output, value: undefined, resultDocuments };
     }
     return { output: undefined, value, resultDocuments };
@@ -3366,38 +2488,22 @@ export class Stylesheet {
 
   /** Serializes this compiled XSLT stylesheet into a portable `.sxmlc` image. */
   save(): Uint8Array {
-    const address = this.address();
-    return this.processor.saveProgram(() =>
-      this.processor.exports().sxml_javascript_stylesheet_save(address),
-    );
+    return this.processor.saveProgram(this.handle.get(), undefined);
   }
 
   /** Streams this compiled XSLT stylesheet's `.sxmlc` container to `sink`. */
   saveTo(sink: OutputSink): void {
-    const address = this.address();
-    this.processor.saveProgram(
-      () => this.processor.exports().sxml_javascript_stylesheet_save(address),
-      sink,
-    );
+    this.processor.saveProgram(this.handle.get(), sink);
   }
 
   /** Disassembles this stylesheet's linear register bytecode in text, JSON, or XML format. */
   disassemble(options?: DisassembleOptions): string {
-    const address = this.address();
-    return this.processor.disassembleProgram(
-      (request) => this.processor.exports().sxml_javascript_stylesheet_disassemble(address, request),
-      options,
-    );
+    return this.processor.disassembleProgram(this.handle.get(), options);
   }
 
   /** Streams this stylesheet's bytecode disassembly to `sink`. */
   disassembleTo(sink: OutputSink, options?: DisassembleOptions): void {
-    const address = this.address();
-    this.processor.disassembleProgram(
-      (request) => this.processor.exports().sxml_javascript_stylesheet_disassemble(address, request),
-      options,
-      sink,
-    );
+    this.processor.disassembleProgram(this.handle.get(), options, sink);
   }
 
   /** Returns the structured bytecode disassembly (functions, instructions, constants, globals). */
@@ -3406,17 +2512,7 @@ export class Stylesheet {
   }
 
   dispose(): void {
-    if (this.handle !== 0) {
-      this.processor.releaseHandle(this, 'stylesheet', this.handle);
-      this.handle = 0;
-    }
-  }
-
-  private address(): number {
-    if (this.handle === 0) {
-      throw disposed('stylesheet');
-    }
-    return this.handle;
+    this.handle.dispose(this);
   }
 }
 
@@ -3428,29 +2524,16 @@ function isSchematronWarning(report: SchemaReport): boolean {
   return report.code === 'schematron:compatibility';
 }
 
-/** The SCHEMA_REPORT side results as reports. */
-function schemaReports(results: SideResult[]): SchemaReport[] {
-  return results
-    .filter((result) => result.kind === side_result_schema_report)
-    .map((result) => ({
-      code: result.code,
-      description: result.text,
-      sourceName: result.uri,
-      lineNumber: result.lineNumber,
-      columnNumber: result.columnNumber,
-    }));
-}
-
 /** A compiled XSD 1.1 schema (include/sxml/schema.h).
  *  Processor.compileSchema makes it. */
 export class Schema {
   readonly processor: Processor;
-  private handle: number;
+  private readonly handle: Handle<CoreSchema>;
 
   /** @internal Use Processor.compileSchema(). */
-  constructor(processor: Processor, address: number) {
+  constructor(processor: Processor, schema: CoreSchema) {
     this.processor = processor;
-    this.handle = address;
+    this.handle = new Handle(this, processor, schema, 'schema');
   }
 
   /** Validates a document (XSD 1.1 Part 1, 5.2): XML text, parsed and
@@ -3460,59 +2543,37 @@ export class Schema {
    *  is not well-formed throws, as Processor.parse does. */
   validate(input: Value | string | Uint8Array, options: ValidateOptions = {}): ValidationResult {
     const processor = this.processor;
-    const exports = processor.exports();
-    const address = this.address();
     if (input instanceof Value) {
       processor.check(input);
     }
-    const state = processor.enter();
-    const scratch = new Scratch(state);
-    let result = 0;
-    let failure: unknown;
-    let validity: Validity = 'invalid';
-    let reports: SchemaReport[] = [];
-    try {
-      const request = scratch.words([
-        input instanceof Value ? input.address() : 0,
-        ...(input instanceof Value ? [0, 0] : scratch.view(input)),
-        ...scratch.view(options.uri ?? ''),
-        options.mode === 'lax' ? 1 : 0,
-        ...nameWords(scratch, options.type),
-        0,
-        0,
-        0,
-      ]);
-      result = exports.sxml_javascript_schema_validate(address, request);
-      failure = result === 0 && processor.hasFailed() ? processor.failure() : undefined;
-      validity =
-        validities[
-          state.module.words()[request / 4 + WASM32_LAYOUT.sxml_host_validate_request.fieldWords.validity] ?? 1
-        ] ?? 'invalid';
-      reports = schemaReports(
-        processor.sideResults(request / 4 + WASM32_LAYOUT.sxml_host_validate_request.fieldWords.side_results),
-      );
-    } finally {
-      scratch.release();
-    }
-    if (failure !== undefined) {
-      throw failure;
-    }
-    return { validity, reports, document: processor.adoptOptional(result) };
+    const core = processor.enter();
+    const reports: SchemaReport[] = [];
+    const [validity, document] = validate(
+      core,
+      this.handle.get(),
+      {
+        node: input instanceof Value ? input.sequence() : undefined,
+        text: input instanceof Value ? undefined : input,
+        documentUri: options.uri ?? '',
+        mode: options.mode === 'lax' ? CORE_ENUM.ValidationMode.LAX : CORE_ENUM.ValidationMode.STRICT,
+        type: options.type === '' ? undefined : options.type,
+      },
+      reports,
+    );
+    return {
+      validity: VALIDITIES[validity] ?? 'invalid',
+      reports,
+      document: document === undefined ? undefined : processor.adopt(document),
+    };
   }
 
   dispose(): void {
-    if (this.handle !== 0) {
-      this.processor.releaseHandle(this, 'schema', this.handle);
-      this.handle = 0;
-    }
+    this.handle.dispose(this);
   }
 
-  /** @internal The handle, checked usable. */
-  address(): number {
-    if (this.handle === 0) {
-      throw disposed('schema');
-    }
-    return this.handle;
+  /** @internal The compiled schema, checked usable. */
+  schema(): CoreSchema {
+    return this.handle.get();
   }
 }
 
@@ -3522,42 +2583,32 @@ export class Schema {
  *  Processor.compileSchematron makes it. */
 export class Schematron {
   readonly processor: Processor;
-  private handle: number;
   /** The schema's title, schemaVersion, schematronEdition (any value, as
    *  written) and queryBinding; empty when absent. */
-  title = '';
-  schemaVersion = '';
-  schematronEdition = '';
-  queryBinding = '';
+  readonly title: string;
+  readonly schemaVersion: string;
+  readonly schematronEdition: string;
+  readonly queryBinding: string;
   /** The phase compiled ('#DEFAULT' resolved). */
-  phase = '';
+  readonly phase: string;
   /** The schema's warnings (code 'schematron:compatibility'): a parameter
    *  named twice in one pattern instance, a pattern's let read by another
    *  pattern, a rule's let after its assertions. Read as their authors
    *  mean them; each names the clause it deviates from. */
-  warnings: readonly SchemaReport[] = [];
+  readonly warnings: readonly SchemaReport[];
+  private readonly handle: Handle<CoreSchematron>;
 
   /** @internal Use Processor.compileSchematron(). */
-  constructor(processor: Processor, address: number) {
+  constructor(processor: Processor, schematron: CoreSchematron, warnings: SchemaReport[]) {
     this.processor = processor;
-    this.handle = address;
-  }
-
-  /** @internal */
-  describe(fields: {
-    title: string;
-    schemaVersion: string;
-    schematronEdition: string;
-    queryBinding: string;
-    phase: string;
-    warnings: SchemaReport[];
-  }): void {
-    this.warnings = Object.freeze(fields.warnings);
-    this.title = fields.title;
-    this.schemaVersion = fields.schemaVersion;
-    this.schematronEdition = fields.schematronEdition;
-    this.queryBinding = fields.queryBinding;
-    this.phase = fields.phase;
+    this.handle = new Handle(this, processor, schematron, 'schematron');
+    const description = schematron.describe();
+    this.title = description.title;
+    this.schemaVersion = description.schemaVersion;
+    this.schematronEdition = description.schematronEdition;
+    this.queryBinding = description.queryBinding;
+    this.phase = description.phase;
+    this.warnings = Object.freeze(warnings);
   }
 
   /** Validates a document: XML text, parsed with its locations, or a node
@@ -3565,68 +2616,39 @@ export class Schematron {
    *  dynamic error in the rules, or text that is not well-formed, throws. */
   validate(input: Value | string | Uint8Array, options: SchematronValidateOptions = {}): SchematronResult {
     const processor = this.processor;
-    const exports = processor.exports();
-    const address = this.address();
     if (input instanceof Value) {
       processor.check(input);
     }
-    const state = processor.enter();
-    const scratch = new Scratch(state);
-    let status = status_ok;
-    let output = '';
-    try {
-      const request = scratch.words([
-        input instanceof Value ? input.address() : 0,
-        ...(input instanceof Value ? [0, 0] : scratch.view(input)),
-        ...scratch.view(options.uri ?? ''),
-        options.firedRules === true ? 1 : 0,
-        options.svrl === true ? 1 : 0,
-      ]);
-      status = exports.sxml_javascript_schematron_validate(address, request);
-      output = status === status_ok ? processor.output() : '';
-    } finally {
-      scratch.release();
-    }
-    if (status !== status_ok) {
-      throw processor.failure();
-    }
-    return JSON.parse(output) as SchematronResult;
+    const core = processor.enter();
+    return validateSchematron(
+      core,
+      this.handle.get(),
+      input instanceof Value ? input.sequence() : undefined,
+      input instanceof Value ? undefined : input,
+      options.uri ?? '',
+      options.firedRules === true,
+      options.svrl === true,
+    );
   }
 
   /** Serializes this compiled ISO Schematron schema into a portable `.sxmlc` image. */
   save(): Uint8Array {
-    const address = this.address();
-    return this.processor.saveProgram(() =>
-      this.processor.exports().sxml_javascript_schematron_save(address),
-    );
+    return this.processor.saveProgram(this.handle.get(), undefined);
   }
 
   /** Streams this compiled ISO Schematron schema's `.sxmlc` container to `sink`. */
   saveTo(sink: OutputSink): void {
-    const address = this.address();
-    this.processor.saveProgram(
-      () => this.processor.exports().sxml_javascript_schematron_save(address),
-      sink,
-    );
+    this.processor.saveProgram(this.handle.get(), sink);
   }
 
   /** Disassembles this schema's linear register bytecode in text, JSON, or XML format. */
   disassemble(options?: DisassembleOptions): string {
-    const address = this.address();
-    return this.processor.disassembleProgram(
-      (request) => this.processor.exports().sxml_javascript_schematron_disassemble(address, request),
-      options,
-    );
+    return this.processor.disassembleProgram(this.handle.get(), options);
   }
 
   /** Streams this schema's bytecode disassembly to `sink`. */
   disassembleTo(sink: OutputSink, options?: DisassembleOptions): void {
-    const address = this.address();
-    this.processor.disassembleProgram(
-      (request) => this.processor.exports().sxml_javascript_schematron_disassemble(address, request),
-      options,
-      sink,
-    );
+    this.processor.disassembleProgram(this.handle.get(), options, sink);
   }
 
   /** Returns the structured bytecode disassembly (functions, instructions, constants, globals). */
@@ -3635,17 +2657,7 @@ export class Schematron {
   }
 
   dispose(): void {
-    if (this.handle !== 0) {
-      this.processor.releaseHandle(this, 'schematron', this.handle);
-      this.handle = 0;
-    }
-  }
-
-  private address(): number {
-    if (this.handle === 0) {
-      throw disposed('schematron');
-    }
-    return this.handle;
+    this.handle.dispose(this);
   }
 }
 
@@ -3655,20 +2667,17 @@ export class Schematron {
  *  an evaluation's result). */
 export class Value {
   readonly processor: Processor;
-  private handle: number;
+  private readonly handle: Handle<CoreValue>;
 
   /** @internal */
-  constructor(processor: Processor, address: number) {
+  constructor(processor: Processor, value: CoreValue) {
     this.processor = processor;
-    this.handle = address;
+    this.handle = new Handle(this, processor, value, 'value');
   }
 
-  /** @internal The handle, checked usable. */
-  address(): number {
-    if (this.handle === 0) {
-      throw disposed('value');
-    }
-    return this.handle;
+  /** @internal The sequence, checked usable. */
+  sequence(): C.Sequence {
+    return this.handle.get().sequence;
   }
 
   /** Serializes the value (Processor.serialize). */
@@ -3689,10 +2698,7 @@ export class Value {
   }
 
   dispose(): void {
-    if (this.handle !== 0) {
-      this.processor.releaseHandle(this, 'value', this.handle);
-      this.handle = 0;
-    }
+    this.handle.dispose(this);
   }
 }
 
@@ -3703,65 +2709,52 @@ export class Bundle {
   /** Ordered entry metadata declared in `fast.xml`. */
   readonly entries: readonly BundleEntryInfo[];
   private readonly module: Sxml;
-  private handle: number;
-  private readonly uriIndex: Map<string, number>;
-  private readonly payloadViews: ReadonlyArray<readonly [number, number] | null>;
+  private opened: CoreBundle | undefined;
 
-  /** @internal */
-  constructor(
-    module: Sxml,
-    address: number,
-    info: BundleInfo,
-    entries: BundleEntryInfo[],
-    payloadViews: Array<readonly [number, number] | null>,
-  ) {
+  /** @internal Use Sxml.openBundle(). */
+  constructor(module: Sxml, opened: CoreBundle, info: BundleInfo, entries: BundleEntryInfo[]) {
     this.module = module;
-    this.handle = address;
+    this.opened = opened;
     this.info = Object.freeze({ ...info });
     this.entries = Object.freeze(entries.map((entry) => Object.freeze({ ...entry })));
-    this.payloadViews = payloadViews;
-    this.uriIndex = new Map<string, number>();
-    for (let index = 0; index < entries.length; index += 1) {
-      this.uriIndex.set(entries[index]!.uri, index);
-    }
-    module.registerBundle(this, address);
   }
 
-  /** @internal The native bundle handle, checked usable. */
-  address(): number {
-    if (this.handle === 0) {
+  /** @internal The opened bundle, checked usable. */
+  handle(): CoreBundle {
+    if (this.opened === undefined) {
       throw disposed('bundle');
     }
-    return this.handle;
+    return this.opened;
   }
 
   /** Looks up a logical URI and returns its zero-based entry index, or `null` when absent. */
   findUri(uri: string): number | null {
-    this.address();
-    return this.uriIndex.get(uri) ?? null;
+    return this.handle().find(uri) ?? null;
   }
 
   /** Returns a copy of the loaded payload bytes for an entry index or logical URI. */
   readEntry(indexOrUri: number | string): Uint8Array {
-    this.address();
-    const index = typeof indexOrUri === 'string' ? this.uriIndex.get(indexOrUri) : indexOrUri;
-    if (index === undefined || index < 0 || index >= this.payloadViews.length) {
+    const opened = this.handle();
+    const index = typeof indexOrUri === 'string' ? opened.find(indexOrUri) : indexOrUri;
+    if (index === undefined || !Number.isInteger(index) || index < 0 || index >= this.entries.length) {
       throw new RangeError(`sxml: bundle entry not found: ${String(indexOrUri)}`);
     }
-    const view = this.payloadViews[index];
-    if (view === null || view === undefined) {
+    if (this.entries[index]?.isLoaded !== true) {
       throw new Error(`sxml: bundle entry ${index} was not loaded (opened in inspect-only mode)`);
     }
-    return this.module.bytes().slice(view[0], view[0] + view[1]);
+    const bytes = opened.read(index);
+    if (typeof bytes === 'number') {
+      throw plainError(bytes, 'bundle entry payload is not loaded or out of range');
+    }
+    return bytes;
   }
 
-  /** Releases the native bundle handle and all loaded entry buffers. */
+  /** Releases the bundle and all loaded entry buffers. */
   dispose(): void {
-    if (this.handle !== 0) {
-      const address = this.handle;
-      this.handle = 0;
-      this.module.unregisterBundle(this);
-      this.module.exports.sxml_javascript_bundle_destroy(address);
+    const opened = this.opened;
+    if (opened !== undefined) {
+      this.opened = undefined;
+      this.module.releaseBundle(this, opened);
     }
   }
 }

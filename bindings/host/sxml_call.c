@@ -427,6 +427,11 @@ static void sxml_call_serialize_sequence(void *memory) {
     frame->returned = sxml_serialize_sequence(frame->item_heap, frame->request, frame->output_stream);
 }
 
+static void sxml_call_source_code_check_language(void *memory) {
+    sxml_source_code_check_language_frame *frame = memory;
+    frame->returned = sxml_source_code_check_language(frame->language, frame->report);
+}
+
 static void sxml_call_status_has_error_record(void *memory) {
     sxml_status_has_error_record_frame *frame = memory;
     frame->returned = sxml_status_has_error_record(frame->status);
@@ -705,6 +710,7 @@ static const sxml_call_function sxml_call_functions[SXML_FUNCTION_COUNT] = {
     sxml_call_serialization_parameter_reader_destroy,
     sxml_call_serialization_parameter_reader_read,
     sxml_call_serialize_sequence,
+    sxml_call_source_code_check_language,
     sxml_call_status_has_error_record,
     sxml_call_status_name,
     sxml_call_string_from_utf8,

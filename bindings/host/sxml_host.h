@@ -5,10 +5,9 @@
  * D238): the public API turned into what a garbage-collected or
  * reference-counted host needs. Handles, flat request structs, one error
  * per processor, side results, and serialization into a processor-owned
- * output. The JavaScript package calls it through the export file
- * bindings/javascript/sxml_javascript_exports.c (the "javascript_shim"),
- * the Kotlin binding through its JNI glue, and the Swift package directly
- * through the module map CSxmlHost.
+ * output. The Swift package calls it directly through the module map
+ * CSxmlHost; the JavaScript and Kotlin bindings call core through
+ * sxml_call instead (D343).
  *
  * Not a public header: it belongs to the bindings, its only callers. Every
  * field of a struct a host touches is one 32-bit word on wasm32 (pointers,
