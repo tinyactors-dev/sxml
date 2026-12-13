@@ -77,10 +77,12 @@ static bool read_file(const char *path, sxml_xml_buffer *contents) {
             is_read = false;
             break;
         }
-        const size_t read_count = fread(contents->bytes + contents->byte_count, 1,
-                                        contents->byte_capacity - contents->byte_count, file);
+        const size_t wanted_count = contents->byte_capacity - contents->byte_count;
+        const size_t read_count =
+            fread(contents->bytes + contents->byte_count, 1, wanted_count, file);
         contents->byte_count += read_count;
-        if (read_count == 0) {
+        /* A short read is the end of the file or an error. */
+        if (read_count < wanted_count) {
             break;
         }
     }

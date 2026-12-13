@@ -76,8 +76,10 @@ sxml_status consume_range(sxml_allocator allocator, sxml_storage_source source,
                           sxml_status (*consume)(void *, sxml_byte_view),
                           void *state) {
     sxml_storage_reader *reader = NULL;
+    const sxml_storage_reader_configuration configuration = {
+        .source = source, .maximum_bytes = byte_budget};
     sxml_status status =
-        sxml_storage_reader_create(allocator, source, byte_budget, &reader);
+        sxml_storage_reader_create(allocator, &configuration, &reader);
     if (status != SXML_STATUS_OK) {
         return status;
     }
@@ -134,8 +136,10 @@ sxml_status publish_bytes(sxml_allocator allocator, sxml_storage_sink sink,
                           sxml_storage_publication *outcome) {
     *outcome = SXML_STORAGE_NOT_PUBLISHED;
     sxml_storage_writer *writer = NULL;
+    const sxml_storage_writer_configuration configuration = {
+        .sink = sink, .maximum_bytes = byte_budget};
     sxml_status status =
-        sxml_storage_writer_create(allocator, sink, byte_budget, &writer);
+        sxml_storage_writer_create(allocator, &configuration, &writer);
     if (status != SXML_STATUS_OK) {
         sink.operations->close(sink.state, *outcome);
         return status;

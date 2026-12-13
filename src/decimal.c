@@ -754,6 +754,8 @@ bool sxml_decimal_read_scaled_integer(const sxml_decimal *decimal, sxml_scaled_i
         return false;
     }
     uint64_t mantissa = 0;
+    // mpdecimal's mpd_t names its coefficient word count `len`.
+    // ast-grep-ignore: banned-abbreviation
     for (mpd_ssize_t word_index = number->len; word_index > 0; word_index -= 1) {
         mantissa = mantissa * (uint64_t)MPD_RADIX + (uint64_t)number->data[word_index - 1];
     }

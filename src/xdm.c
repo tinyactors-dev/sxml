@@ -816,7 +816,7 @@ static const sxml_cell_class packed_integer_cell_class = {
 };
 
 sxml_status sxml_sequence_allocate_packed_integers(sxml_item_heap *heap, size_t count,
-                                                   sxml_sequence *sequence, int64_t **integers) {
+                                                   sxml_packed_integer_output *output) {
     if (count < 2) {
         return SXML_STATUS_INVALID_ARGUMENT;
     }
@@ -837,8 +837,8 @@ sxml_status sxml_sequence_allocate_packed_integers(sxml_item_heap *heap, size_t 
     }
     sxml_packed_integer_cell *vector = (sxml_packed_integer_cell *)cell;
     vector->count = count;
-    *sequence = sxml_sequence_from_cell(SXML_ITEM_REPRESENTATION_VECTOR_CELL, cell);
-    *integers = vector->integers;
+    output->sequence = sxml_sequence_from_cell(SXML_ITEM_REPRESENTATION_VECTOR_CELL, cell);
+    output->values = vector->integers;
     return SXML_STATUS_OK;
 }
 
@@ -1153,8 +1153,16 @@ static sxml_status allocate_stored_node_view(sxml_item_heap *heap, size_t copied
     return status;
 }
 
-static sxml_status make_stored_node_view(sxml_item_heap *heap, sxml_stored_node_span nodes,
-                                         bool copies_numbers, sxml_sequence *sequence) {
+/* Nodes to view; a view of borrowed numbers keeps them, a copy owns its own. */
+typedef struct stored_node_view_request {
+    sxml_stored_node_span nodes;
+    bool copies_numbers;
+} stored_node_view_request;
+
+static sxml_status make_stored_node_view(sxml_item_heap *heap, const stored_node_view_request *request,
+                                         sxml_sequence *sequence) {
+    const sxml_stored_node_span nodes = request->nodes;
+    const bool copies_numbers = request->copies_numbers;
     if (nodes.count == 0) {
         *sequence = sxml_sequence_empty();
         return SXML_STATUS_OK;
@@ -1181,13 +1189,14 @@ static sxml_status make_stored_node_view(sxml_item_heap *heap, sxml_stored_node_
 
 sxml_status sxml_sequence_view_stored_nodes(sxml_item_heap *heap, sxml_stored_node_span nodes,
                                            sxml_sequence *sequence) {
-    return make_stored_node_view(heap, nodes, false, sequence);
+    return make_stored_node_view(heap, &(stored_node_view_request){.nodes = nodes}, sequence);
 }
 
 sxml_status sxml_sequence_make_stored_node_vector(sxml_item_heap *heap,
                                                   sxml_stored_node_span nodes,
                                                   sxml_sequence *sequence) {
-    return make_stored_node_view(heap, nodes, true, sequence);
+    return make_stored_node_view(heap, &(stored_node_view_request){.nodes = nodes, .copies_numbers = true},
+                                 sequence);
 }
 
 static bool read_base_stored_node_span(sxml_sequence sequence, sxml_stored_node_span *nodes) {
@@ -1237,13 +1246,13 @@ static sxml_status try_pack_node_vector(sxml_item_heap *heap, const sxml_node_ve
     }
     bool ordered = true;
     uint32_t previous = items.items[0].type_or_node_index;
-    for (size_t i = 0; i < items.item_count; ++i) {
-        const sxml_item item = items.items[i];
+    for (size_t index = 0; index < items.item_count; ++index) {
+        const sxml_item item = items.items[index];
         if (item.representation != SXML_ITEM_REPRESENTATION_NODE || item.payload.tree != tree ||
             item.namespace_number != 0) {
             return SXML_STATUS_OK;
         }
-        ordered = ordered && (i == 0 || item.type_or_node_index > previous);
+        ordered = ordered && (index == 0 || item.type_or_node_index > previous);
         previous = item.type_or_node_index;
     }
     sxml_stored_node_view_cell *view;
@@ -1253,12 +1262,12 @@ static sxml_status try_pack_node_vector(sxml_item_heap *heap, const sxml_node_ve
     }
     view->nodes = (sxml_stored_node_span){.tree = tree, .numbers = view->copied_numbers,
         .count = items.item_count, .common_kind = SXML_NODE_KIND_ANY, .is_document_ordered = ordered};
-    for (size_t i = 0; i < items.item_count; ++i) {
-        view->copied_numbers[i] = items.items[i].type_or_node_index;
+    for (size_t index = 0; index < items.item_count; ++index) {
+        view->copied_numbers[index] = items.items[index].type_or_node_index;
     }
     if (pack->takes_references) {
         /* Transfer the first reference to the vector. */
-        for (size_t i = 1; i < items.item_count; ++i) {
+        for (size_t index = 1; index < items.item_count; ++index) {
             sxml_tree_release(tree);
         }
     } else {

@@ -846,11 +846,11 @@ static sxml_status allocate_archive_path(const archive_path_request *request,
     }
     uint8_t *bytes = memory;
     for (size_t index = 0; index < stem.byte_count; index += 1U) {
-        uint8_t ch = stem.bytes[index];
-        if (ch == ':' || ch == '\\') {
-            ch = '_';
+        uint8_t byte_value = stem.bytes[index];
+        if (byte_value == ':' || byte_value == '\\') {
+            byte_value = '_';
         }
-        bytes[index] = ch;
+        bytes[index] = byte_value;
     }
     if (suffix.byte_count > 0U) {
         memcpy(bytes + stem.byte_count, suffix.bytes, suffix.byte_count);
@@ -1759,8 +1759,8 @@ static sxml_byte_view bundle_path_basename(sxml_byte_view path) {
     const sxml_byte_view trimmed = bundle_trim_trailing_slashes(path);
     size_t last_separator = trimmed.byte_count;
     for (size_t index = trimmed.byte_count; index > 0U; index -= 1U) {
-        const uint8_t ch = trimmed.bytes[index - 1U];
-        if (ch == '/' || ch == '\\') {
+        const uint8_t byte_value = trimmed.bytes[index - 1U];
+        if (byte_value == '/' || byte_value == '\\') {
             last_separator = index - 1U;
             break;
         }
@@ -1775,8 +1775,8 @@ static sxml_byte_view bundle_path_basename(sxml_byte_view path) {
 static sxml_byte_view bundle_path_parent(sxml_byte_view path) {
     const sxml_byte_view trimmed = bundle_trim_trailing_slashes(path);
     for (size_t index = trimmed.byte_count; index > 0U; index -= 1U) {
-        const uint8_t ch = trimmed.bytes[index - 1U];
-        if (ch == '/' || ch == '\\') {
+        const uint8_t byte_value = trimmed.bytes[index - 1U];
+        if (byte_value == '/' || byte_value == '\\') {
             if (index == 1U) {
                 return (sxml_byte_view){.bytes = trimmed.bytes, .byte_count = 1U};
             }
@@ -1886,10 +1886,10 @@ static void bundle_sort_plan_items(bundle_build_plan *plan) {
 /* ------------------------------------------- Source manifest (fast.xml) */
 
 typedef enum bundle_source_manifest_element {
-    BUNDLE_MANIFEST_ELEMENT_OTHER = 0,
-    BUNDLE_MANIFEST_ELEMENT_BUNDLE = 1,
-    BUNDLE_MANIFEST_ELEMENT_ENTRYPOINT = 2,
-    BUNDLE_MANIFEST_ELEMENT_ENTRY = 3,
+    SXML_BUNDLE_MANIFEST_ELEMENT_OTHER = 0,
+    SXML_BUNDLE_MANIFEST_ELEMENT_BUNDLE = 1,
+    SXML_BUNDLE_MANIFEST_ELEMENT_ENTRYPOINT = 2,
+    SXML_BUNDLE_MANIFEST_ELEMENT_ENTRY = 3,
 } bundle_source_manifest_element;
 
 typedef struct bundle_source_manifest_state {
@@ -1979,7 +1979,7 @@ static sxml_status source_manifest_start_element(void *raw_state,
         }
     }
     state->depth += 1U;
-    state->current_element = BUNDLE_MANIFEST_ELEMENT_OTHER;
+    state->current_element = SXML_BUNDLE_MANIFEST_ELEMENT_OTHER;
     const bool in_namespace =
         namespace_uri.byte_count == 0U ||
         bundle_views_equal(namespace_uri, SXML_TEXT("urn:sxml:fast:1"));
@@ -1988,13 +1988,13 @@ static sxml_status source_manifest_start_element(void *raw_state,
     }
     if (state->depth == 1U && bundle_views_equal(parts.local_name, SXML_TEXT("bundle"))) {
         state->saw_root = 1U;
-        state->current_element = BUNDLE_MANIFEST_ELEMENT_BUNDLE;
+        state->current_element = SXML_BUNDLE_MANIFEST_ELEMENT_BUNDLE;
     } else if (state->depth == 2U &&
                bundle_views_equal(parts.local_name, SXML_TEXT("entrypoint"))) {
-        state->current_element = BUNDLE_MANIFEST_ELEMENT_ENTRYPOINT;
+        state->current_element = SXML_BUNDLE_MANIFEST_ELEMENT_ENTRYPOINT;
     } else if ((state->depth == 2U || state->depth == 3U) &&
                bundle_views_equal(parts.local_name, SXML_TEXT("entry"))) {
-        state->current_element = BUNDLE_MANIFEST_ELEMENT_ENTRY;
+        state->current_element = SXML_BUNDLE_MANIFEST_ELEMENT_ENTRY;
         state->has_pending = 1U;
         state->pending_depth = state->depth;
         memset(&state->pending, 0, sizeof state->pending);
@@ -2019,7 +2019,7 @@ static sxml_status source_manifest_add_attribute(void *raw_state,
     }
     const sxml_byte_view value = event->attribute_value;
     switch (state->current_element) {
-    case BUNDLE_MANIFEST_ELEMENT_BUNDLE:
+    case SXML_BUNDLE_MANIFEST_ELEMENT_BUNDLE:
         if (bundle_views_equal(parts.local_name, SXML_TEXT("name"))) {
             sxml_allocator_release(allocator, (void *)state->plan->name.bytes);
             return bundle_copy_bytes(allocator, value, &state->plan->name);
@@ -2041,7 +2041,7 @@ static sxml_status source_manifest_add_attribute(void *raw_state,
             }
         }
         return SXML_STATUS_OK;
-    case BUNDLE_MANIFEST_ELEMENT_ENTRYPOINT:
+    case SXML_BUNDLE_MANIFEST_ELEMENT_ENTRYPOINT:
         if (bundle_views_equal(parts.local_name, SXML_TEXT("uri"))) {
             sxml_allocator_release(allocator, (void *)state->plan->entrypoint_uri.bytes);
             return bundle_copy_bytes(allocator, value, &state->plan->entrypoint_uri);
@@ -2050,7 +2050,7 @@ static sxml_status source_manifest_add_attribute(void *raw_state,
             state->plan->entrypoint_language = bundle_parse_language(value);
         }
         return SXML_STATUS_OK;
-    case BUNDLE_MANIFEST_ELEMENT_ENTRY:
+    case SXML_BUNDLE_MANIFEST_ELEMENT_ENTRY:
         if (bundle_views_equal(parts.local_name, SXML_TEXT("source"))) {
             sxml_allocator_release(allocator, (void *)state->pending_source.bytes);
             return bundle_copy_bytes(allocator, value, &state->pending_source);
@@ -2077,7 +2077,7 @@ static sxml_status source_manifest_add_attribute(void *raw_state,
             return bundle_copy_bytes(allocator, value, &state->pending.phase);
         }
         return SXML_STATUS_OK;
-    case BUNDLE_MANIFEST_ELEMENT_OTHER:
+    case SXML_BUNDLE_MANIFEST_ELEMENT_OTHER:
         return SXML_STATUS_OK;
     }
     return SXML_STATUS_OK;
@@ -2134,7 +2134,7 @@ static sxml_status source_manifest_end_element(void *raw_state) {
     if (state->depth > 0U) {
         state->depth -= 1U;
     }
-    state->current_element = BUNDLE_MANIFEST_ELEMENT_OTHER;
+    state->current_element = SXML_BUNDLE_MANIFEST_ELEMENT_OTHER;
     return SXML_STATUS_OK;
 }
 

@@ -579,12 +579,17 @@ SXML_NODISCARD sxml_status sxml_xslt_create_stream_plan(sxml_allocator allocator
 /* NULL is allowed. */
 void sxml_xslt_release_stream_plan(sxml_xslt_stream_plan *plan);
 
+/* Whether a streamed body is streamed after all. */
+typedef struct sxml_xslt_body_streaming_verdict {
+    bool is_streamed;
+} sxml_xslt_body_streaming_verdict;
+
 /* Whether node, an xsl:source-document, is streamed, recording the
    stream points of its body when it is. From a step or outside a
    machine; the analysis's and allocator's failures. */
 SXML_NODISCARD sxml_status sxml_xslt_plan_source_document(const sxml_xslt_lowering *lowering,
                                                          sxml_xslt_ast_node_index node,
-                                                         bool *is_streamed);
+                                                         sxml_xslt_body_streaming_verdict *verdict);
 
 /* A template rule of a guaranteed-streamable mode to plan (D228): its
    body is streamed when it reads its node's content only through one
@@ -599,7 +604,7 @@ typedef struct sxml_xslt_template_rule_plan {
    is; the analysis's and allocator's failures. */
 SXML_NODISCARD sxml_status sxml_xslt_plan_template_rule(const sxml_xslt_lowering *lowering,
                                                        sxml_xslt_template_rule_plan rule,
-                                                       bool *is_streamed);
+                                                       sxml_xslt_body_streaming_verdict *verdict);
 
 /* After the streamed body of node (an xsl:source-document or a template
    rule) is lowered: SXML_STATUS_INVALID_ARGUMENT when one of its streamed
@@ -615,14 +620,18 @@ typedef struct sxml_xslt_accumulator_reading {
     const sxml_name_pool *name_pool;
 } sxml_xslt_accumulator_reading;
 
-/* Writes true to *reads when the stylesheet declares accumulators, an
+typedef struct sxml_xslt_accumulator_use {
+    bool reads;
+} sxml_xslt_accumulator_use;
+
+/* Writes true to usage->reads when the stylesheet declares accumulators, an
    expression calls fn:accumulator-before or fn:accumulator-after, and a
    streamed document could not compute them as its events pass (one
    declared streamable that is not guaranteed-streamable, D231; end rules
    that capture are computed from captured subtrees, packet 7.6g): then
    nothing is streamed that they could read (D223, D228). Returns the allocator's failures. */
 SXML_NODISCARD sxml_status sxml_xslt_reads_accumulators(
-    const sxml_xslt_accumulator_reading *reading, bool *reads);
+    const sxml_xslt_accumulator_reading *reading, sxml_xslt_accumulator_use *usage);
 
 /* True when node (an xsl:for-each, xsl:apply-templates or xsl:iterate)
    is a stream point of a streamed body. */

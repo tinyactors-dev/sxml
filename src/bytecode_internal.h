@@ -411,6 +411,6 @@ SXML_NODISCARD sxml_status sxml_bytecode_verify(const sxml_ir_unit *unit,
 /* Releases all memory owned by program. */
 void sxml_bytecode_program_destroy(sxml_bytecode_program *program);
 
-/* Finds the innermost source span covering pc, or zeros if none. */
+/* Finds the innermost source span covering instruction_number, or zeros if none. */
 sxml_bytecode_span_entry sxml_bytecode_lookup_span(const sxml_bytecode_program *program,
-                                                   uint32_t pc);
+                                                   uint32_t instruction_number);

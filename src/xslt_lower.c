@@ -653,12 +653,11 @@ static sxml_status bind_word_comparison(sxml_xpath_lowerer *lowerer, word_compar
         atom);
 }
 
-/* An ATOM expression of a boolean constant. */
-static sxml_status add_boolean_expression(sxml_xpath_lowerer *lowerer, bool value,
-                                          sxml_ir_expression_index *expression) {
+/* An ATOM expression of a constant item. */
+static sxml_status add_constant_expression(sxml_xpath_lowerer *lowerer, sxml_item value,
+                                           sxml_ir_expression_index *expression) {
     sxml_ir_atom constant = {0};
-    const sxml_status status = sxml_xpath_lowerer_add_item_constant(
-        lowerer, value ? sxml_atomic_item_true() : sxml_atomic_item_false(), &constant);
+    const sxml_status status = sxml_xpath_lowerer_add_item_constant(lowerer, value, &constant);
     if (status != SXML_STATUS_OK) {
         return status;
     }
@@ -707,10 +706,10 @@ sxml_status sxml_xslt_lowering_bind_boolean_value(sxml_xpath_lowerer *lowerer,
     sxml_ir_expression_index false_value = {0};
     sxml_ir_expression_index raise = {0};
     if (status == SXML_STATUS_OK) {
-        status = add_boolean_expression(lowerer, true, &true_value);
+        status = add_constant_expression(lowerer, sxml_atomic_item_true(), &true_value);
     }
     if (status == SXML_STATUS_OK) {
-        status = add_boolean_expression(lowerer, false, &false_value);
+        status = add_constant_expression(lowerer, sxml_atomic_item_false(), &false_value);
     }
     if (status == SXML_STATUS_OK) {
         status = sxml_xpath_lowerer_add_raise(

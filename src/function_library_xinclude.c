@@ -450,10 +450,17 @@ static sxml_status xinclude_send_xml_attribute(const xinclude_walk *walk,
                                              .byte_offset = 0}});
 }
 
-/* Whether an attribute is one a fixup replaces. */
-static sxml_status xinclude_is_replaced(sxml_node_reference attribute, const xinclude_fixup *fixup,
-                                        bool *is_replaced) {
-    *is_replaced = false;
+/* Whether the copy of an element keeps an attribute or a fixup replaces
+   it. */
+typedef enum xinclude_attribute_fate {
+    SXML_XINCLUDE_ATTRIBUTE_COPIED,
+    SXML_XINCLUDE_ATTRIBUTE_REPLACED,
+} xinclude_attribute_fate;
+
+static sxml_status xinclude_attribute_fate_of(sxml_node_reference attribute,
+                                              const xinclude_fixup *fixup,
+                                              xinclude_attribute_fate *fate) {
+    *fate = SXML_XINCLUDE_ATTRIBUTE_COPIED;
     if (fixup == NULL || (!fixup->sets_base && !fixup->sets_language)) {
         return SXML_STATUS_OK;
     }
@@ -466,11 +473,12 @@ static sxml_status xinclude_is_replaced(sxml_node_reference attribute, const xin
         status = xinclude_read_name(attribute, description.node_name, &name);
     }
     if (status == SXML_STATUS_OK && name.parts.namespace_uri.index == SXML_NAMESPACE_XML) {
-        *is_replaced =
+        const bool is_replaced =
             (fixup->sets_base &&
              sxml_byte_view_equals(name.parts.local_name, SXML_BYTE_VIEW_FROM_LITERAL("base"))) ||
             (fixup->sets_language &&
              sxml_byte_view_equals(name.parts.local_name, SXML_BYTE_VIEW_FROM_LITERAL("lang")));
+        *fate = is_replaced ? SXML_XINCLUDE_ATTRIBUTE_REPLACED : SXML_XINCLUDE_ATTRIBUTE_COPIED;
     }
     return status;
 }
@@ -518,9 +526,9 @@ static sxml_status xinclude_start_element(const xinclude_walk *walk, sxml_node_r
             .tree = element.tree,
             .node_index = {.index = element.node_index.index + offset},
             .namespace_number = 0};
-        bool is_replaced = false;
-        status = xinclude_is_replaced(attribute, fixup, &is_replaced);
-        if (status == SXML_STATUS_OK && !is_replaced) {
+        xinclude_attribute_fate fate = SXML_XINCLUDE_ATTRIBUTE_COPIED;
+        status = xinclude_attribute_fate_of(attribute, fixup, &fate);
+        if (status == SXML_STATUS_OK && fate == SXML_XINCLUDE_ATTRIBUTE_COPIED) {
             status = sxml_tree_builder_copy_node(
                 walk->builder, &(sxml_copy_request){.node = attribute,
                                                     .preserves_namespaces = true,
@@ -625,13 +633,20 @@ typedef struct xinclude_resource {
     sxml_byte_view encoding;
 } xinclude_resource;
 
+/* Whether an include read its resource, or met a resource error. */
+typedef enum xinclude_reading {
+    SXML_XINCLUDE_READING_FAILED,
+    SXML_XINCLUDE_READING_DONE,
+} xinclude_reading;
+
 /* parse="text" (section 4.3): the resource's characters as a text node,
    decoded by fn:unparsed-text's rules with the encoding attribute as the
-   candidate. *is_read is false when the resource cannot be read or
-   decoded (a resource error). */
+   candidate. *reading is SXML_XINCLUDE_READING_FAILED when the resource
+   cannot be read or decoded (a resource error). */
 static sxml_status xinclude_include_text(const xinclude_walk *walk,
-                                         const xinclude_resource *resource, bool *is_read) {
-    *is_read = false;
+                                         const xinclude_resource *resource,
+                                         xinclude_reading *reading) {
+    *reading = SXML_XINCLUDE_READING_FAILED;
     sxml_processor_document_loader *loader =
         sxml_processor_document_loader_from_dynamic_context(walk->call->dynamic_context);
     if (loader == NULL) {
@@ -667,10 +682,12 @@ static sxml_status xinclude_include_text(const xinclude_walk *walk,
                                                                 .has_fallback = false,
                                                                 .permits_any_character = false},
                                   &text, &failure);
-        *is_read = status == SXML_STATUS_OK && failure == SXML_TEXT_DECODING_FAILURE_NONE;
+        *reading = status == SXML_STATUS_OK && failure == SXML_TEXT_DECODING_FAILURE_NONE
+                       ? SXML_XINCLUDE_READING_DONE
+                       : SXML_XINCLUDE_READING_FAILED;
     }
     sxml_processor_document_loader_release(loader, &retrieved);
-    if (*is_read && text.byte_count > 0) {
+    if (*reading == SXML_XINCLUDE_READING_DONE && text.byte_count > 0) {
         status = walk->builder.operations->add_text(
             walk->builder.state,
             &(sxml_text_event){.text = sxml_function_library_text_view(&text),
@@ -704,8 +721,9 @@ static bool xinclude_is_open(const xinclude_walk *walk, const sxml_tree *tree) {
 }
 
 /* parse="xml" (section 4.2): the document fn:doc gives for the href,
-   whose children the walk visits next. *is_read is false for a resource
-   error (the loader's error is raised then). */
+   whose children the walk visits next. *reading is
+   SXML_XINCLUDE_READING_FAILED for a resource error (the loader's error is
+   raised then). */
 typedef struct xinclude_document_request {
     const xinclude_resource *resource;
     sxml_node_reference include_element;
@@ -713,8 +731,8 @@ typedef struct xinclude_document_request {
 
 static sxml_status xinclude_include_document(xinclude_walk *walk,
                                              const xinclude_document_request *request,
-                                             bool *is_read) {
-    *is_read = false;
+                                             xinclude_reading *reading) {
+    *reading = SXML_XINCLUDE_READING_FAILED;
     sxml_item document_node = {.representation = 0};
     sxml_status status = sxml_dynamic_context_load_document(
         walk->call->dynamic_context,
@@ -750,7 +768,7 @@ static sxml_status xinclude_include_document(xinclude_walk *walk,
         sxml_item_release(document_node);
         return status;
     }
-    *is_read = true;
+    *reading = SXML_XINCLUDE_READING_DONE;
     return SXML_STATUS_OK;
 }
 
@@ -798,21 +816,21 @@ static sxml_status xinclude_include(xinclude_walk *walk, sxml_node_reference ele
     const xinclude_resource resource = {
         .href = href, .base_uri = base_uri.text, .encoding = attributes.encoding.value};
     /* No XPointer scheme is supported: a resource error (section 3.1). */
-    bool is_read = false;
+    xinclude_reading reading = SXML_XINCLUDE_READING_FAILED;
     bool has_raised = false;
     if (status == SXML_STATUS_OK && !attributes.xpointer.is_present) {
         if (is_text) {
-            status = xinclude_include_text(walk, &resource, &is_read);
+            status = xinclude_include_text(walk, &resource, &reading);
         } else {
             status = xinclude_include_document(
                 walk,
                 &(xinclude_document_request){.resource = &resource, .include_element = element},
-                &is_read);
-            has_raised = !is_read;
+                &reading);
+            has_raised = reading == SXML_XINCLUDE_READING_FAILED;
         }
     }
     sxml_sequence_release(base_uri.value);
-    if (status != SXML_STATUS_OK || is_read) {
+    if (status != SXML_STATUS_OK || reading == SXML_XINCLUDE_READING_DONE) {
         return status;
     }
     if (!fallback.is_present) {

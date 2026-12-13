@@ -232,6 +232,7 @@
   <enum-type type="sxml_xslt_invocation_kind" header="include/sxml/xslt.h"/>
   <enum-type type="sxml_xslt_principal_module_source" header="include/sxml/xslt.h"/>
   <enum-type type="sxml_xslt_result_delivery" header="include/sxml/xslt.h"/>
+  <enum-type type="sxml_xslt_source_access" header="include/sxml/xslt.h"/>
   <struct type="sxml_allocation_counts" header="include/sxml/memory.h">
     <field name="attempted_allocation_count" c-type="uint64_t" crossing="copy"/>
     <field name="failed_allocation_count" c-type="uint64_t" crossing="copy"/>
@@ -1594,6 +1595,25 @@
     <field name="generation" c-type="uint64_t" crossing="copy"/>
     <field name="byte_count" c-type="uint64_t" crossing="copy"/>
   </struct>
+  <struct type="sxml_storage_read_request" header="include/sxml/storage.h" seeded="clang">
+    <field name="offset" c-type="uint64_t" crossing="copy"/>
+    <field name="destination" c-type="sxml_memory_view" crossing="view" lifetime="for-call"/>
+    <field name="ticket" c-type="uint64_t" crossing="copy"/>
+  </struct>
+  <struct type="sxml_storage_reader_configuration" header="include/sxml/storage.h" seeded="clang">
+    <field name="source" c-type="sxml_storage_source" crossing="struct"/>
+    <field name="maximum_bytes" c-type="size_t" crossing="copy"/>
+  </struct>
+  <struct type="sxml_storage_writer_configuration" header="include/sxml/storage.h" seeded="clang">
+    <field name="sink" c-type="sxml_storage_sink" crossing="struct"/>
+    <field name="maximum_bytes" c-type="uint64_t" crossing="copy"/>
+  </struct>
+  <struct type="sxml_storage_integer_import_configuration" header="include/sxml/storage.h" seeded="clang">
+    <field name="heap" c-type="sxml_item_heap *" crossing="handle" ownership="borrowed"/>
+    <field name="source" c-type="sxml_storage_source" crossing="struct"/>
+    <field name="range" c-type="sxml_storage_range" crossing="struct"/>
+    <field name="window_bytes" c-type="size_t" crossing="copy"/>
+  </struct>
   <interface-operations type="sxml_storage_source_operations" header="include/sxml/storage.h" seeded="clang">
     <field name="retain" c-type="void (*)(void *)" crossing="callback">
       <param name="state" c-type="void *" crossing="state"/>
@@ -1601,11 +1621,9 @@
     <field name="release" c-type="void (*)(void *)" crossing="callback">
       <param name="state" c-type="void *" crossing="state"/>
     </field>
-    <field name="read" c-type="sxml_status (*)(void *, uint64_t, sxml_memory_view, uint64_t, sxml_storage_read_reply *)" crossing="callback">
+    <field name="read" c-type="sxml_status (*)(void *, sxml_storage_read_request, sxml_storage_read_reply *)" crossing="callback">
       <param name="state" c-type="void *" crossing="state"/>
-      <param name="offset" c-type="uint64_t" crossing="copy"/>
-      <param name="destination" c-type="sxml_memory_view" crossing="view" lifetime="for-call"/>
-      <param name="ticket" c-type="uint64_t" crossing="copy"/>
+      <param name="request" c-type="sxml_storage_read_request" crossing="struct"/>
       <param name="reply" c-type="sxml_storage_read_reply *" crossing="out" ownership="filled"/>
       <result crossing="copy"/>
     </field>
@@ -2934,7 +2952,7 @@
   </function>
   <function name="sxml_program_describe_instruction" header="include/sxml/program.h" returns="sxml_status" seeded="clang" group="lifecycle">
     <param name="view" c-type="sxml_program_view" crossing="view" lifetime="for-call"/>
-    <param name="pc" c-type="uint32_t" crossing="copy"/>
+    <param name="instruction_number" c-type="uint32_t" crossing="copy"/>
     <param name="description" c-type="sxml_program_instruction_description *" crossing="out" ownership="filled"/>
     <result crossing="copy"/>
   </function>
@@ -2946,7 +2964,7 @@
   </function>
   <function name="sxml_program_disassemble_instruction" header="include/sxml/program.h" returns="sxml_status" seeded="clang" group="lifecycle">
     <param name="view" c-type="sxml_program_view" crossing="view" lifetime="for-call"/>
-    <param name="pc" c-type="uint32_t" crossing="copy"/>
+    <param name="instruction_number" c-type="uint32_t" crossing="copy"/>
     <param name="output_stream" c-type="sxml_output_stream" crossing="struct"/>
     <result crossing="copy"/>
   </function>
@@ -3288,10 +3306,7 @@
   </function>
   <function name="sxml_storage_integer_import_create" header="include/sxml/storage.h" returns="sxml_status" seeded="clang" group="values">
     <param name="allocator" c-type="sxml_allocator" crossing="struct"/>
-    <param name="heap" c-type="sxml_item_heap *" crossing="handle" ownership="borrowed"/>
-    <param name="source" c-type="sxml_storage_source" crossing="struct"/>
-    <param name="range" c-type="sxml_storage_range" crossing="struct"/>
-    <param name="window_bytes" c-type="size_t" crossing="copy"/>
+    <param name="configuration" c-type="const sxml_storage_integer_import_configuration *" crossing="in" lifetime="for-call"/>
     <param name="import" c-type="sxml_storage_integer_import **" crossing="out" ownership="owned"/>
     <result crossing="copy"/>
   </function>
@@ -3313,8 +3328,7 @@
   </function>
   <function name="sxml_storage_reader_create" header="include/sxml/storage.h" returns="sxml_status" seeded="clang" group="values">
     <param name="allocator" c-type="sxml_allocator" crossing="struct"/>
-    <param name="source" c-type="sxml_storage_source" crossing="struct"/>
-    <param name="maximum_bytes" c-type="size_t" crossing="copy"/>
+    <param name="configuration" c-type="const sxml_storage_reader_configuration *" crossing="in" lifetime="for-call"/>
     <param name="reader" c-type="sxml_storage_reader **" crossing="out" ownership="owned"/>
     <result crossing="copy"/>
   </function>
@@ -3334,8 +3348,7 @@
   </function>
   <function name="sxml_storage_writer_create" header="include/sxml/storage.h" returns="sxml_status" seeded="clang" group="values">
     <param name="allocator" c-type="sxml_allocator" crossing="struct"/>
-    <param name="sink" c-type="sxml_storage_sink" crossing="struct"/>
-    <param name="maximum_bytes" c-type="uint64_t" crossing="copy"/>
+    <param name="configuration" c-type="const sxml_storage_writer_configuration *" crossing="in" lifetime="for-call"/>
     <param name="writer" c-type="sxml_storage_writer **" crossing="out" ownership="owned"/>
     <result crossing="copy"/>
   </function>
@@ -3775,7 +3788,7 @@
   <function name="sxml_xslt_stylesheet_streams_source" header="include/sxml/xslt.h" returns="sxml_status" seeded="clang" receiver="sxml_xslt_stylesheet" object="stylesheet" group="xslt">
     <param name="stylesheet" c-type="const sxml_xslt_stylesheet *" crossing="handle" ownership="borrowed"/>
     <param name="request" c-type="const sxml_xslt_transformation_request *" crossing="in" lifetime="for-call"/>
-    <param name="streams" c-type="_Bool *" crossing="out" ownership="filled"/>
+    <param name="access" c-type="sxml_xslt_source_access *" crossing="out" ownership="filled"/>
     <result crossing="copy"/>
   </function>
   <function name="sxml_xslt_stylesheet_transform" header="include/sxml/xslt.h" returns="sxml_status" receiver="sxml_xslt_stylesheet" object="stylesheet" group="xslt">

@@ -161,11 +161,13 @@ static inline bool sxml_integer_operation_fits(sxml_arithmetic_operator operator
     return false;
 }
 
+/* Writes operator applied to operands to *result when it fits an
+   inline integer; false otherwise (the caller takes the general path). */
 bool sxml_operator_inline_integer_value(sxml_arithmetic_operator operator,
-                                         int64_t left, int64_t right, int64_t *result);
+                                         sxml_integer_operands operands, int64_t *result);
+/* As sxml_operator_inline_integer_value, as an integer item. */
 bool sxml_operator_inline_integer_arithmetic(sxml_arithmetic_operator operator,
-                                              int64_t left, int64_t right,
-                                              sxml_sequence *result);
+                                              sxml_integer_operands operands, sxml_sequence *result);
 
 /* A binary arithmetic expression to compute. */
 typedef struct sxml_arithmetic_request {
@@ -244,11 +246,25 @@ typedef enum sxml_comparison_operator {
     SXML_COMPARISON_OPERATOR_GREATER_OR_EQUAL,
 } sxml_comparison_operator;
 
+/* A general comparison between two integer sequences. operands points to
+   the two operands, left then right. */
+typedef struct sxml_integer_sequence_comparison {
+    sxml_comparison_operator comparison_operator;
+    const sxml_sequence *operands;
+} sxml_integer_sequence_comparison;
+
+/* When handled is false the comparison declined and matches means
+   nothing; the caller compares the items itself. */
+typedef struct sxml_integer_comparison_outcome {
+    bool handled;
+    bool matches;
+} sxml_integer_comparison_outcome;
+
 /* Attempts a general comparison on compact or materialized integers.
    Materialized columns require the default evaluation budget. */
 SXML_NODISCARD sxml_status sxml_evaluator_compare_integer_sequences(
-    sxml_dynamic_context *context, sxml_comparison_operator op,
-    const sxml_sequence operands[2], bool *handled, bool *matches);
+    sxml_dynamic_context *context, const sxml_integer_sequence_comparison *comparison,
+    sxml_integer_comparison_outcome *outcome);
 
 /* XPath 4.0, 4.11.1, result of a value comparison. */
 static inline bool sxml_ordering_satisfies(sxml_comparison_operator operator, sxml_ordering ordering) {

@@ -5312,15 +5312,33 @@ static bool sxml_regex_prepare_boolean(const sxml_regex *regex, sxml_regex_boole
     return true;
 }
 
-static uint64_t sxml_regex_check_boolean_anchors(const sxml_regex_matcher *matcher,
-                                                 const sxml_regex_boolean_program *program,
-                                                 uint64_t active, size_t offset, uint64_t *work) {
+typedef struct sxml_regex_boolean_transition {
+    uint64_t active;
+    uint64_t next;
+    uint32_t codepoint;
+} sxml_regex_boolean_transition;
+
+/* A bounded state-set search: the matcher and its program, the
+   transitions seen, the byte offset reached and the work of the current
+   codepoint. */
+typedef struct sxml_regex_boolean_run {
+    sxml_regex_matcher *matcher;
+    const sxml_regex_boolean_program *program;
+    sxml_regex_boolean_transition *cache;
+    size_t offset;
+    uint64_t work;
+} sxml_regex_boolean_run;
+
+static uint64_t sxml_regex_check_boolean_anchors(sxml_regex_boolean_run *run, uint64_t active) {
+    const sxml_regex_matcher *matcher = run->matcher;
+    const sxml_regex_boolean_program *program = run->program;
+    const size_t offset = run->offset;
     uint64_t checked = 0;
     uint64_t pending = active & program->anchors;
     while (pending != 0) {
         const unsigned state = sxml_regex_take_state(&pending);
         checked |= sxml_regex_state_bit(state);
-        *work += 1;
+        run->work += 1;
         const sxml_regex_operation operation = matcher->regex->instructions[state].operation;
         const bool passes = operation == SXML_REGEX_OPERATION_STRING_START ? offset == 0 :
             operation == SXML_REGEX_OPERATION_STRING_END ? offset == matcher->regex_input.utf8.byte_count :
@@ -5334,17 +5352,12 @@ static uint64_t sxml_regex_check_boolean_anchors(const sxml_regex_matcher *match
     return active & ~program->anchors;
 }
 
-typedef struct sxml_regex_boolean_transition {
-    uint64_t active;
-    uint64_t next;
-    uint32_t codepoint;
-} sxml_regex_boolean_transition;
-
-static uint64_t sxml_regex_boolean_next(const sxml_regex *regex, const sxml_regex_boolean_program *program,
-                                      sxml_regex_boolean_transition *cache, uint64_t active,
-                                      uint32_t codepoint, uint64_t *work) {
+static uint64_t sxml_regex_boolean_next(sxml_regex_boolean_run *run, uint64_t active,
+                                        uint32_t codepoint) {
+    const sxml_regex *regex = run->matcher->regex;
+    const sxml_regex_boolean_program *program = run->program;
     const uint64_t hash = (active ^ (active >> 32) ^ (uint64_t)codepoint) * UINT64_C(0x9e3779b97f4a7c15);
-    sxml_regex_boolean_transition *entry = &cache[hash >> 58];
+    sxml_regex_boolean_transition *entry = &run->cache[hash >> 58];
     if (active == entry->active && codepoint == entry->codepoint) {
         return entry->next;
     }
@@ -5355,7 +5368,7 @@ static uint64_t sxml_regex_boolean_next(const sxml_regex *regex, const sxml_rege
         const sxml_regex_instruction instruction = regex->instructions[state];
         const bool repeats = instruction.operation == SXML_REGEX_OPERATION_REPEAT_CHARACTER;
         const sxml_regex_instruction character = repeats ? regex->instructions[state + 1] : instruction;
-        *work += 1;
+        run->work += 1;
         if (sxml_regex_accepts_character(regex, character, codepoint)) {
             next |= program->closure[repeats ? state : state + 1];
         }
@@ -5364,37 +5377,40 @@ static uint64_t sxml_regex_boolean_next(const sxml_regex *regex, const sxml_rege
     return next;
 }
 
-static sxml_status sxml_regex_test_boolean(sxml_regex_matcher *matcher,
-                                           const sxml_regex_boolean_program *program,
-                                           size_t offset, bool *is_found) {
-    sxml_regex_boolean_transition cache[SXML_REGEX_TRANSITION_CACHE_SIZE] = {0};
+static sxml_status sxml_regex_test_boolean(sxml_regex_boolean_run *run,
+                                           sxml_regex_search_result *result) {
+    sxml_regex_matcher *matcher = run->matcher;
+    const sxml_regex_boolean_program *program = run->program;
     uint64_t active = 0;
     for (;;) {
-        uint64_t work = 1;
+        run->work = 1;
         /* Start a new search thread at each codepoint boundary. */
         active |= program->closure[0];
         if ((active & program->anchors) != 0) {
-            active = sxml_regex_check_boolean_anchors(matcher, program, active, offset, &work);
+            active = sxml_regex_check_boolean_anchors(run, active);
         }
         const bool found = (active & program->accepting) != 0;
         uint32_t codepoint;
-        const bool advances = !found && sxml_regex_matcher_read_codepoint(matcher, &offset, &codepoint);
+        const bool advances = !found && sxml_regex_matcher_read_codepoint(matcher, &run->offset, &codepoint);
         if (advances && active != 0) {
-            active = sxml_regex_boolean_next(matcher->regex, program, cache, active, codepoint, &work);
+            active = sxml_regex_boolean_next(run, active, codepoint);
         }
-        if (work > matcher->maximum_step_count - matcher->step_count) {
+        if (run->work > matcher->maximum_step_count - matcher->step_count) {
             return SXML_STATUS_LIMIT_EXCEEDED;
         }
-        matcher->step_count += work;
+        matcher->step_count += run->work;
         if (!advances) {
-            *is_found = found;
+            result->is_found = found;
             return SXML_STATUS_OK;
         }
     }
 }
 
 sxml_status sxml_regex_matcher_test(sxml_regex_matcher *matcher,
-                                    const sxml_regex_search_request *request, bool *is_found) {
+                                    const sxml_regex_search_request *request,
+                                    sxml_regex_search_result *result) {
+    *result = (sxml_regex_search_result){.is_found = false,
+                                         .matching_segment = {.byte_offset = 0, .byte_count = 0}};
     const uint64_t original_limit = matcher->maximum_step_count;
     const size_t bytes = request->regex_input.utf8.byte_count;
     const sxml_regex *regex = matcher->regex;
@@ -5419,14 +5435,21 @@ sxml_status sxml_regex_matcher_test(sxml_regex_matcher *matcher,
             if (status == SXML_STATUS_OK) {
                 matcher->step_count = tried;
                 matcher->entry_count = 0;
-                status = sxml_regex_test_boolean(matcher, &program, request->start_byte_offset, is_found);
+                sxml_regex_boolean_transition cache[SXML_REGEX_TRANSITION_CACHE_SIZE] = {0};
+                status = sxml_regex_test_boolean(
+                    &(sxml_regex_boolean_run){.matcher = matcher,
+                                              .program = &program,
+                                              .cache = cache,
+                                              .offset = request->start_byte_offset,
+                                              .work = 0},
+                    result);
             }
             return status;
         }
         status = sxml_regex_matcher_find(matcher, request, &found);
     }
     if (status == SXML_STATUS_OK) {
-        *is_found = found.is_found;
+        result->is_found = found.is_found;
         matcher->has_match = false;
         matcher->has_next_search = false;
     }

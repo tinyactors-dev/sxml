@@ -105,13 +105,10 @@ static bool sxml_xml_window_raw_is_last(const sxml_xml_text_window *window) {
     return sxml_xml_window_reads(window) ? window->is_raw_end : true;
 }
 
-/* How many of the raw bytes form whole characters of the input's
-   encoding; the rest wait for more, unless they are the last. */
+/* How many of the raw bytes, which are not the last, form whole
+   characters of the input's encoding; the rest wait for more. */
 static size_t sxml_xml_window_decodable(const sxml_xml_text_window *window,
-                                        sxml_byte_view raw, bool is_last) {
-    if (is_last) {
-        return raw.byte_count;
-    }
+                                        sxml_byte_view raw) {
     switch (window->detection.encoding) {
     case SXML_XML_ENCODING_UTF8:
     case SXML_XML_ENCODING_US_ASCII: {
@@ -301,7 +298,8 @@ static sxml_status sxml_xml_window_decode_next(sxml_xml_text_window *window,
         raw.byte_count = byte_count;
         is_last = false;
     }
-    const size_t part_byte_count = sxml_xml_window_decodable(window, raw, is_last);
+    const size_t part_byte_count =
+        is_last ? raw.byte_count : sxml_xml_window_decodable(window, raw);
     *region_offset = window->decoded.byte_count - window->held_byte_count;
     const sxml_status status = sxml_xml_window_decode_part(
         window, (sxml_byte_view){.bytes = raw.bytes, .byte_count = part_byte_count});

@@ -41,10 +41,6 @@ static uint8_t upper_ascii(uint8_t byte) {
     return byte >= 'a' && byte <= 'z' ? (uint8_t)(byte - 0x20U) : byte;
 }
 
-static bool view_is(sxml_byte_view view, const char *text) {
-    return sxml_byte_view_equals(view, sxml_byte_view_from_c_string(text));
-}
-
 static bool starts_with(sxml_byte_view text, sxml_byte_view prefix) {
     return text.byte_count >= prefix.byte_count &&
            (prefix.byte_count == 0 || memcmp(text.bytes, prefix.bytes, prefix.byte_count) == 0);
@@ -96,7 +92,7 @@ void sxml_cldr_read_language_tag(sxml_byte_view lower_case_text, sxml_cldr_langu
         if (is_in_unicode_extension) {
             /* The "co" keyword (UTS #35, Part 1, section 3.6); a key is
                two characters, its values longer. */
-            if (view_is(subtag, "co") && tag->collation_type.byte_count == 0) {
+            if (sxml_byte_view_equals(subtag, SXML_BYTE_VIEW_FROM_LITERAL("co")) && tag->collation_type.byte_count == 0) {
                 is_after_collation_key = true;
                 continue;
             }
@@ -171,7 +167,7 @@ static void set_root_name(sxml_cldr_locale_name *name) {
 }
 
 bool sxml_cldr_locale_is_root(const sxml_cldr_locale_name *name) {
-    return view_is((sxml_byte_view){.bytes = name->bytes, .byte_count = name->byte_count}, "root");
+    return sxml_byte_view_equals((sxml_byte_view){.bytes = name->bytes, .byte_count = name->byte_count}, SXML_BYTE_VIEW_FROM_LITERAL("root"));
 }
 
 bool sxml_cldr_make_locale_chain(const sxml_cldr_language_tag *tag,
@@ -180,8 +176,8 @@ bool sxml_cldr_make_locale_chain(const sxml_cldr_language_tag *tag,
     if (!tag->is_valid) {
         return false;
     }
-    const bool is_root_tag = tag->subtag_count == 1 && (view_is(tag->subtags[0], "und") ||
-                                                        view_is(tag->subtags[0], "root"));
+    const bool is_root_tag = tag->subtag_count == 1 && (sxml_byte_view_equals(tag->subtags[0], SXML_BYTE_VIEW_FROM_LITERAL("und")) ||
+                                                        sxml_byte_view_equals(tag->subtags[0], SXML_BYTE_VIEW_FROM_LITERAL("root")));
     if (!is_root_tag) {
         for (size_t level = tag->subtag_count; level > 0; level -= 1) {
             if (!make_locale_name((locale_truncation){.tag = tag, .subtag_count = level},
@@ -373,7 +369,7 @@ static sxml_status settle_start(file_reader *reader) {
     const size_t depth = reader->depth;
     reader->path_lengths[depth] = reader->path.byte_count;
     reader->has_child[depth] = false;
-    reader->is_alias[depth] = view_is(reader->pending_name, "alias");
+    reader->is_alias[depth] = sxml_byte_view_equals(reader->pending_name, SXML_BYTE_VIEW_FROM_LITERAL("alias"));
     reader->value.byte_count = 0;
     if (depth == 1 || reader->is_alias[depth]) {
         /* The root element has no segment; an alias stands for its
@@ -421,9 +417,11 @@ static sxml_status read_start_element(void *state, const sxml_element_start_even
         return SXML_STATUS_OK;
     }
     if (reader->depth > SXML_CLDR_MAXIMUM_DEPTH) {
-        /* Too deep: skipped with its subtree, the path unchanged. */
+        /* Too deep: skipped with its subtree, the path unchanged. Only
+           the level after the maximum gets here: the deeper ones are
+           inside the skipped subtree. */
         reader->skipped_depth = reader->depth;
-        reader->path_lengths[reader->depth] = reader->path.byte_count;
+        reader->path_lengths[SXML_CLDR_MAXIMUM_DEPTH + 1U] = reader->path.byte_count;
         return SXML_STATUS_OK;
     }
     status = local_name_of(reader, event->element_name, &reader->pending_name);
@@ -450,13 +448,13 @@ static sxml_status read_add_attribute(void *state, const sxml_attribute_event *e
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    if (view_is(reader->pending_name, "alias")) {
+    if (sxml_byte_view_equals(reader->pending_name, SXML_BYTE_VIEW_FROM_LITERAL("alias"))) {
         /* Only aliases within a locale (source="locale") exist in CLDR. */
-        return view_is(local_name, "path") ? append_text(&reader->alias_target, event->attribute_value)
+        return sxml_byte_view_equals(local_name, SXML_BYTE_VIEW_FROM_LITERAL("path")) ? append_text(&reader->alias_target, event->attribute_value)
                                            : SXML_STATUS_OK;
     }
     /* Not distinguishing (UTS #35, Part 1, section 5.1.1). */
-    if (view_is(local_name, "draft") || view_is(local_name, "references")) {
+    if (sxml_byte_view_equals(local_name, SXML_BYTE_VIEW_FROM_LITERAL("draft")) || sxml_byte_view_equals(local_name, SXML_BYTE_VIEW_FROM_LITERAL("references"))) {
         return SXML_STATUS_OK;
     }
     const sxml_byte_view pieces[5] = {SXML_BYTE_VIEW_FROM_LITERAL("[@"), local_name,
@@ -831,7 +829,7 @@ static bool append_path(path_text *path, sxml_byte_view text) {
 
 /* CLDR's inheritance marker: "inherit this value from the parent". */
 static bool is_inheritance_marker(sxml_byte_view value) {
-    return view_is(value, "\xE2\x86\x91\xE2\x86\x91\xE2\x86\x91");
+    return sxml_byte_view_equals(value, SXML_BYTE_VIEW_FROM_LITERAL("\xE2\x86\x91\xE2\x86\x91\xE2\x86\x91"));
 }
 
 /* The alias target joined to its base, the path of the element that has

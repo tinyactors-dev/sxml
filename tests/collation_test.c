@@ -337,20 +337,23 @@ static void test_long_codepoint_search_matches_linear_reference(sxml_test_state 
         const sxml_collation_match_kind kinds[] = {
             SXML_COLLATION_MATCH_KIND_FIRST, SXML_COLLATION_MATCH_KIND_LAST};
         const size_t expected[] = {first_match, last_match};
-        for (size_t kind = 0; kind < SXML_TEST_COUNT(kinds); ++kind) {
+        for (size_t kind_index = 0; kind_index < SXML_TEST_COUNT(kinds); ++kind_index) {
             sxml_collation_match match;
-            SXML_TEST_REQUIRE(state, sxml_collation_find_match(
-                &(sxml_collation_match_request){
-                    .collation = &codepoint,
-                    .input = {.utf8 = {.bytes = input, .byte_count = sizeof(input)},
-                              .codepoint_count = sizeof(input), .is_ascii = true},
-                    .search = {.utf8 = {.bytes = needle, .byte_count = length},
-                               .codepoint_count = length, .is_ascii = true},
-                    .match_kind = kinds[kind]},
-                &match) == SXML_STATUS_OK);
-            SXML_TEST_EXPECT(state, match.is_found == (expected[kind] != SIZE_MAX));
-            SXML_TEST_EXPECT(state, !match.is_found ||
-                                     (match.byte_offset == expected[kind] && match.byte_count == length));
+            SXML_TEST_REQUIRE(
+                state, sxml_collation_find_match(
+                           &(sxml_collation_match_request){
+                               .collation = &codepoint,
+                               .input = {.utf8 = {.bytes = input, .byte_count = sizeof(input)},
+                                         .codepoint_count = sizeof(input),
+                                         .is_ascii = true},
+                               .search = {.utf8 = {.bytes = needle, .byte_count = length},
+                                          .codepoint_count = length,
+                                          .is_ascii = true},
+                               .match_kind = kinds[kind_index]},
+                           &match) == SXML_STATUS_OK);
+            SXML_TEST_EXPECT(state, match.is_found == (expected[kind_index] != SIZE_MAX));
+            SXML_TEST_EXPECT(state, !match.is_found || (match.byte_offset == expected[kind_index] &&
+                                                        match.byte_count == length));
         }
     }
 }

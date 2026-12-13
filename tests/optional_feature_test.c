@@ -457,27 +457,32 @@ static sxml_status run_prefix(sxml_allocator allocator, const prefix_run *run,
     return status;
 }
 
-/* A processor with the lex feature (has_lex) or none, from allocator. */
-static sxml_status make_prefix_processor(sxml_allocator allocator, bool has_lex,
+/* A processor with optional_features, from allocator. */
+static sxml_status make_prefix_processor(sxml_allocator allocator,
+                                         sxml_optional_feature_view optional_features,
                                          sxml_processor **processor) {
-    const sxml_optional_feature lex = sxml_lex_feature();
     return sxml_processor_create(
         allocator,
-        &(sxml_processor_configuration){
-            .allocator = allocator,
-            .optional_features = {.optional_features = &lex,
-                                  .optional_feature_count = has_lex ? 1U : 0U}},
+        &(sxml_processor_configuration){.allocator = allocator,
+                                        .optional_features = optional_features},
         processor);
 }
 
-static void expect_prefix(sxml_test_state *state, const prefix_run *run, const char *code,
-                          const char *text) {
+/* What a prefix run should give: the error code's local name and the
+   result as text. */
+typedef struct expected_prefix {
+    const char *code;
+    const char *text;
+} expected_prefix;
+
+static void expect_prefix(sxml_test_state *state, const prefix_run *run,
+                          expected_prefix expected) {
     prefix_outcome outcome;
     sxml_counting_allocator *counting_allocator = make_counting_allocator(0);
     SXML_TEST_REQUIRE(state, counting_allocator != NULL);
     run_prefix(sxml_counting_allocator_as_allocator(counting_allocator), run, &outcome);
-    SXML_TEST_EXPECT(state, strcmp(outcome.code, code) == 0);
-    SXML_TEST_EXPECT(state, strcmp(outcome.text, text) == 0);
+    SXML_TEST_EXPECT(state, strcmp(outcome.code, expected.code) == 0);
+    SXML_TEST_EXPECT(state, strcmp(outcome.text, expected.text) == 0);
     SXML_TEST_EXPECT(state, live_allocations(counting_allocator) == 0);
     sxml_counting_allocator_destroy(counting_allocator);
 }
@@ -488,31 +493,40 @@ static void test_processor_binds_its_features_prefixes(sxml_test_state *state) {
     const sxml_allocator allocator = sxml_counting_allocator_as_allocator(counting_allocator);
     sxml_processor *with_lex = NULL;
     sxml_processor *without = NULL;
-    SXML_TEST_REQUIRE(state, make_prefix_processor(allocator, true, &with_lex) == SXML_STATUS_OK);
-    SXML_TEST_REQUIRE(state, make_prefix_processor(allocator, false, &without) == SXML_STATUS_OK);
+    const sxml_optional_feature lex = sxml_lex_feature();
+    SXML_TEST_REQUIRE(state, make_prefix_processor(
+                                 allocator,
+                                 (sxml_optional_feature_view){.optional_features = &lex,
+                                                              .optional_feature_count = 1U},
+                                 &with_lex) == SXML_STATUS_OK);
+    SXML_TEST_REQUIRE(state, make_prefix_processor(
+                                 allocator,
+                                 (sxml_optional_feature_view){.optional_features = &lex,
+                                                              .optional_feature_count = 0U},
+                                 &without) == SXML_STATUS_OK);
     static const char uri_of_lex[] = "namespace-uri-from-QName(xs:QName('lex:x'))";
 
     /* The feature's prefix is bound for an expression and a main module. */
-    expect_prefix(state, &(prefix_run){.processor = with_lex, .text = uri_of_lex}, "",
-                  "urn:sxml:lex");
+    expect_prefix(state, &(prefix_run){.processor = with_lex, .text = uri_of_lex},
+                  (expected_prefix){.code = "", .text = "urn:sxml:lex"});
     expect_prefix(state, &(prefix_run){.processor = with_lex, .text = uri_of_lex, .is_query = true},
-                  "", "urn:sxml:lex");
+                  (expected_prefix){.code = "", .text = "urn:sxml:lex"});
     /* Bound, so an unknown function in it is XPST0017, not XPST0081. */
-    expect_prefix(state, &(prefix_run){.processor = with_lex, .text = "lex:absent()"}, "XPST0017",
-                  "");
+    expect_prefix(state, &(prefix_run){.processor = with_lex, .text = "lex:absent()"},
+                  (expected_prefix){.code = "XPST0017", .text = ""});
     /* The host's binding and a prolog declaration rebind it. */
     expect_prefix(state,
                   &(prefix_run){.processor = with_lex, .text = uri_of_lex, .other_uri = "urn:order"},
-                  "", "urn:order");
+                  (expected_prefix){.code = "", .text = "urn:order"});
     expect_prefix(state,
                   &(prefix_run){.processor = with_lex,
                                 .text = "declare namespace lex = 'urn:invoice'; "
                                         "namespace-uri-from-QName(xs:QName('lex:x'))",
                                 .is_query = true},
-                  "", "urn:invoice");
+                  (expected_prefix){.code = "", .text = "urn:invoice"});
     /* A processor without the feature binds nothing. */
-    expect_prefix(state, &(prefix_run){.processor = without, .text = "lex:absent()"}, "XPST0081",
-                  "");
+    expect_prefix(state, &(prefix_run){.processor = without, .text = "lex:absent()"},
+                  (expected_prefix){.code = "XPST0081", .text = ""});
 
     sxml_processor_destroy(with_lex);
     sxml_processor_destroy(without);
@@ -528,7 +542,11 @@ static void test_feature_prefixes_survive_every_allocation_failure(sxml_test_sta
         SXML_TEST_REQUIRE(state, counting_allocator != NULL);
         const sxml_allocator allocator = sxml_counting_allocator_as_allocator(counting_allocator);
         sxml_processor *processor = NULL;
-        sxml_status status = make_prefix_processor(allocator, true, &processor);
+        const sxml_optional_feature lex = sxml_lex_feature();
+        sxml_status status = make_prefix_processor(
+            allocator,
+            (sxml_optional_feature_view){.optional_features = &lex, .optional_feature_count = 1U},
+            &processor);
         prefix_outcome outcome = {.status = status};
         for (int is_query = 0; status == SXML_STATUS_OK && is_query < 2; is_query += 1) {
             status = run_prefix(allocator,

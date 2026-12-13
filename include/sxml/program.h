@@ -254,9 +254,9 @@ SXML_NODISCARD SXML_EXPORT sxml_status sxml_program_describe_function(
     sxml_program_view view, uint32_t function_index,
     sxml_program_function_description *description);
 
-/* Writes metadata for 1-based instruction pc into *description. */
+/* Writes metadata for the 1-based instruction_number into *description. */
 SXML_NODISCARD SXML_EXPORT sxml_status sxml_program_describe_instruction(
-    sxml_program_view view, uint32_t pc,
+    sxml_program_view view, uint32_t instruction_number,
     sxml_program_instruction_description *description);
 
 /* Streams a disassembly of view in TEXT, JSON, or XML format to output_stream.
@@ -265,7 +265,7 @@ SXML_NODISCARD SXML_EXPORT sxml_status sxml_program_disassemble(
     sxml_program_view view, const sxml_program_disassembly_options *options,
     sxml_output_stream output_stream);
 
-/* Streams the single-line decoded text representation of 1-based instruction
-   pc to output_stream (without trailing newline). */
+/* Streams the single-line decoded text representation of the 1-based
+   instruction_number to output_stream (without trailing newline). */
 SXML_NODISCARD SXML_EXPORT sxml_status sxml_program_disassemble_instruction(
-    sxml_program_view view, uint32_t pc, sxml_output_stream output_stream);
+    sxml_program_view view, uint32_t instruction_number, sxml_output_stream output_stream);

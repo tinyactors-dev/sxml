@@ -285,23 +285,28 @@ static sxml_byte_view octet_buffer_view(const octet_buffer *buffer) {
     return (sxml_byte_view){.bytes = buffer->bytes, .byte_count = buffer->byte_count};
 }
 
-/* Copies source to target; nothing for no octets (memcpy's arguments
-   must not be NULL, C17 7.24.1). */
-static void copy_octets(uint8_t *target, sxml_byte_view source) {
-    if (source.byte_count > 0 && target != NULL && source.bytes != NULL) {
-        memcpy(target, source.bytes, source.byte_count);
+/* The bytes of buffer from offset on. */
+static sxml_memory_view octet_buffer_rest(const octet_buffer *buffer, size_t offset) {
+    if (buffer->bytes == NULL || offset > buffer->byte_count) {
+        return (sxml_memory_view){.bytes = NULL, .byte_count = 0};
+    }
+    return (sxml_memory_view){.bytes = buffer->bytes + offset,
+                              .byte_count = buffer->byte_count - offset};
+}
+
+/* Copies source to the start of target, which has room for it; nothing for
+   no octets (memcpy's arguments must not be NULL, C17 7.24.1). */
+static void copy_octets(sxml_memory_view target, sxml_byte_view source) {
+    if (source.byte_count > 0 && source.byte_count <= target.byte_count && target.bytes != NULL &&
+        source.bytes != NULL) {
+        memcpy(target.bytes, source.bytes, source.byte_count);
     }
 }
 
-/* Fills byte_count octets at target with octet. */
-typedef struct octet_fill {
-    size_t byte_count;
-    uint8_t octet;
-} octet_fill;
-
-static void fill_octets(uint8_t *target, octet_fill fill) {
-    if (fill.byte_count > 0 && target != NULL) {
-        memset(target, fill.octet, fill.byte_count);
+/* Fills target with octet. */
+static void fill_octets(sxml_memory_view target, uint8_t octet) {
+    if (target.byte_count > 0 && target.bytes != NULL) {
+        memset(target.bytes, octet, target.byte_count);
     }
 }
 
@@ -687,7 +692,7 @@ static sxml_status call_join(const sxml_function_call *call, sxml_sequence *resu
             if (pass_number == 0) {
                 status = sxml_size_add(total, octets.byte_count, &total);
             } else if (octets.byte_count > 0) {
-                copy_octets(buffer.bytes + written, octets);
+                copy_octets(octet_buffer_rest(&buffer, written), octets);
                 written += octets.byte_count;
             }
         }
@@ -722,7 +727,7 @@ static sxml_status make_concatenation(const sxml_function_call *call, const octe
     for (size_t piece_index = 0; piece_index < 3; piece_index += 1) {
         const sxml_byte_view piece = pieces->pieces[piece_index];
         if (piece.byte_count > 0) {
-            copy_octets(buffer.bytes + written, piece);
+            copy_octets(octet_buffer_rest(&buffer, written), piece);
             written += piece.byte_count;
         }
     }
@@ -760,7 +765,10 @@ static sxml_status call_insert_before(const sxml_function_call *call, sxml_seque
 
 /* bin:pad-left and bin:pad-right ($value, $count, $octet := 0) (5.5,
    5.6). */
-static sxml_status call_pad(const sxml_function_call *call, bool pads_left,
+/* Which side of the value bin:pad-left and bin:pad-right pad. */
+typedef enum pad_side { SXML_PAD_SIDE_LEFT, SXML_PAD_SIDE_RIGHT } pad_side;
+
+static sxml_status call_pad(const sxml_function_call *call, pad_side side,
                             sxml_sequence *result) {
     *result = sxml_sequence_empty();
     binary_argument value;
@@ -792,25 +800,26 @@ static sxml_status call_pad(const sxml_function_call *call, bool pads_left,
         return status;
     }
     const size_t padding = (size_t)count.value;
+    const bool pads_left = side == SXML_PAD_SIDE_LEFT;
     const size_t value_start = pads_left ? padding : 0;
     const size_t padding_start = pads_left ? 0 : value.octets.byte_count;
     if (value.octets.byte_count > 0) {
-        copy_octets(buffer.bytes + value_start, value.octets);
+        copy_octets(octet_buffer_rest(&buffer, value_start), value.octets);
     }
     if (padding > 0) {
-        fill_octets(buffer.bytes + padding_start,
-                    (octet_fill){.byte_count = padding,
-                                 .octet = (uint8_t)(octet.has_value ? octet.value : 0)});
+        sxml_memory_view padding_octets = octet_buffer_rest(&buffer, padding_start);
+        padding_octets.byte_count = padding;
+        fill_octets(padding_octets, (uint8_t)(octet.has_value ? octet.value : 0));
     }
     return finish_buffer(call, &buffer, result);
 }
 
 static sxml_status call_pad_left(const sxml_function_call *call, sxml_sequence *result) {
-    return call_pad(call, true, result);
+    return call_pad(call, SXML_PAD_SIDE_LEFT, result);
 }
 
 static sxml_status call_pad_right(const sxml_function_call *call, sxml_sequence *result) {
-    return call_pad(call, false, result);
+    return call_pad(call, SXML_PAD_SIDE_RIGHT, result);
 }
 
 /* bin:find($value, $offset, $search) as xs:integer? (5.7). */
@@ -1059,7 +1068,7 @@ static sxml_status call_encode_string(const sxml_function_call *call, sxml_seque
             } else if (pass_number == 0) {
                 total += encoded.byte_count;
             } else {
-                copy_octets(buffer.bytes + written,
+                copy_octets(octet_buffer_rest(&buffer, written),
                             (sxml_byte_view){.bytes = encoded.bytes, .byte_count = encoded.byte_count});
                 written += encoded.byte_count;
             }
@@ -1074,23 +1083,31 @@ static sxml_status call_encode_string(const sxml_function_call *call, sxml_seque
 
 /* ------------------------------------------------- Packing and unpacking */
 
-/* Whether $order (an enum, default-on-empty) is least-significant-first
-   (7.1.1); coercion to the enum type admits only its six values. */
-static sxml_status read_is_little_endian(const sxml_function_call *call, size_t argument_index,
-                                         bool *is_little_endian) {
-    string_argument order;
-    const sxml_status status = read_string(call, argument_index, &order);
-    const sxml_byte_view text = order.string.utf8;
-    *is_little_endian = status == SXML_STATUS_OK && order.has_value &&
-                        (sxml_byte_view_equals(text, SXML_BYTE_VIEW_FROM_LITERAL("LE")) ||
-                         sxml_byte_view_equals(text, SXML_BYTE_VIEW_FROM_LITERAL("little-endian")) ||
-                         sxml_byte_view_equals(
-                             text, SXML_BYTE_VIEW_FROM_LITERAL("least-significant-first")));
+/* The octet order $order (an enum, default-on-empty) names, where
+   least-significant-first is little-endian (7.1.1); coercion to the enum type admits only its six values. */
+typedef enum octet_order {
+    SXML_OCTET_ORDER_BIG_ENDIAN,
+    SXML_OCTET_ORDER_LITTLE_ENDIAN
+} octet_order;
+
+static sxml_status read_octet_order(const sxml_function_call *call, size_t argument_index,
+                                    octet_order *order) {
+    string_argument order_text;
+    const sxml_status status = read_string(call, argument_index, &order_text);
+    const sxml_byte_view text = order_text.string.utf8;
+    const bool is_little_endian =
+        status == SXML_STATUS_OK && order_text.has_value &&
+        (sxml_byte_view_equals(text, SXML_BYTE_VIEW_FROM_LITERAL("LE")) ||
+         sxml_byte_view_equals(text, SXML_BYTE_VIEW_FROM_LITERAL("little-endian")) ||
+         sxml_byte_view_equals(text, SXML_BYTE_VIEW_FROM_LITERAL("least-significant-first")));
+    *order = is_little_endian ? SXML_OCTET_ORDER_LITTLE_ENDIAN : SXML_OCTET_ORDER_BIG_ENDIAN;
     return status;
 }
 
 /* Reverses octets in place. */
-static void reverse_octets(uint8_t *bytes, size_t byte_count) {
+static void reverse_octets(sxml_memory_view octets) {
+    uint8_t *bytes = octets.bytes;
+    const size_t byte_count = octets.byte_count;
     for (size_t low_index = 0; byte_count > 1 && low_index < byte_count / 2; low_index += 1) {
         const uint8_t kept = bytes[low_index];
         bytes[low_index] = bytes[byte_count - 1 - low_index];
@@ -1114,7 +1131,7 @@ static sxml_status make_packed(const sxml_function_call *call, packed_bits packe
             (uint8_t)(packed.bits >> (8U * (packed.byte_count - 1U - octet_index)));
     }
     if (packed.is_little_endian) {
-        reverse_octets(octets, packed.byte_count);
+        reverse_octets((sxml_memory_view){.bytes = octets, .byte_count = packed.byte_count});
     }
     return make_binary(call, (sxml_byte_view){.bytes = octets, .byte_count = packed.byte_count},
                        result);
@@ -1124,14 +1141,14 @@ static sxml_status make_packed(const sxml_function_call *call, packed_bits packe
    the quiet NaN 0x7FF8000000000000 (7.1.3). */
 static sxml_status call_pack_double(const sxml_function_call *call, sxml_sequence *result) {
     sxml_optional_item value;
-    bool is_little_endian = false;
+    octet_order order = SXML_OCTET_ORDER_BIG_ENDIAN;
     sxml_status status = sxml_function_library_read_optional_item(call, 0, &value);
     sxml_atomic_datum datum;
     if (status == SXML_STATUS_OK) {
         status = sxml_atomic_item_get_datum(value.item, &datum);
     }
     if (status == SXML_STATUS_OK) {
-        status = read_is_little_endian(call, 1, &is_little_endian);
+        status = read_octet_order(call, 1, &order);
     }
     if (status != SXML_STATUS_OK) {
         return status;
@@ -1142,7 +1159,10 @@ static sxml_status call_pack_double(const sxml_function_call *call, sxml_sequenc
         memcpy(&bits, &number, sizeof(bits));
     }
     return make_packed(
-        call, (packed_bits){.bits = bits, .byte_count = 8, .is_little_endian = is_little_endian},
+        call,
+        (packed_bits){.bits = bits,
+                      .byte_count = 8,
+                      .is_little_endian = order == SXML_OCTET_ORDER_LITTLE_ENDIAN},
         result);
 }
 
@@ -1150,14 +1170,14 @@ static sxml_status call_pack_double(const sxml_function_call *call, sxml_sequenc
    0x7FC00000. */
 static sxml_status call_pack_float(const sxml_function_call *call, sxml_sequence *result) {
     sxml_optional_item value;
-    bool is_little_endian = false;
+    octet_order order = SXML_OCTET_ORDER_BIG_ENDIAN;
     sxml_status status = sxml_function_library_read_optional_item(call, 0, &value);
     sxml_atomic_datum datum;
     if (status == SXML_STATUS_OK) {
         status = sxml_atomic_item_get_datum(value.item, &datum);
     }
     if (status == SXML_STATUS_OK) {
-        status = read_is_little_endian(call, 1, &is_little_endian);
+        status = read_octet_order(call, 1, &order);
     }
     if (status != SXML_STATUS_OK) {
         return status;
@@ -1168,7 +1188,10 @@ static sxml_status call_pack_float(const sxml_function_call *call, sxml_sequence
         memcpy(&bits, &number, sizeof(bits));
     }
     return make_packed(
-        call, (packed_bits){.bits = bits, .byte_count = 4, .is_little_endian = is_little_endian},
+        call,
+        (packed_bits){.bits = bits,
+                      .byte_count = 4,
+                      .is_little_endian = order == SXML_OCTET_ORDER_LITTLE_ENDIAN},
         result);
 }
 
@@ -1274,13 +1297,13 @@ static sxml_status pack_decimal(const sxml_function_call *call, sxml_byte_view d
 static sxml_status call_pack_integer(const sxml_function_call *call, sxml_sequence *result) {
     integer_argument value;
     integer_argument size;
-    bool is_little_endian = false;
+    octet_order order = SXML_OCTET_ORDER_BIG_ENDIAN;
     sxml_status status = read_integer(call, 0, &value);
     if (status == SXML_STATUS_OK) {
         status = read_integer(call, 1, &size);
     }
     if (status == SXML_STATUS_OK) {
-        status = read_is_little_endian(call, 2, &is_little_endian);
+        status = read_octet_order(call, 2, &order);
     }
     if (status != SXML_STATUS_OK) {
         return status;
@@ -1315,8 +1338,8 @@ static sxml_status call_pack_integer(const sxml_function_call *call, sxml_sequen
     } else {
         status = pack_decimal(call, value.decimal_text, &buffer);
     }
-    if (status == SXML_STATUS_OK && is_little_endian) {
-        reverse_octets(buffer.bytes, buffer.byte_count);
+    if (status == SXML_STATUS_OK && order == SXML_OCTET_ORDER_LITTLE_ENDIAN) {
+        reverse_octets(octet_buffer_rest(&buffer, 0));
     }
     if (status != SXML_STATUS_OK) {
         octet_buffer_release(&buffer);
@@ -1343,13 +1366,13 @@ static sxml_status read_unpacking(const sxml_function_call *call, unpacking_requ
     binary_argument value;
     span_request span_arguments = {
         .size = {.has_value = true, .is_inline = true, .value = (int64_t)request.byte_count}};
-    bool is_little_endian = false;
+    octet_order order = SXML_OCTET_ORDER_BIG_ENDIAN;
     sxml_status status = read_binary(call, 0, &value);
     if (status == SXML_STATUS_OK) {
         status = read_integer(call, 1, &span_arguments.offset);
     }
     if (status == SXML_STATUS_OK) {
-        status = read_is_little_endian(call, request.order_argument, &is_little_endian);
+        status = read_octet_order(call, request.order_argument, &order);
     }
     if (status != SXML_STATUS_OK) {
         return status;
@@ -1362,9 +1385,11 @@ static sxml_status read_unpacking(const sxml_function_call *call, unpacking_requ
     }
     memset(selected->octets, 0, sizeof(selected->octets));
     selected->byte_count = span.byte_count;
-    copy_octets(selected->octets, span_octets(value.octets, span));
-    if (is_little_endian) {
-        reverse_octets(selected->octets, selected->byte_count);
+    copy_octets((sxml_memory_view){.bytes = selected->octets, .byte_count = sizeof(selected->octets)},
+                span_octets(value.octets, span));
+    if (order == SXML_OCTET_ORDER_LITTLE_ENDIAN) {
+        reverse_octets(
+            (sxml_memory_view){.bytes = selected->octets, .byte_count = selected->byte_count});
     }
     return SXML_STATUS_OK;
 }
@@ -1502,11 +1527,18 @@ static sxml_status make_large_integer(const sxml_function_call *call, magnitude 
 
 /* bin:unpack-integer and bin:unpack-unsigned-integer ($value, $offset,
    $size, $order) as xs:integer (7.7, 7.8). */
-static sxml_status call_unpack(const sxml_function_call *call, bool is_signed,
+/* Whether bin:unpack-integer or bin:unpack-unsigned-integer reads the
+   octets. */
+typedef enum integer_signedness {
+    SXML_INTEGER_SIGNEDNESS_SIGNED,
+    SXML_INTEGER_SIGNEDNESS_UNSIGNED
+} integer_signedness;
+
+static sxml_status call_unpack(const sxml_function_call *call, integer_signedness signedness,
                                sxml_sequence *result) {
     binary_argument value;
     span_request request = {.value_byte_count = 0};
-    bool is_little_endian = false;
+    octet_order order = SXML_OCTET_ORDER_BIG_ENDIAN;
     sxml_status status = read_binary(call, 0, &value);
     if (status == SXML_STATUS_OK) {
         status = read_integer(call, 1, &request.offset);
@@ -1515,7 +1547,7 @@ static sxml_status call_unpack(const sxml_function_call *call, bool is_signed,
         status = read_integer(call, 2, &request.size);
     }
     if (status == SXML_STATUS_OK) {
-        status = read_is_little_endian(call, 3, &is_little_endian);
+        status = read_octet_order(call, 3, &order);
     }
     if (status != SXML_STATUS_OK) {
         return status;
@@ -1535,12 +1567,12 @@ static sxml_status call_unpack(const sxml_function_call *call, bool is_signed,
         return status;
     }
     if (span.byte_count > 0) {
-        copy_octets(octets.bytes, span_octets(value.octets, span));
+        copy_octets(octet_buffer_rest(&octets, 0), span_octets(value.octets, span));
     }
-    if (is_little_endian) {
-        reverse_octets(octets.bytes, octets.byte_count);
+    if (order == SXML_OCTET_ORDER_LITTLE_ENDIAN) {
+        reverse_octets(octet_buffer_rest(&octets, 0));
     }
-    const bool is_negative = is_signed && octets.byte_count > 0 && (octets.bytes[0] & 0x80U) != 0;
+    const bool is_negative = signedness == SXML_INTEGER_SIGNEDNESS_SIGNED && octets.byte_count > 0 && (octets.bytes[0] & 0x80U) != 0;
     if (is_negative) {
         /* The magnitude of a negative value: invert and add one. */
         unsigned carry = 1;
@@ -1578,12 +1610,12 @@ static sxml_status call_unpack(const sxml_function_call *call, bool is_signed,
 }
 
 static sxml_status call_unpack_integer(const sxml_function_call *call, sxml_sequence *result) {
-    return call_unpack(call, true, result);
+    return call_unpack(call, SXML_INTEGER_SIGNEDNESS_SIGNED, result);
 }
 
 static sxml_status call_unpack_unsigned_integer(const sxml_function_call *call,
                                                 sxml_sequence *result) {
-    return call_unpack(call, false, result);
+    return call_unpack(call, SXML_INTEGER_SIGNEDNESS_UNSIGNED, result);
 }
 
 /* ---------------------------------------------------- Bitwise operations */
@@ -1755,7 +1787,7 @@ static sxml_status call_shift(const sxml_function_call *call, sxml_sequence *res
             }
         }
     } else if (distance == 0 && octets.byte_count > 0) {
-        copy_octets(buffer.bytes, octets);
+        copy_octets(octet_buffer_rest(&buffer, 0), octets);
     }
     return finish_buffer(call, &buffer, result);
 }

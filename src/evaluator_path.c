@@ -184,9 +184,9 @@ static bool classify_numeric_sort_keys(const sxml_numeric_key_sort_request *requ
             }
         }
     } else {
-        for (size_t row = 1; row < request->item_count; ++row) {
+        for (size_t row_index = 1; row_index < request->item_count; ++row_index) {
             for (size_t column = 0; column < columns; ++column) {
-                const sxml_item item = request->keys[row * columns + column].content;
+                const sxml_item item = request->keys[row_index * columns + column].content;
                 const uint64_t bit = UINT64_C(1) << column;
                 if ((kinds->decimal & bit) != 0) {
                     /* Decimal key extraction checks type and scale together. */
@@ -204,7 +204,8 @@ static bool classify_numeric_sort_keys(const sxml_numeric_key_sort_request *requ
 
 sxml_status sxml_evaluator_sort_numeric_keys(sxml_dynamic_context *context,
                                             const sxml_numeric_key_sort_request *request,
-                                            bool *handled) {
+                                            sxml_numeric_key_sort_outcome *outcome) {
+    bool *handled = &outcome->is_sorted;
     *handled = false;
     const size_t rows = request->item_count;
     const size_t columns = request->key_count;
@@ -240,8 +241,8 @@ sxml_status sxml_evaluator_sort_numeric_keys(sxml_dynamic_context *context,
             const bool is_decimal = (kinds.decimal & bit) != 0;
             int64_t minimum = INT64_MAX;
             int64_t maximum = INT64_MIN;
-            for (size_t row = 0; row < rows; ++row) {
-                const sxml_item item = request->keys[row * columns + column].content;
+            for (size_t row_index = 0; row_index < rows; ++row_index) {
+                const sxml_item item = request->keys[row_index * columns + column].content;
                 int64_t key;
                 if (is_decimal) {
                     if (!sxml_decimal_read_sort_key(sxml_atomic_item_get_decimal(item), &key)) {
@@ -251,18 +252,18 @@ sxml_status sxml_evaluator_sort_numeric_keys(sxml_dynamic_context *context,
                 } else {
                     key = is_float ? binary_float_sort_key(item) : item.payload.integer;
                 }
-                keys[row] = key;
+                keys[row_index] = key;
                 minimum = key < minimum ? key : minimum;
                 maximum = key > maximum ? key : maximum;
             }
             if (*handled) {
                 const bool descending = (request->descending_columns & bit) != 0;
-                sxml_sort_integer_indices(request->indices, scratch, rows, keys, minimum, maximum, descending);
+                sxml_sort_integer_indices(&(sxml_index_sort_span){.indices = request->indices, .scratch = scratch, .count = rows, .keys = keys}, (sxml_sort_key_range){.minimum = minimum, .maximum = maximum}, descending ? SXML_SORT_DESCENDING : SXML_SORT_ASCENDING);
             } else if (remaining != columns) {
                 /* A lower-priority key already reordered the indices.
                    Restore input order before the stable fallback. */
-                for (size_t row = 0; row < rows; ++row) {
-                    request->indices[row] = row;
+                for (size_t row_index = 0; row_index < rows; ++row_index) {
+                    request->indices[row_index] = row_index;
                 }
             }
         }
@@ -469,7 +470,9 @@ static sxml_status sxml_test_described_node(const sxml_item_heap *item_heap,
 sxml_status sxml_evaluator_test_node(const sxml_item_heap *item_heap,
                                      const sxml_node_test_request *request,
                                      sxml_type_match *match) {
-    if (sxml_arena_test_simple_node(request->node, request->node_test, &match->is_match)) {
+    const sxml_arena_answer simple = sxml_arena_test_simple_node(request->node, request->node_test);
+    if (simple != SXML_ARENA_ANSWER_UNDECIDED) {
+        match->is_match = simple == SXML_ARENA_ANSWER_YES;
         return SXML_STATUS_OK;
     }
     sxml_node_description description;
@@ -856,11 +859,18 @@ static bool named_descendant_step(const sxml_step_output *output, sxml_node_refe
 
 /* Ordered roots in one arena identify disjoint or nested preorder
    intervals. A covered root contributes no new descendant in the union. */
+typedef struct descendant_interval_walk {
+    const sxml_step_request *request;
+    sxml_name_identifier name;
+    sxml_stored_node_span origins;
+} descendant_interval_walk;
+
 static sxml_status collect_descendant_intervals(sxml_dynamic_context *context,
-                                                 const sxml_step_request *request,
-                                                 sxml_name_identifier name,
-                                                 sxml_stored_node_span origins,
+                                                 const descendant_interval_walk *walk,
                                                  sxml_sequence *result) {
+    const sxml_step_request *request = walk->request;
+    const sxml_name_identifier name = walk->name;
+    const sxml_stored_node_span origins = walk->origins;
     sxml_node_number_list list = {0};
     sxml_status status = SXML_STATUS_OK;
     uint32_t covered = 0;
@@ -870,8 +880,7 @@ static sxml_status collect_descendant_intervals(sxml_dynamic_context *context,
             continue;
         }
         const sxml_node_reference origin = {.tree = origins.tree, .node_index = {.index = root}};
-        sxml_named_descendant_cursor cursor = sxml_arena_named_descendants_start(
-            origin, name, request->axis == SXML_AXIS_DESCENDANT_OR_SELF);
+        sxml_named_descendant_cursor cursor = sxml_arena_named_descendants_start(origin, (sxml_named_axis_step){.axis = request->axis, .name = name});
         covered = cursor.last;
         const bool only_interval = index == 0 && origins.numbers[origins.count - 1] <= covered;
         const uint64_t limit = request->maximum_node_count;
@@ -915,8 +924,17 @@ static sxml_status collect_descendant_intervals(sxml_dynamic_context *context,
 /* Batch an entire axis step over a single XML node or a span of stored
    nodes. Appending children of nested origins can yield an unordered
    span, which the ordinary DOCUMENT_ORDER operation will normalize. */
-static sxml_status try_stored_axis_step(sxml_dynamic_context *context, const sxml_step_request *request,
-                                       const sxml_step_test *test, bool *handled, sxml_sequence *result) {
+typedef struct stored_axis_step {
+    const sxml_step_request *request;
+    const sxml_step_test *test;
+} stored_axis_step;
+
+static sxml_status try_stored_axis_step(sxml_dynamic_context *context, const stored_axis_step *step,
+                                       sxml_fast_path_result *outcome) {
+    const sxml_step_request *request = step->request;
+    const sxml_step_test *test = step->test;
+    sxml_sequence *result = outcome->sequence;
+    bool *handled = &outcome->is_handled;
     *handled = false;
     const sxml_axis axis = request->axis;
     const bool is_descendant = axis == SXML_AXIS_DESCENDANT || axis == SXML_AXIS_DESCENDANT_OR_SELF;
@@ -946,7 +964,8 @@ static sxml_status try_stored_axis_step(sxml_dynamic_context *context, const sxm
             return SXML_STATUS_OK;
         }
         *handled = true;
-        return collect_descendant_intervals(context, request, name, origins, result);
+        return collect_descendant_intervals(context,
+            &(descendant_interval_walk){.request = request, .name = name, .origins = origins}, result);
     }
     if (axis == SXML_AXIS_CHILD && origins.count == 1) {
         const sxml_node_reference origin = {.tree = origins.tree, .node_index = {.index = origins.numbers[0]}};
@@ -974,7 +993,7 @@ static sxml_status try_stored_axis_step(sxml_dynamic_context *context, const sxm
     for (size_t index = 0; index < origins.count && status == SXML_STATUS_OK; index += 1) {
         const sxml_node_reference origin = {.tree = origins.tree, .node_index = {.index = origins.numbers[index]}};
         sxml_named_axis_cursor cursor;
-        sxml_arena_named_axis_start(origin, axis, name, &cursor);
+        sxml_arena_named_axis_start(origin, (sxml_named_axis_step){.axis = axis, .name = name}, &cursor);
         sxml_node_reference node;
         for (uint64_t count = 0; status == SXML_STATUS_OK && (limit == 0 || count < limit) &&
                                 sxml_arena_named_axis_next(&cursor, &node); count += 1) {
@@ -1004,7 +1023,7 @@ static sxml_status named_descendant_nodes(const sxml_step_output *output, sxml_n
                                           sxml_axis axis) {
     const sxml_name_identifier name = output->test->node_test.name_test.expanded_name;
     sxml_named_descendant_cursor cursor =
-        sxml_arena_named_descendants_start(origin, name, axis == SXML_AXIS_DESCENDANT_OR_SELF);
+        sxml_arena_named_descendants_start(origin, (sxml_named_axis_step){.axis = axis, .name = name});
     const uint64_t limit = output->maximum_node_count;
     sxml_node_number_view matches;
     sxml_status status = SXML_STATUS_OK;
@@ -1486,16 +1505,37 @@ static bool node_number_is_before(const void *state, sxml_sort_pair pair) {
     return *(const uint32_t *)pair.first < *(const uint32_t *)pair.second;
 }
 
-static bool index_string_matches(sxml_dynamic_context *context, sxml_arena_attribute_lookup lookup,
-                                 const sxml_byte_view *probes, size_t capacity,
-                                 sxml_node_number_list *matches, uint64_t budget,
-                                 uint64_t *examined, sxml_status *status) {
+/* The attribute index search for every probe of a probe table. */
+typedef struct attribute_index_search {
+    sxml_arena_attribute_lookup lookup;
+    /* The probe table: capacity slots, an empty slot has NULL bytes. */
+    const sxml_byte_view *probes;
+    size_t capacity;
+    uint64_t budget;
+} attribute_index_search;
+
+/* What the search found and how far it got; the caller's locals. */
+typedef struct attribute_index_progress {
+    sxml_node_number_list *matches;
+    uint64_t *examined;
+    sxml_status *status;
+} attribute_index_progress;
+
+static bool index_string_matches(sxml_dynamic_context *context, const attribute_index_search *search,
+                                 attribute_index_progress progress) {
+    sxml_arena_attribute_lookup lookup = search->lookup;
+    const sxml_byte_view *probes = search->probes;
+    const size_t capacity = search->capacity;
+    const uint64_t budget = search->budget;
+    sxml_node_number_list *matches = progress.matches;
+    uint64_t *examined = progress.examined;
+    sxml_status *status = progress.status;
     bool found_index = false;
-    for (size_t i = 0; i < capacity; ++i) {
-        if (probes[i].bytes == NULL) {
+    for (size_t probe_index = 0; probe_index < capacity; ++probe_index) {
+        if (probes[probe_index].bytes == NULL) {
             continue;
         }
-        lookup.value = probes[i];
+        lookup.value = probes[probe_index];
         lookup.only_if_built = found_index;
         sxml_arena_attribute_matches candidates;
         if (!sxml_arena_tree_lookup_attribute(&lookup, &candidates)) {
@@ -1523,9 +1563,11 @@ static bool index_string_matches(sxml_dynamic_context *context, sxml_arena_attri
 }
 
 sxml_status sxml_evaluator_match_attribute_strings(
-    sxml_dynamic_context *context, const sxml_arena_attribute_lookup *scan,
-    sxml_sequence probes, bool *handled, sxml_sequence *result) {
-    *handled = false;
+    sxml_dynamic_context *context, const sxml_attribute_string_match *match,
+    sxml_fast_path_result *result) {
+    const sxml_arena_attribute_lookup *scan = match->scan;
+    const sxml_sequence probes = match->probes;
+    result->is_handled = false;
     uint64_t count;
     uint64_t budget;
     if (!sxml_sequence_read_stored_count(probes, &count) || count < 2 || count > 4096 ||
@@ -1548,17 +1590,18 @@ sxml_status sxml_evaluator_match_attribute_strings(
     sxml_node_number_list matches = {0};
     uint64_t examined = count;
     sxml_status status = SXML_STATUS_OK;
-    const bool indexed = supported && index_string_matches(context, *scan, table, capacity,
-        &matches, budget, &examined, &status);
+    const bool indexed = supported && index_string_matches(context,
+        &(attribute_index_search){.lookup = *scan, .probes = table, .capacity = capacity, .budget = budget},
+        (attribute_index_progress){.matches = &matches, .examined = &examined, .status = &status});
     if (!indexed && supported) {
         matches.count = 0;
         examined = count;
         sxml_named_axis_cursor cursor;
-        sxml_arena_named_axis_start(scan->parent, SXML_AXIS_CHILD, scan->element_name, &cursor);
+        sxml_arena_named_axis_start(scan->parent, (sxml_named_axis_step){.axis = SXML_AXIS_CHILD, .name = scan->element_name}, &cursor);
         uint32_t hint = 0;
         sxml_stored_child_attribute key;
         while (supported && status == SXML_STATUS_OK && examined <= budget &&
-               sxml_arena_next_child_attribute(&cursor, scan->attribute_name, &hint, budget, &examined, &key)) {
+               sxml_arena_next_child_attribute(&cursor, &(sxml_child_attribute_scan){.attribute = {.name = scan->attribute_name, .offset_hint = &hint}, .budget = budget, .examined = &examined}, &key)) {
             supported = key.is_untyped;
             if (supported && attribute_probe_slot(table, capacity - 1, key.text)->bytes != NULL) {
                 status = node_number_list_append(context->allocator, &matches, key.row);
@@ -1570,10 +1613,10 @@ sxml_status sxml_evaluator_match_attribute_strings(
         status = sxml_sequence_make_stored_node_vector(context->item_heap,
             (sxml_stored_node_span){.tree = scan->parent.tree, .numbers = node_number_list_data(&matches),
                 .count = matches.count, .common_name = scan->element_name, .common_kind = SXML_NODE_KIND_ELEMENT,
-                .is_document_ordered = true}, result);
+                .is_document_ordered = true}, result->sequence);
         if (status == SXML_STATUS_OK) {
             status = sxml_dynamic_context_charge_steps(context, examined);
-            *handled = true;
+            result->is_handled = true;
         }
     }
     node_number_list_finalize(context->allocator, &matches);
@@ -1658,9 +1701,9 @@ static bool sxml_cached_path_matches(const sxml_cached_path *entry,
         memcmp(entry->step_cost, path->step_cost, sizeof(entry->step_cost)) != 0) {
         return false;
     }
-    for (size_t step = 0; step < path->count; step += 1) {
-        if (entry->steps[step].axis != path->steps[step].axis ||
-            entry->steps[step].name.index != path->steps[step].name.index) {
+    for (size_t step_index = 0; step_index < path->count; step_index += 1) {
+        if (entry->steps[step_index].axis != path->steps[step_index].axis ||
+            entry->steps[step_index].name.index != path->steps[step_index].name.index) {
             return false;
         }
     }
@@ -1675,8 +1718,16 @@ static void sxml_cached_path_init(sxml_cached_path *entry, const sxml_forward_pa
     memcpy(entry->step_cost, path->step_cost, sizeof(entry->step_cost));
 }
 
+/* A path's result and the steps it cost, kept for the next run. */
+typedef struct sxml_path_result_record {
+    sxml_node_number_view result;
+    uint64_t step_count;
+} sxml_path_result_record;
+
 static void sxml_large_path_record(sxml_node_reference root, const sxml_forward_path *path,
-                                   sxml_node_number_view result, uint64_t step_count) {
+                                   sxml_path_result_record record) {
+    const sxml_node_number_view result = record.result;
+    const uint64_t step_count = record.step_count;
     if (result.count > SXML_LARGE_PATH_MAX_RESULT) {
         return;
     }
@@ -1707,8 +1758,8 @@ uint32_t sxml_evaluator_count_axis_span(const sxml_axis_span_count_request *requ
         request->origins.count != entry->path.result_count) {
         return sxml_arena_count_axis_span(request, examined);
     }
-    for (size_t slot = 0; slot < SXML_LARGE_PATH_COUNT_SLOTS; slot += 1) {
-        const sxml_cached_axis_count *count = &entry->counts[slot];
+    for (size_t slot_index = 0; slot_index < SXML_LARGE_PATH_COUNT_SLOTS; slot_index += 1) {
+        const sxml_cached_axis_count *count = &entry->counts[slot_index];
         if (count->is_present && count->axis == request->axis && count->name.index == request->name.index &&
             count->matches_nodes == request->matches_nodes) {
             *examined = count->examined;
@@ -1729,7 +1780,7 @@ static sxml_path_cache *sxml_path_cache_create(sxml_tree *tree) {
     if (sxml_allocator_allocate(tree->optimization_allocator,
             (sxml_allocation_request){
                 .byte_count = sizeof(sxml_path_cache) +
-                              SXML_PATH_CACHE_SLOTS * capacity * sizeof(uint32_t),
+                              (size_t)SXML_PATH_CACHE_SLOTS * capacity * sizeof(uint32_t),
                 .alignment = alignof(sxml_path_cache)}, &memory) != SXML_STATUS_OK) {
         return NULL;
     }
@@ -1740,9 +1791,11 @@ static sxml_path_cache *sxml_path_cache_create(sxml_tree *tree) {
 }
 
 static void sxml_path_cache_record(sxml_node_reference root, const sxml_forward_path *path,
-                                   sxml_node_number_view result, uint64_t step_count) {
+                                   sxml_path_result_record record) {
+    const sxml_node_number_view result = record.result;
+    const uint64_t step_count = record.step_count;
     if (result.count > SXML_PATH_CACHE_MAX_RESULT) {
-        sxml_large_path_record(root, path, result, step_count);
+        sxml_large_path_record(root, path, record);
         return;
     }
     sxml_path_cache *cache = root.tree->optimizations[SXML_TREE_OPTIMIZATION_PATH_CACHE];
@@ -1778,14 +1831,17 @@ static sxml_sequence sxml_path_reduction_result(sxml_path_reduction reduction, u
 
 /* A fixed-depth stack of forward axes with a vector or scalar consumer. */
 sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
-                                           const sxml_forward_path *path,
-                                           sxml_node_reference root, sxml_sequence *result,
-                                           uint64_t *step_count) {
+                                           const sxml_forward_path_run *run,
+                                           sxml_forward_path_outcome *outcome) {
+    const sxml_forward_path *path = run->path;
+    const sxml_node_reference root = run->root;
+    sxml_sequence *result = &outcome->sequence;
+    uint64_t *step_count = &outcome->step_count;
     if (path->selects_last) {
         sxml_node_reference last;
         const sxml_forward_path_step step = path->steps[0];
         *step_count = path->step_cost[0];
-        *result = sxml_arena_last_named_node(root, step.axis, step.name, &last)
+        *result = sxml_arena_last_named_node(root, (sxml_named_axis_step){.axis = step.axis, .name = step.name}, &last)
             ? sxml_sequence_from_item(sxml_node_item_make(last)) : sxml_sequence_empty();
         return SXML_STATUS_OK;
     }
@@ -1823,7 +1879,7 @@ sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
         return SXML_STATUS_OK;
     }
     sxml_named_axis_cursor walks[SXML_FORWARD_PATH_MAX_STEPS];
-    sxml_arena_named_axis_start(root, path->steps[0].axis, path->steps[0].name, &walks[0]);
+    sxml_arena_named_axis_start(root, (sxml_named_axis_step){.axis = path->steps[0].axis, .name = path->steps[0].name}, &walks[0]);
     sxml_node_number_list list = {0};
     uint64_t examined = 0;
     size_t depth = 0;
@@ -1867,7 +1923,7 @@ sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
                 continue;
             }
             depth += 1;
-            sxml_arena_named_axis_start(node, next.axis, next.name, &walks[depth]);
+            sxml_arena_named_axis_start(node, (sxml_named_axis_step){.axis = next.axis, .name = next.name}, &walks[depth]);
         }
     }
     if (!produces_nodes) {
@@ -1875,8 +1931,8 @@ sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
     } else if (status == SXML_STATUS_OK) {
         const uint32_t *numbers = node_number_list_data(&list);
         if (examined >= SXML_PATH_CACHE_MIN_VISITS) {
-            sxml_path_cache_record(root, path,
-                (sxml_node_number_view){.numbers = numbers, .count = list.count}, *step_count);
+            sxml_path_cache_record(root, path, (sxml_path_result_record){
+                .result = {.numbers = numbers, .count = list.count}, .step_count = *step_count});
         }
         const sxml_large_path *published = root.tree->optimizations[SXML_TREE_OPTIMIZATION_LARGE_PATH];
         const bool uses_published = large == NULL && published != NULL;
@@ -1907,9 +1963,9 @@ sxml_status sxml_evaluator_make_step_value(sxml_dynamic_context *dynamic_context
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    bool handled = false;
-    status = try_stored_axis_step(dynamic_context, request, &test, &handled, result);
-    if (handled || status != SXML_STATUS_OK) {
+    sxml_fast_path_result stored = {.sequence = result};
+    status = try_stored_axis_step(dynamic_context, &(stored_axis_step){.request = request, .test = &test}, &stored);
+    if (stored.is_handled || status != SXML_STATUS_OK) {
         return status;
     }
     test.has_qualified_name_test = request->has_qualified_name_test;
@@ -2121,9 +2177,9 @@ static bool ordered_node_concatenation(sxml_sequence sequence) {
         return false;
     }
     sxml_stored_node_span previous = {0};
-    for (size_t part = 0; part < concatenation.count; ++part) {
+    for (size_t part_index = 0; part_index < concatenation.count; ++part_index) {
         sxml_stored_node_span current;
-        if (!sxml_sequence_read_stored_node_span(concatenation.parts[part].sequence, &current) ||
+        if (!sxml_sequence_read_stored_node_span(concatenation.parts[part_index].sequence, &current) ||
             !current.is_document_ordered ||
             (previous.tree != NULL && (previous.tree != current.tree ||
              previous.numbers[previous.count - 1] >= current.numbers[0]))) {
@@ -2232,35 +2288,35 @@ static sxml_status append_packed_set_merge(sxml_allocator allocator, const sxml_
     const sxml_stored_node_span right = merge->right;
     const bool is_union = merge->operation == SXML_NODE_SET_OPERATOR_UNION;
     const bool is_difference = merge->operation == SXML_NODE_SET_OPERATOR_EXCEPT;
-    size_t i = 0;
-    size_t j = 0;
+    size_t left_position = 0;
+    size_t right_position = 0;
     sxml_status status = SXML_STATUS_OK;
-    while (status == SXML_STATUS_OK && i < left.count && j < right.count) {
-        const uint32_t a = left.numbers[i];
-        const uint32_t b = right.numbers[j];
-        if (a == b) {
+    while (status == SXML_STATUS_OK && left_position < left.count && right_position < right.count) {
+        const uint32_t left_number = left.numbers[left_position];
+        const uint32_t right_number = right.numbers[right_position];
+        if (left_number == right_number) {
             if (!is_difference) {
-                status = node_number_list_append(allocator, list, a);
+                status = node_number_list_append(allocator, list, left_number);
             }
-            ++i;
-            ++j;
-        } else if (a < b) {
+            ++left_position;
+            ++right_position;
+        } else if (left_number < right_number) {
             if (is_union || is_difference) {
-                status = node_number_list_append(allocator, list, a);
+                status = node_number_list_append(allocator, list, left_number);
             }
-            ++i;
+            ++left_position;
         } else {
             if (is_union) {
-                status = node_number_list_append(allocator, list, b);
+                status = node_number_list_append(allocator, list, right_number);
             }
-            ++j;
+            ++right_position;
         }
     }
-    while (status == SXML_STATUS_OK && (is_union || is_difference) && i < left.count) {
-        status = node_number_list_append(allocator, list, left.numbers[i++]);
+    while (status == SXML_STATUS_OK && (is_union || is_difference) && left_position < left.count) {
+        status = node_number_list_append(allocator, list, left.numbers[left_position++]);
     }
-    while (status == SXML_STATUS_OK && is_union && j < right.count) {
-        status = node_number_list_append(allocator, list, right.numbers[j++]);
+    while (status == SXML_STATUS_OK && is_union && right_position < right.count) {
+        status = node_number_list_append(allocator, list, right.numbers[right_position++]);
     }
     return status;
 }
@@ -2298,8 +2354,8 @@ static sxml_status append_packed_set_probes(sxml_allocator allocator, const sxml
     const sxml_stored_node_span search = probe_left ? merge->right : merge->left;
     size_t position = 0;
     sxml_status status = SXML_STATUS_OK;
-    for (size_t i = 0; status == SXML_STATUS_OK && i < probes.count; ++i) {
-        const uint32_t number = probes.numbers[i];
+    for (size_t probe_index = 0; status == SXML_STATUS_OK && probe_index < probes.count; ++probe_index) {
+        const uint32_t number = probes.numbers[probe_index];
         position = seek_packed_node(&search, position, number);
         const bool found = position < search.count && search.numbers[position] == number;
         if (found == keep_matches) {
@@ -2382,8 +2438,8 @@ static bool read_node_set_intervals(sxml_sequence sequence, sxml_node_set_interv
     if (concatenation.count > SXML_SHARED_NODE_SET_MAXIMUM_PARTS) {
         return false;
     }
-    for (size_t part = 0; part < concatenation.count; ++part) {
-        if (!read_node_set_interval(concatenation.parts[part].sequence, set)) {
+    for (size_t part_index = 0; part_index < concatenation.count; ++part_index) {
+        if (!read_node_set_interval(concatenation.parts[part_index].sequence, set)) {
             return false;
         }
     }
@@ -2432,8 +2488,8 @@ static sxml_status merge_node_set_intervals(sxml_item_heap *heap, const sxml_sha
         status = sxml_sequence_concatenate(heap,
             (sxml_sequence_view){.sequences = parts, .sequence_count = count}, result);
     }
-    for (size_t part = 0; part < count; ++part) {
-        sxml_sequence_release(parts[part]);
+    for (size_t part_index = 0; part_index < count; ++part_index) {
+        sxml_sequence_release(parts[part_index]);
     }
     return status;
 }

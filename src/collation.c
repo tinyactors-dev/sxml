@@ -1115,22 +1115,39 @@ typedef struct sxml_critical_factorization {
     size_t period;
 } sxml_critical_factorization;
 
-/* A reversed view lets the same search find the last match. */
-static inline uint8_t search_byte(sxml_byte_view text, size_t index, bool reverse) {
-    return text.bytes[reverse ? text.byte_count - index - 1 : index];
+/* Which way the search reads its bytes: a reversed view lets the same
+   search find the last match. */
+typedef enum search_direction {
+    SXML_SEARCH_DIRECTION_FORWARD,
+    SXML_SEARCH_DIRECTION_BACKWARD
+} search_direction;
+
+typedef struct directed_bytes {
+    sxml_byte_view text;
+    search_direction direction;
+} directed_bytes;
+
+static inline uint8_t search_byte(directed_bytes bytes, size_t index) {
+    const sxml_byte_view text = bytes.text;
+    return text.bytes[bytes.direction == SXML_SEARCH_DIRECTION_BACKWARD
+                          ? text.byte_count - index - 1
+                          : index];
 }
+
+/* The lexicographic order a maximal suffix is maximal in. */
+typedef enum suffix_order { SXML_SUFFIX_ORDER_NATURAL, SXML_SUFFIX_ORDER_INVERTED } suffix_order;
 
 /* Find the maximal suffix in one of the two lexicographic orders.
    split is its starting index, one past the last byte on the left. */
-static sxml_critical_factorization maximal_suffix(sxml_byte_view needle,
-                                                   bool reverse, bool invert_order) {
+static sxml_critical_factorization maximal_suffix(directed_bytes needle, suffix_order order) {
+    const bool invert_order = order == SXML_SUFFIX_ORDER_INVERTED;
     size_t split = 0;
     size_t candidate = 0;
     size_t compared = 1;
     size_t period = 1;
-    while (compared < needle.byte_count - candidate) {
-        const uint8_t first = search_byte(needle, split + compared - 1, reverse);
-        const uint8_t second = search_byte(needle, candidate + compared, reverse);
+    while (compared < needle.text.byte_count - candidate) {
+        const uint8_t first = search_byte(needle, split + compared - 1);
+        const uint8_t second = search_byte(needle, candidate + compared);
         if (first == second) {
             if (compared < period) {
                 compared += 1;
@@ -1155,17 +1172,25 @@ static sxml_critical_factorization maximal_suffix(sxml_byte_view needle,
 /* Crochemore and Perrin's Two-Way search. The right half rules out a
    run of alignments. For a periodic needle, remember the matching
    prefix that survives a shift so it is not compared again. */
-static bool find_two_way(sxml_byte_view input, sxml_byte_view needle, bool reverse,
-                          size_t *match_offset) {
-    sxml_critical_factorization cut = maximal_suffix(needle, reverse, false);
-    const sxml_critical_factorization other = maximal_suffix(needle, reverse, true);
+typedef struct two_way_search {
+    sxml_byte_view input;
+    sxml_byte_view needle;
+    search_direction direction;
+} two_way_search;
+
+static bool find_two_way(const two_way_search *search, size_t *match_offset) {
+    const directed_bytes input = {.text = search->input, .direction = search->direction};
+    const directed_bytes needle = {.text = search->needle, .direction = search->direction};
+    const bool reverse = search->direction == SXML_SEARCH_DIRECTION_BACKWARD;
+    sxml_critical_factorization cut = maximal_suffix(needle, SXML_SUFFIX_ORDER_NATURAL);
+    const sxml_critical_factorization other = maximal_suffix(needle, SXML_SUFFIX_ORDER_INVERTED);
     if (other.split > cut.split) {
         cut = other;
     }
-    const size_t length = needle.byte_count;
+    const size_t length = needle.text.byte_count;
     size_t seen = 0;
     while (seen < cut.split && seen < length - cut.period &&
-           search_byte(needle, seen, reverse) == search_byte(needle, seen + cut.period, reverse)) {
+           search_byte(needle, seen) == search_byte(needle, seen + cut.period)) {
         seen += 1;
     }
     size_t period = cut.period;
@@ -1175,13 +1200,13 @@ static bool find_two_way(sxml_byte_view input, sxml_byte_view needle, bool rever
         period = cut.split > right ? cut.split : right + 1;
         shared = 0;
     }
-    const size_t last = input.byte_count - length;
+    const size_t last = input.text.byte_count - length;
     size_t remembered = 0;
     size_t offset = 0;
     while (offset <= last) {
         size_t right = remembered > cut.split ? remembered : cut.split;
-        while (right < length && search_byte(needle, right, reverse) ==
-                                 search_byte(input, offset + right, reverse)) {
+        while (right < length && search_byte(needle, right) ==
+                                 search_byte(input, offset + right)) {
             right += 1;
         }
         if (right < length) {
@@ -1190,8 +1215,8 @@ static bool find_two_way(sxml_byte_view input, sxml_byte_view needle, bool rever
             continue;
         }
         size_t left = cut.split;
-        while (left > remembered && search_byte(needle, left - 1, reverse) ==
-                                    search_byte(input, offset + left - 1, reverse)) {
+        while (left > remembered && search_byte(needle, left - 1) ==
+                                    search_byte(input, offset + left - 1)) {
             left -= 1;
         }
         if (left <= remembered) {
@@ -1232,7 +1257,12 @@ static sxml_collation_match find_bytes(const sxml_collation_match_request *reque
         const size_t edge = is_from_end ? last : first;
         match.byte_offset = edge;
         if (memcmp(input.bytes + edge, search.bytes, search.byte_count) == 0 ||
-            find_two_way(input, search, is_from_end, &match.byte_offset)) {
+            find_two_way(&(two_way_search){.input = input,
+                                           .needle = search,
+                                           .direction = is_from_end
+                                                            ? SXML_SEARCH_DIRECTION_BACKWARD
+                                                            : SXML_SEARCH_DIRECTION_FORWARD},
+                         &match.byte_offset)) {
             match.is_found = true;
             match.byte_count = search.byte_count;
             return match;

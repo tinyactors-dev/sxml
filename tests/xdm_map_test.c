@@ -755,9 +755,9 @@ static void test_large_block_can_be_shared_by_appends(sxml_test_state *state) {
     SXML_TEST_REQUIRE(state, map_fixture_create(&fixture) == SXML_STATUS_OK);
     int64_t keys[66];
     sxml_map_entry entries[64];
-    for (size_t i = 0; i < SXML_TEST_COUNT(entries); ++i) {
-        keys[i] = (int64_t)i + 1;
-        entries[i] = (sxml_map_entry){.key = integer_key(keys[i]), .value = value_of(integer_key(keys[i] * 10))};
+    for (size_t entry_index = 0; entry_index < SXML_TEST_COUNT(entries); ++entry_index) {
+        keys[entry_index] = (int64_t)entry_index + 1;
+        entries[entry_index] = (sxml_map_entry){.key = integer_key(keys[entry_index]), .value = value_of(integer_key(keys[entry_index] * 10))};
     }
     keys[64] = 100;
     keys[65] = 101;
@@ -767,9 +767,9 @@ static void test_large_block_can_be_shared_by_appends(sxml_test_state *state) {
 
     sxml_item extended = base;
     sxml_item_retain(extended);
-    for (size_t i = 64; i < SXML_TEST_COUNT(keys); ++i) {
+    for (size_t key_index = 64; key_index < SXML_TEST_COUNT(keys); ++key_index) {
         SXML_TEST_REQUIRE(state, put_into(&fixture,
-            (put_step){.key = integer_key(keys[i]), .value = value_of(integer_key(keys[i] * 10))},
+            (put_step){.key = integer_key(keys[key_index]), .value = value_of(integer_key(keys[key_index] * 10))},
             &extended) == SXML_STATUS_OK);
     }
     SXML_TEST_EXPECT(state, size_of(base) == 64);

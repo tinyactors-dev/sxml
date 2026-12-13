@@ -1748,10 +1748,8 @@ static const built_in built_ins[] = {
 
 #undef BUILT_IN
 
-static bool text_equals(sxml_byte_view text, const char *literal) {
-    const size_t byte_count = strlen(literal);
-    return text.byte_count == byte_count &&
-           (byte_count == 0 || memcmp(text.bytes, literal, byte_count) == 0);
+static bool text_equals(sxml_byte_view text, sxml_byte_view literal) {
+    return sxml_byte_view_equals(text, literal);
 }
 
 /* The row of a built-in function by name and arity; NULL for none. */
@@ -1764,14 +1762,14 @@ static const built_in *find_built_in(resolved_name name, uint32_t arity) {
         const built_in *entry = &built_ins[entry_index];
         if (sxml_well_known_namespace_identifier(entry->namespace_uri).index ==
                 name.namespace_uri.index &&
-            strlen(entry->usages) == arity && text_equals(name.local_name, entry->local_name)) {
+            strlen(entry->usages) == arity && text_equals(name.local_name, sxml_byte_view_from_c_string(entry->local_name))) {
             return entry;
         }
     }
     return NULL;
 }
 
-static bool is_fn_function(resolved_name name, const char *local_name) {
+static bool is_fn_function(resolved_name name, sxml_byte_view local_name) {
     return name.is_resolved &&
            name.namespace_uri.index ==
                sxml_well_known_namespace_identifier(SXML_NAMESPACE_FUNCTIONS).index &&
@@ -1794,8 +1792,8 @@ static usage usage_of_letter(char letter) {
 /* A focus-dependent function (10.3.6, F&O 4.0 "focus-dependent"): one
    of arity that reads the focus. */
 static bool is_focus_dependent_function(resolved_name name, uint32_t arity) {
-    if (arity == 0 && (is_fn_function(name, "position") || is_fn_function(name, "last") ||
-                       is_fn_function(name, "root"))) {
+    if (arity == 0 && (is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("position")) || is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("last")) ||
+                       is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("root")))) {
         return true;
     }
     const built_in *entry = find_built_in(name, arity);
@@ -1882,8 +1880,8 @@ static void scan_node(const name_lookup *lookup, scanned_node scanned, scan_resu
                                       .name = child_by_field(ast, node, SXML_AST_FIELD_NAME),
                                       .static_context = request->static_context,
                                       .default_namespace = SXML_NAMESPACE_FUNCTIONS});
-        if (is_fn_function(name, "position") || is_fn_function(name, "last") ||
-            is_fn_function(name, "function-lookup")) {
+        if (is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("position")) || is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("last")) ||
+            is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("function-lookup"))) {
             result->has_positional_call = true;
         }
         if (entry->kind == SXML_AST_KIND_FUNCTION_CALL &&
@@ -2533,7 +2531,7 @@ static u_type variable_type(const machine *state, const frame *current, resolved
     for (sxml_xslt_ast_node_index ancestor = node; ancestor.value != 0;
          ancestor = sxml_xslt_ast_get_node(ast, ancestor)->parent) {
         if (is_kind(ast, ancestor, SXML_XSLT_AST_KIND_ACCUMULATOR_RULE) &&
-            name.namespace_uri.index == SXML_NAMESPACE_NONE && text_equals(name.local_name, "value")) {
+            name.namespace_uri.index == SXML_NAMESPACE_NONE && text_equals(name.local_name, SXML_BYTE_VIEW_FROM_LITERAL("value"))) {
             return declared_type_of_node(ast, sxml_xslt_ast_get_node(ast, ancestor)->parent).type;
         }
     }
@@ -3203,13 +3201,13 @@ static bool assess_focus_function(machine *state, focus_call call, assessment *r
     const frame *current = call.frame;
     const resolved_name name = call.name;
     const uint32_t arity = call.arity;
-    if (is_fn_function(name, "position") || is_fn_function(name, "current-grouping-key") ||
-        is_fn_function(name, "current-merge-key")) {
+    if (is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("position")) || is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("current-grouping-key")) ||
+        is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("current-merge-key"))) {
         /* 19.8.9.16, 19.8.9.5, 19.8.9.7. */
-        *result = grounded_motionless(is_fn_function(name, "position") ? SXML_U_NUMERIC : SXML_U_ATOMIC);
+        *result = grounded_motionless(is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("position")) ? SXML_U_NUMERIC : SXML_U_ATOMIC);
         return true;
     }
-    if (is_fn_function(name, "last") && arity == 0U) {
+    if (is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("last")) && arity == 0U) {
         /* 19.8.9.14. */
         const posture context = current->focus.posture;
         *result = context == SXML_STREAM_POSTURE_STRIDING || context == SXML_STREAM_POSTURE_CRAWLING ||
@@ -3218,7 +3216,7 @@ static bool assess_focus_function(machine *state, focus_call call, assessment *r
                       : grounded_motionless(SXML_U_NUMERIC);
         return true;
     }
-    if (is_fn_function(name, "current") && arity == 0U) {
+    if (is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("current")) && arity == 0U) {
         /* 19.8.9.3. */
         const focus outer = current->scope.expression_focus;
         if (!current->scope.is_in_pattern && outer.posture == SXML_STREAM_POSTURE_GROUNDED) {
@@ -3230,7 +3228,7 @@ static bool assess_focus_function(machine *state, focus_call call, assessment *r
         }
         return true;
     }
-    if (is_fn_function(name, "current-group") && arity == 0U) {
+    if (is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("current-group")) && arity == 0U) {
         /* 19.8.9.4; 19.8.4.37 for one inside an xsl:source-document. */
         if (current->scope.group_state == SXML_STREAM_GROUP_STATE_ACTIVE &&
             (current->scope.is_group_path_clean ||
@@ -3247,7 +3245,7 @@ static bool assess_focus_function(machine *state, focus_call call, assessment *r
         }
         return true;
     }
-    if (is_fn_function(name, "current-merge-group")) {
+    if (is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("current-merge-group"))) {
         /* 19.8.9.6; 19.8.4.37. */
         if (current->scope.is_merge_poisoned && current->scope.poison_frame != 0U) {
             state->frames[current->scope.poison_frame].is_poisoned = true;
@@ -3257,7 +3255,7 @@ static bool assess_focus_function(machine *state, focus_call call, assessment *r
         }
         return true;
     }
-    if (is_fn_function(name, "root") && arity == 0U) {
+    if (is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("root")) && arity == 0U) {
         /* 19.8.9.18. */
         *result = assess_root(context_item(current->focus));
         result->is_pattern_step = false;
@@ -3284,8 +3282,8 @@ static sxml_status add_higher_order_call_operands(machine *state, uint32_t frame
     const resolved_name name = call.name;
     const frame *current = &state->frames[frame_index];
     const sxml_ast *ast = current->construct.ast;
-    const bool is_fold = is_fn_function(name, "fold-left");
-    const bool is_pair = is_fn_function(name, "for-each-pair");
+    const bool is_fold = is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("fold-left"));
+    const bool is_pair = is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("for-each-pair"));
     const uint32_t function_position = is_fold || is_pair ? 2U : 1U;
     const sxml_ast_node_index function = argument_at(ast, shape, function_position);
     for (uint32_t position = 0; position < shape->arity; position += 1U) {
@@ -3320,8 +3318,8 @@ static sxml_status add_higher_order_call_operands(machine *state, uint32_t frame
 static bool is_higher_order_built_in(resolved_name name, uint32_t arity) {
     /* fn:filter is not refined: the table of XSLT Streaming 4.0, 12.9,
        gives it filter(N, I) and no rule of its own (sf-filter-001). */
-    return (arity == 2U && is_fn_function(name, "for-each")) ||
-           (arity == 3U && (is_fn_function(name, "fold-left") || is_fn_function(name, "for-each-pair")));
+    return (arity == 2U && is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("for-each"))) ||
+           (arity == 3U && (is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("fold-left")) || is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("for-each-pair"))));
 }
 
 /* Starts a stylesheet function call (19.8.5): the first argument is
@@ -3480,9 +3478,9 @@ static sxml_status step_function_call(machine *state, uint32_t frame_index) {
             return SXML_STATUS_INVALID_ARGUMENT;
         }
         assessment result;
-        if (is_fn_function(name, "accumulator-after")) {
+        if (is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("accumulator-after"))) {
             result = accumulator_after_assessment(current, child);
-        } else if (is_fn_function(name, "accumulator-before")) {
+        } else if (is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("accumulator-before"))) {
             /* 19.8.9.2. */
             result = child.sweep == SXML_STREAM_SWEEP_MOTIONLESS && !is_free(child) ? grounded_motionless(SXML_U_ANY)
                                                                          : roaming_free_ranging(SXML_U_ANY);
@@ -3546,8 +3544,8 @@ static sxml_status step_function_call(machine *state, uint32_t frame_index) {
         finish_frame(current, special);
         return SXML_STATUS_OK;
     }
-    if ((is_fn_function(name, "accumulator-after") || is_fn_function(name, "accumulator-before") ||
-         is_fn_function(name, "root")) &&
+    if ((is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("accumulator-after")) || is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("accumulator-before")) ||
+         is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("root"))) &&
         shape.arity == 1U && argument_at(ast, &shape, 0U).value != 0) {
         current->phase = SXML_STREAM_CALL_PHASE_SPECIAL_ARGUMENT;
         return push_operand(state, frame_index,
@@ -3618,7 +3616,7 @@ static sxml_status step_function_call(machine *state, uint32_t frame_index) {
                                         : assess_root(context_item(state->frames[frame_index].focus));
         status = add_operand(state, frame_index, fixed_operand(implicit, entry->implicit_usage));
     }
-    if (is_fn_function(name, "outermost")) {
+    if (is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("outermost"))) {
         start_general(state, frame_index,
                       (general_start){.finish = {.combination = SXML_STREAM_COMBINATION_GENERAL,
                                                  .is_at_most_one = false,
@@ -3628,9 +3626,9 @@ static sxml_status step_function_call(machine *state, uint32_t frame_index) {
     }
     general_start start = return_general(entry->result);
     /* 19.8.1 rule 2(d)(iii). */
-    start.finish.is_at_most_one = is_fn_function(name, "head") ||
-                                  is_fn_function(name, "exactly-one") ||
-                                  is_fn_function(name, "zero-or-one");
+    start.finish.is_at_most_one = is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("head")) ||
+                                  is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("exactly-one")) ||
+                                  is_fn_function(name, SXML_BYTE_VIEW_FROM_LITERAL("zero-or-one"));
     start_general(state, frame_index, start);
     return status;
 }
@@ -4766,9 +4764,14 @@ static sxml_xslt_ast_node_index next_checked_child(const sxml_xslt_ast *ast,
     return child;
 }
 
-static void finish_roaming(frame *current, bool is_uncertain) {
+/* Whether a roaming, free-ranging construct is uncertain. */
+typedef struct roaming_finish {
+    bool is_uncertain;
+} roaming_finish;
+
+static void finish_roaming(frame *current, roaming_finish finish) {
     assessment result = roaming_free_ranging(SXML_U_ANY);
-    result.is_uncertain = is_uncertain;
+    result.is_uncertain = finish.is_uncertain;
     finish_frame(current, result);
 }
 
@@ -4801,7 +4804,7 @@ static sxml_status step_loop(machine *state, uint32_t frame_index) {
         if ((kind == SXML_XSLT_AST_KIND_FOR_EACH && has_sort) ||
             (kind == SXML_XSLT_AST_KIND_FOR_EACH_GROUP && !current->scope.is_child_of_fork &&
              (has_sort || has_group_by))) {
-            finish_roaming(current, child.is_uncertain);
+            finish_roaming(current, (roaming_finish){.is_uncertain = child.is_uncertain});
             return SXML_STATUS_OK;
         }
         current->second = grounded_motionless(0U);
@@ -4833,7 +4836,8 @@ static sxml_status step_loop(machine *state, uint32_t frame_index) {
                                ? child.posture != SXML_STREAM_POSTURE_GROUNDED || child.sweep != SXML_STREAM_SWEEP_MOTIONLESS
                                : child.sweep != SXML_STREAM_SWEEP_MOTIONLESS || is_free(child);
         if (fails) {
-            finish_roaming(current, current->second.is_uncertain || current->saved.is_uncertain);
+            finish_roaming(current, (roaming_finish){.is_uncertain = current->second.is_uncertain ||
+                                                                     current->saved.is_uncertain});
             return SXML_STATUS_OK;
         }
         if (kind == SXML_XSLT_AST_KIND_FOR_EACH_GROUP && current->cursor == 0U) {
@@ -6014,8 +6018,8 @@ sxml_status sxml_xslt_assess_sweep(const sxml_xslt_sweep_query *query,
 /* ------------------------------------------ Accumulators for lowering */
 
 sxml_status sxml_xslt_assess_accumulators(const sxml_xslt_accumulator_query *query,
-                                          bool *is_guaranteed) {
-    *is_guaranteed = false;
+                                          sxml_xslt_streamability_guarantee *guarantee) {
+    guarantee->is_guaranteed = false;
     if (query == NULL || query->ast == NULL || !query->ast->is_sealed ||
         query->name_pool == NULL || sxml_allocator_is_null(query->allocator)) {
         return SXML_STATUS_INVALID_ARGUMENT;
@@ -6045,7 +6049,7 @@ sxml_status sxml_xslt_assess_accumulators(const sxml_xslt_accumulator_query *que
     }
     sxml_allocator_release(query->allocator, state.frames);
     sxml_allocator_release(query->allocator, state.operands);
-    *is_guaranteed = status == SXML_STATUS_OK && outcome.is_guaranteed && !outcome.is_uncertain;
+    guarantee->is_guaranteed = status == SXML_STATUS_OK && outcome.is_guaranteed && !outcome.is_uncertain;
     return status;
 }
 
@@ -6120,8 +6124,8 @@ bool sxml_xslt_applies_in_mode(const sxml_xslt_ast *ast, sxml_xslt_mode_pair pai
            is_applicable_to_mode(ast, pair.template_rule, mode);
 }
 
-sxml_status sxml_xslt_assess_mode(const sxml_xslt_mode_query *query, bool *is_guaranteed) {
-    *is_guaranteed = false;
+sxml_status sxml_xslt_assess_mode(const sxml_xslt_mode_query *query, sxml_xslt_streamability_guarantee *guarantee) {
+    guarantee->is_guaranteed = false;
     if (query == NULL || query->ast == NULL || !query->ast->is_sealed ||
         query->name_pool == NULL || sxml_allocator_is_null(query->allocator)) {
         return SXML_STATUS_INVALID_ARGUMENT;
@@ -6175,6 +6179,6 @@ sxml_status sxml_xslt_assess_mode(const sxml_xslt_mode_query *query, bool *is_gu
     }
     sxml_allocator_release(query->allocator, state.frames);
     sxml_allocator_release(query->allocator, state.operands);
-    *is_guaranteed = status == SXML_STATUS_OK && outcome.is_guaranteed && !outcome.is_uncertain;
+    guarantee->is_guaranteed = status == SXML_STATUS_OK && outcome.is_guaranteed && !outcome.is_uncertain;
     return status;
 }

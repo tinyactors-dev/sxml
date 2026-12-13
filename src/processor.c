@@ -729,10 +729,16 @@ uint32_t sxml_processor_get_maximum_expression_depth(const sxml_processor *proce
 
 /* ------------------------------------------------------ Source locations */
 
-void sxml_processor_note_program(sxml_processor *processor, bool reads_source_locations) {
+void sxml_processor_note_program(sxml_processor *processor, const sxml_ir_unit *unit) {
     processor->location_demand.has_compiled_program = true;
     processor->location_demand.has_reading_program =
-        processor->location_demand.has_reading_program || reads_source_locations;
+        processor->location_demand.has_reading_program ||
+        sxml_processor_unit_reads_source_locations(processor, unit);
+}
+
+void sxml_processor_note_schema(sxml_processor *processor) {
+    processor->location_demand.has_compiled_program = true;
+    processor->location_demand.has_reading_program = true;
 }
 
 bool sxml_processor_keeps_locations(const sxml_processor *processor) {
@@ -774,7 +780,8 @@ bool sxml_processor_unit_reads_source_locations(const sxml_processor *processor,
 }
 
 sxml_location_demand sxml_processor_begin_evaluation(sxml_processor *processor,
-                                                     bool reads_source_locations) {
+                                                     const sxml_ir_unit *unit) {
+    const bool reads_source_locations = sxml_processor_unit_reads_source_locations(processor, unit);
     const sxml_location_demand previous = processor->location_demand;
     processor->location_demand.is_evaluating = true;
     /* A nested evaluation (fn:transform, fn:load-xquery-module, a host

@@ -45,12 +45,20 @@ static bool sxml_platform_copy_text(sxml_platform_text_copy copy, sxml_byte_view
 
 static void sxml_platform_set_reason(sxml_platform_library_loader_state *state,
                                      sxml_cli_library_function_lookup *lookup,
-                                     const char *reason) {
+                                     sxml_byte_view reason) {
     (void)state;
     lookup->function = NULL;
-    lookup->reason = reason == NULL ? (sxml_byte_view){.bytes = NULL, .byte_count = 0}
-                                    : sxml_byte_view_from_c_string(reason);
+    lookup->reason = reason;
 }
+
+#if !defined(_WIN32)
+/* dlerror's message, which it may not have. */
+static sxml_byte_view sxml_platform_dynamic_loader_error(void) {
+    const char *message = dlerror();
+    return message == NULL ? (sxml_byte_view){.bytes = NULL, .byte_count = 0}
+                           : sxml_byte_view_from_c_string(message);
+}
+#endif
 
 static sxml_status sxml_platform_find_function(void *state_pointer,
                                                const sxml_cli_library_function_request *request,
@@ -77,28 +85,28 @@ static sxml_status sxml_platform_find_function(void *state_pointer,
         !sxml_platform_copy_text((sxml_platform_text_copy){.buffer = state->function_name,
                                                            .capacity = sizeof(state->function_name)},
                                  request->function_name)) {
-        sxml_platform_set_reason(state, lookup, "the name is too long");
+        sxml_platform_set_reason(state, lookup, SXML_BYTE_VIEW_FROM_LITERAL("the name is too long"));
         return SXML_STATUS_INPUT_OUTPUT_FAILED;
     }
 #if defined(_WIN32)
     wchar_t wide_path[SXML_PLATFORM_PATH_CAPACITY];
     if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, state->path.text, -1, wide_path,
                             (int)SXML_PLATFORM_PATH_CAPACITY) == 0) {
-        sxml_platform_set_reason(state, lookup, "the name is not UTF-8");
+        sxml_platform_set_reason(state, lookup, SXML_BYTE_VIEW_FROM_LITERAL("the name is not UTF-8"));
         return SXML_STATUS_INPUT_OUTPUT_FAILED;
     }
     HMODULE library = LoadLibraryW(wide_path);
     if (library == NULL) {
         (void)snprintf(state->reason, sizeof(state->reason), "LoadLibrary failed with error %lu",
                        (unsigned long)GetLastError());
-        sxml_platform_set_reason(state, lookup, state->reason);
+        sxml_platform_set_reason(state, lookup, sxml_byte_view_from_c_string(state->reason));
         return SXML_STATUS_INPUT_OUTPUT_FAILED;
     }
     FARPROC symbol = GetProcAddress(library, state->function_name);
     if (symbol == NULL) {
         (void)snprintf(state->reason, sizeof(state->reason), "no function %s in the library",
                        state->function_name);
-        sxml_platform_set_reason(state, lookup, state->reason);
+        sxml_platform_set_reason(state, lookup, sxml_byte_view_from_c_string(state->reason));
         return SXML_STATUS_INPUT_OUTPUT_FAILED;
     }
     static_assert(sizeof(symbol) == sizeof(lookup->function), "function pointers");
@@ -106,13 +114,13 @@ static sxml_status sxml_platform_find_function(void *state_pointer,
 #else
     void *library = dlopen(state->path.text, RTLD_NOW | RTLD_LOCAL);
     if (library == NULL) {
-        sxml_platform_set_reason(state, lookup, dlerror());
+        sxml_platform_set_reason(state, lookup, sxml_platform_dynamic_loader_error());
         return SXML_STATUS_INPUT_OUTPUT_FAILED;
     }
     (void)dlerror();
     void *symbol = dlsym(library, state->function_name);
     if (symbol == NULL) {
-        sxml_platform_set_reason(state, lookup, dlerror());
+        sxml_platform_set_reason(state, lookup, sxml_platform_dynamic_loader_error());
         return SXML_STATUS_INPUT_OUTPUT_FAILED;
     }
     /* POSIX (dlsym) lets an object pointer hold a function's address. */

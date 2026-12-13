@@ -61,17 +61,24 @@ typedef struct sxml_item_comparison {
     const sxml_collation *collation;
 } sxml_item_comparison;
 
-/* Orders two strings under a collation other than the codepoint one
-   (F&O 4.0, fn:compare); *is_compared is false when an item is not a
-   string. */
 typedef struct sxml_collated_comparison {
     sxml_item_heap *item_heap;
     const sxml_item_comparison *comparison;
 } sxml_collated_comparison;
 
+/* The order of two strings; is_compared is false when an item is not a
+   string, and then ordering is untouched. */
+typedef struct sxml_collated_ordering {
+    bool is_compared;
+    sxml_ordering ordering;
+} sxml_collated_ordering;
+
+/* Orders two strings under a collation other than the codepoint one
+   (F&O 4.0, fn:compare). */
 static sxml_status sxml_items_compare_collated(sxml_collated_comparison collated,
-                                               bool *is_compared,
-                                               sxml_ordering *ordering) {
+                                               sxml_collated_ordering *collated_ordering) {
+    bool *is_compared = &collated_ordering->is_compared;
+    sxml_ordering *ordering = &collated_ordering->ordering;
     *is_compared = false;
     sxml_atomic_datum first;
     sxml_atomic_datum second;
@@ -114,15 +121,16 @@ static sxml_status sxml_items_compare(sxml_item_heap *item_heap,
     }
     sxml_ordering ordering = SXML_ORDERING_EQUAL;
     if (comparison->collation != NULL) {
-        bool is_compared = false;
+        sxml_collated_ordering collated_ordering = {.is_compared = false, .ordering = ordering};
         const sxml_status collated_status = sxml_items_compare_collated(
             (sxml_collated_comparison){.item_heap = item_heap,
                                        .comparison = comparison},
-            &is_compared, &ordering);
+            &collated_ordering);
+        ordering = collated_ordering.ordering;
         if (collated_status != SXML_STATUS_OK) {
             return collated_status;
         }
-        if (is_compared) {
+        if (collated_ordering.is_compared) {
             outcome->is_true = sxml_ordering_satisfies(
                 comparison->comparison_operator, ordering);
             return SXML_STATUS_OK;

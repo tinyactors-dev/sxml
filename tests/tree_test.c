@@ -489,12 +489,19 @@ static void test_axes_match_table(sxml_test_state *state) {
     tree_fixture_destroy(&fixture);
 }
 
+/* What an axis walk wrote: its nodes' labels, and whether each node's
+   description was the node's own. */
+typedef struct described_walk {
+    char text[TEST_TEXT_BYTE_COUNT];
+    bool descriptions_match;
+} described_walk;
+
 /* Walks an axis with an axis walk (D221) and writes its nodes' labels to
-   text; each description must be the node's own. */
-static sxml_status walk_axis_described(sxml_axis_request request, char *text,
-                                       bool *descriptions_match) {
+   described->text; each description must be the node's own. */
+static sxml_status walk_axis_described(sxml_axis_request request, described_walk *described) {
+    char *text = described->text;
     text[0] = '\0';
-    *descriptions_match = true;
+    described->descriptions_match = true;
     sxml_axis_walk walk;
     sxml_status status = sxml_axis_walk_start(request, &walk);
     while (status == SXML_STATUS_OK) {
@@ -510,7 +517,7 @@ static sxml_status walk_axis_described(sxml_axis_request request, char *text,
              description.node_name.index != node.description.node_name.index ||
              description.last_descendant.index != node.description.last_descendant.index ||
              description.has_next_sibling != node.description.has_next_sibling)) {
-            *descriptions_match = false;
+            described->descriptions_match = false;
         }
         append_label(text, node.node);
     }
@@ -527,16 +534,14 @@ static void test_axis_walks_match_table(sxml_test_state *state) {
         const axis_case *axis_case_entry = &axis_cases[case_index];
         sxml_node_reference origin = fixed_node(&built, axis_case_entry->origin);
         origin.namespace_number = axis_case_entry->namespace_number;
-        char text[TEST_TEXT_BYTE_COUNT];
-        bool descriptions_match = false;
+        described_walk described = {.descriptions_match = false};
         sxml_status status = walk_axis_described(
-            (sxml_axis_request){.origin = origin, .axis = axis_case_entry->axis}, text,
-            &descriptions_match);
-        bool matches = status == SXML_STATUS_OK && descriptions_match &&
-                       strcmp(text, axis_case_entry->expected) == 0;
+            (sxml_axis_request){.origin = origin, .axis = axis_case_entry->axis}, &described);
+        bool matches = status == SXML_STATUS_OK && described.descriptions_match &&
+                       strcmp(described.text, axis_case_entry->expected) == 0;
         if (!matches) {
             printf("axis walk case %zu: expected \"%s\", got \"%s\"\n", case_index,
-                   axis_case_entry->expected, text);
+                   axis_case_entry->expected, described.text);
         }
         SXML_TEST_EXPECT(state, matches);
     }

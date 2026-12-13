@@ -26,8 +26,11 @@ static void release(void *state) {
     ((source_state *)state)->owners -= 1;
 }
 
-static sxml_status read_range(void *state, uint64_t offset, sxml_memory_view destination,
-                               uint64_t ticket, sxml_storage_read_reply *reply) {
+static sxml_status read_range(void *state, sxml_storage_read_request request,
+                               sxml_storage_read_reply *reply) {
+    const uint64_t offset = request.offset;
+    const sxml_memory_view destination = request.destination;
+    const uint64_t ticket = request.ticket;
     source_state *source = state;
     source->reads += 1;
     if (source->eof) {
@@ -78,7 +81,8 @@ static void bounded_copy_and_resume(sxml_test_state *test) {
     sxml_storage_reader *reader = NULL;
     const sxml_storage_source source = {.state = &state, .operations = &source_operations,
         .generation = 7, .byte_count = sizeof(input) - 1};
-    SXML_TEST_REQUIRE(test, sxml_storage_reader_create(sxml_default_allocator(), source, 4, &reader)
+    SXML_TEST_REQUIRE(test, sxml_storage_reader_create(sxml_default_allocator(),
+        &(sxml_storage_reader_configuration){.source = source, .maximum_bytes = 4}, &reader)
         == SXML_STATUS_OK);
     SXML_TEST_EXPECT(test, state.owners == 1);
     SXML_TEST_EXPECT(test, sxml_storage_reader_begin(reader,
@@ -112,7 +116,8 @@ static void loan_and_failed_pending_reply(sxml_test_state *test) {
     sxml_storage_reader *reader = NULL;
     const sxml_storage_source source = {.state = &state, .operations = &source_operations,
         .generation = 2, .byte_count = sizeof(input) - 1};
-    SXML_TEST_REQUIRE(test, sxml_storage_reader_create(sxml_default_allocator(), source, 8, &reader)
+    SXML_TEST_REQUIRE(test, sxml_storage_reader_create(sxml_default_allocator(),
+        &(sxml_storage_reader_configuration){.source = source, .maximum_bytes = 8}, &reader)
         == SXML_STATUS_OK);
     SXML_TEST_EXPECT(test, sxml_storage_reader_begin(reader,
         (sxml_storage_range){.offset = 2, .byte_count = 2}) == SXML_STATUS_OK);
@@ -166,7 +171,8 @@ static void private_writer(sxml_test_state *test) {
     sink_state state = {.answer = SXML_STORAGE_PUBLICATION_UNKNOWN};
     const sxml_storage_sink sink = {.state = &state, .operations = &operations};
     sxml_storage_writer *writer = NULL;
-    SXML_TEST_REQUIRE(test, sxml_storage_writer_create(sxml_default_allocator(), sink, 4, &writer)
+    SXML_TEST_REQUIRE(test, sxml_storage_writer_create(sxml_default_allocator(),
+        &(sxml_storage_writer_configuration){.sink = sink, .maximum_bytes = 4}, &writer)
         == SXML_STATUS_OK);
     SXML_TEST_EXPECT(test, sxml_output_stream_write(sxml_storage_writer_output(writer),
         SXML_BYTE_VIEW_FROM_LITERAL("data")) == SXML_STATUS_OK && state.written == 4);
@@ -177,7 +183,8 @@ static void private_writer(sxml_test_state *test) {
     sxml_storage_writer_destroy(writer);
     SXML_TEST_EXPECT(test, state.closed == SXML_STORAGE_PUBLICATION_UNKNOWN && state.publications == 1);
 
-    SXML_TEST_REQUIRE(test, sxml_storage_writer_create(sxml_default_allocator(), sink, 2, &writer)
+    SXML_TEST_REQUIRE(test, sxml_storage_writer_create(sxml_default_allocator(),
+        &(sxml_storage_writer_configuration){.sink = sink, .maximum_bytes = 2}, &writer)
         == SXML_STATUS_OK);
     SXML_TEST_EXPECT(test, sxml_output_stream_write(sxml_storage_writer_output(writer),
         SXML_BYTE_VIEW_FROM_LITERAL("data")) == SXML_STATUS_LIMIT_EXCEEDED);
@@ -191,16 +198,16 @@ typedef struct integer_source {
     bool waits;
 } integer_source;
 
-static sxml_status read_integer_bytes(void *state, uint64_t offset, sxml_memory_view destination,
-                                       uint64_t ticket, sxml_storage_read_reply *reply) {
+static sxml_status read_integer_bytes(void *state, sxml_storage_read_request request,
+                                       sxml_storage_read_reply *reply) {
     integer_source *source = state;
-    if (source->waits && ticket == 0) {
+    if (source->waits && request.ticket == 0) {
         reply->pending_ticket = 1;
         return SXML_STATUS_OK;
     }
     source->waits = false;
-    memcpy(destination.bytes, source->bytes.bytes + offset, destination.byte_count);
-    reply->byte_count = destination.byte_count;
+    memcpy(request.destination.bytes, source->bytes.bytes + request.offset, request.destination.byte_count);
+    reply->byte_count = request.destination.byte_count;
     return SXML_STATUS_OK;
 }
 
@@ -239,22 +246,26 @@ static void integer_section_round_trip(sxml_test_state *test) {
     };
     integer_source state = {.bytes = encoded, .waits = true};
     sxml_storage_integer_import *import = NULL;
-    SXML_TEST_REQUIRE(test, sxml_storage_integer_import_create(allocator, heap,
-        (sxml_storage_source){.state = &state, .operations = &operations, .generation = 1,
-            .byte_count = encoded.byte_count},
-        (sxml_storage_range){.byte_count = encoded.byte_count}, 8, &import) == SXML_STATUS_OK);
+    SXML_TEST_REQUIRE(test, sxml_storage_integer_import_create(allocator,
+        &(sxml_storage_integer_import_configuration){
+            .heap = heap,
+            .source = {.state = &state, .operations = &operations, .generation = 1,
+                .byte_count = encoded.byte_count},
+            .range = {.byte_count = encoded.byte_count},
+            .window_bytes = 8},
+        &import) == SXML_STATUS_OK);
     sxml_storage_integer_result result;
     SXML_TEST_EXPECT(test, sxml_storage_integer_import_poll(import, &result) == SXML_STATUS_OK && !result.is_ready);
     SXML_TEST_REQUIRE(test, sxml_storage_integer_import_poll(import, &result) == SXML_STATUS_OK && result.is_ready);
     sxml_storage_integer_import_destroy(import);
     sxml_output_buffer_destroy(buffer);
-    for (size_t i = 0; i < SXML_TEST_COUNT(values); ++i) {
+    for (size_t value_index = 0; value_index < SXML_TEST_COUNT(values); ++value_index) {
         sxml_item item;
         SXML_TEST_REQUIRE(test, sxml_sequence_get_item(result.sequence,
-            (sxml_item_request){.item_index = i}, &item) == SXML_STATUS_OK);
+            (sxml_item_request){.item_index = value_index}, &item) == SXML_STATUS_OK);
         sxml_atomic_datum datum;
         SXML_TEST_EXPECT(test, sxml_atomic_item_get_datum(item, &datum) == SXML_STATUS_OK &&
-            datum.datum_kind == SXML_DATUM_KIND_INTEGER && datum.datum_details.integer == values[i]);
+            datum.datum_kind == SXML_DATUM_KIND_INTEGER && datum.datum_details.integer == values[value_index]);
     }
     /* The imported value is an ordinary XDM sequence. Exercise the
        register evaluator with it after the storage handle is gone. */

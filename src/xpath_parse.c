@@ -1313,10 +1313,18 @@ static sxml_status sxml_xpath_open_node(sxml_ast_front_end *front_end, sxml_xpat
     return SXML_STATUS_OK;
 }
 
+/* The syntax tree node a cursor is at. */
+typedef struct sxml_xpath_cursor_node {
+    const TSTreeCursor *cursor;
+    sxml_xpath_syntax_node syntax_node;
+} sxml_xpath_cursor_node;
+
 /* A token supplies fields to its direct parent. An unrepresented wrapper
    does not forward its tokens to another ancestor. */
-static void sxml_xpath_visit_token(sxml_ast_front_end *front_end, const TSTreeCursor *cursor,
-                                    const sxml_xpath_walk *walk, TSNode node) {
+static void sxml_xpath_visit_token(sxml_ast_front_end *front_end, const sxml_xpath_cursor_node *position,
+                                    const sxml_xpath_walk *walk) {
+    const TSTreeCursor *cursor = position->cursor;
+    const TSNode node = position->syntax_node.node;
     if (walk->depth == 0 || walk->concrete_depth != walk->open_depths[walk->depth - 1] + 1U) {
         return;
     }
@@ -1358,12 +1366,13 @@ static sxml_status sxml_xpath_finish_node(sxml_ast_front_end *front_end,
  * appends it to walk->parent in the field the cursor reports; walk is
  * in/out: a new node with children becomes the parent of what follows.
  */
-static sxml_status sxml_xpath_visit(sxml_ast_front_end *front_end, const TSTreeCursor *cursor,
-                                    sxml_xpath_syntax_node syntax_node,
+static sxml_status sxml_xpath_visit(sxml_ast_front_end *front_end, const sxml_xpath_cursor_node *position,
                                     sxml_xpath_walk *walk) {
+    const TSTreeCursor *cursor = position->cursor;
+    const sxml_xpath_syntax_node syntax_node = position->syntax_node;
     const TSNode node = syntax_node.node;
     if (syntax_node.kind == SXML_AST_KIND_NONE) {
-        sxml_xpath_visit_token(front_end, cursor, walk, node);
+        sxml_xpath_visit_token(front_end, position, walk);
         return SXML_STATUS_OK;
     }
     if (sxml_xpath_is_closing_jroot_selector(front_end, syntax_node)) {
@@ -1476,9 +1485,11 @@ static sxml_status sxml_xpath_build_tree(sxml_ast_front_end *front_end,
             status = sxml_xpath_check_terminal(front_end, node);
         }
         if (status == SXML_STATUS_OK) {
-            status = sxml_xpath_visit(front_end, &cursor,
-                (sxml_xpath_syntax_node){.node = node, .kind = sxml_xpath_kind_of(front_end, node),
-                                         .has_children = has_children}, &walk);
+            status = sxml_xpath_visit(front_end,
+                &(sxml_xpath_cursor_node){.cursor = &cursor,
+                    .syntax_node = {.node = node, .kind = sxml_xpath_kind_of(front_end, node),
+                                    .has_children = has_children}},
+                &walk);
         }
         if (status != SXML_STATUS_OK) {
             break;

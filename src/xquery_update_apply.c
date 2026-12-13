@@ -964,13 +964,25 @@ static sxml_status check_element_bindings(const rebuild *state, sxml_node_index 
 
 /* ------------------------------------------------------------ Elements */
 
-static bool view_has_binding(sxml_namespace_binding_view bindings, sxml_namespace_binding binding,
-                             bool compares_uri) {
+/* Whether bindings binds binding's prefix, to any URI. */
+static bool view_has_prefix(sxml_namespace_binding_view bindings, sxml_namespace_binding binding) {
+    for (size_t binding_index = 0; binding_index < bindings.namespace_binding_count;
+         binding_index += 1) {
+        if (bindings.namespace_bindings[binding_index].namespace_prefix.index ==
+            binding.namespace_prefix.index) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Whether bindings binds binding's prefix to binding's URI. */
+static bool view_has_binding(sxml_namespace_binding_view bindings, sxml_namespace_binding binding) {
     for (size_t binding_index = 0; binding_index < bindings.namespace_binding_count;
          binding_index += 1) {
         const sxml_namespace_binding candidate = bindings.namespace_bindings[binding_index];
         if (candidate.namespace_prefix.index == binding.namespace_prefix.index &&
-            (!compares_uri || candidate.namespace_uri.index == binding.namespace_uri.index)) {
+            candidate.namespace_uri.index == binding.namespace_uri.index) {
             return true;
         }
     }
@@ -1002,7 +1014,7 @@ static sxml_status send_element_bindings(const rebuild *state, described_node no
          binding_index += 1) {
         const sxml_namespace_binding binding = bindings.namespace_bindings[binding_index];
         if (binding.namespace_uri.index != SXML_NAMESPACE_XML &&
-            !view_has_binding(parent_bindings, binding, true)) {
+            !view_has_binding(parent_bindings, binding)) {
             status = builder.operations->add_namespace_binding(builder.state, &binding);
         }
     }
@@ -1011,7 +1023,7 @@ static sxml_status send_element_bindings(const rebuild *state, described_node no
          binding_index += 1) {
         const sxml_namespace_binding inherited = parent_bindings.namespace_bindings[binding_index];
         if (inherited.namespace_uri.index != SXML_NAMESPACE_XML &&
-            !view_has_binding(bindings, inherited, false)) {
+            !view_has_prefix(bindings, inherited)) {
             const sxml_namespace_binding undeclaration = {
                 .namespace_prefix = inherited.namespace_prefix,
                 .namespace_uri = {.index = SXML_NAMESPACE_NONE}};
@@ -1021,16 +1033,20 @@ static sxml_status send_element_bindings(const rebuild *state, described_node no
     return status;
 }
 
+typedef struct element_start {
+    bool is_closed;
+} element_start;
+
 /*
  * Starts an element of the new tree: its (new) name, bindings, attributes
  * and inserted attributes; then, when its content is replaced, that text
- * and its end, writing *is_closed true; else its insertIntoAsFirst
+ * and its end, writing start->is_closed true; else its insertIntoAsFirst
  * content.
  */
-static sxml_status start_element(const rebuild *state, described_node node, bool *is_closed) {
+static sxml_status start_element(const rebuild *state, described_node node, element_start *start) {
     const sxml_node_index element = node.index;
     const sxml_node_description *description = node.description;
-    *is_closed = false;
+    start->is_closed = false;
     node_name name = {.expanded_name = {0}, .namespace_prefix = {0}};
     sxml_status status = check_element_bindings(state, element, description);
     if (status == SXML_STATUS_OK) {
@@ -1073,7 +1089,7 @@ static sxml_status start_element(const rebuild *state, described_node node, bool
         return status;
     }
     if (content != NULL) {
-        *is_closed = true;
+        start->is_closed = true;
         status = send_content(state, content);
         if (status == SXML_STATUS_OK) {
             status = state->builder.operations->end_element(state->builder.state);
@@ -1182,29 +1198,37 @@ static bool gains_private_binding(const rebuild *state, sxml_node_index node) {
     return false;
 }
 
+typedef struct binding_privacy {
+    bool keeps;
+} binding_privacy;
+
 /* Whether the children of element must not inherit from its rebuilt
    self: it or one of its attributes gained a binding under no-inherit. */
 static sxml_status keeps_bindings_to_itself(const rebuild *state, sxml_node_index element,
-                                            bool *keeps) {
+                                            binding_privacy *privacy) {
     sxml_node_description description;
     const sxml_status status = sxml_node_describe(old_node(state, element), &description);
-    *keeps = false;
+    privacy->keeps = false;
     if (status != SXML_STATUS_OK || description.node_kind != SXML_NODE_KIND_ELEMENT) {
         return status;
     }
-    *keeps = gains_private_binding(state, element);
-    for (uint32_t offset = 1; !*keeps && offset <= description.attribute_count; offset += 1) {
-        *keeps = gains_private_binding(state, (sxml_node_index){.index = element.index + offset});
+    privacy->keeps = gains_private_binding(state, element);
+    for (uint32_t offset = 1; !privacy->keeps && offset <= description.attribute_count; offset += 1) {
+        privacy->keeps = gains_private_binding(state, (sxml_node_index){.index = element.index + offset});
     }
     return SXML_STATUS_OK;
 }
 
+typedef struct child_sending {
+    bool is_opened;
+} child_sending;
+
 /* One child of an open node (3.2.2 order, see the file comment). Writes
    whether it was opened (an element whose children come next). */
-static sxml_status send_child(rebuild *state, described_node node, bool *is_opened) {
+static sxml_status send_child(rebuild *state, described_node node, child_sending *sending) {
     const sxml_node_index child = node.index;
     const sxml_node_description *description = node.description;
-    *is_opened = false;
+    sending->is_opened = false;
     sxml_status status = sxml_tree_builder_add_empty_cdata(state->builder,
         sxml_node_leading_empty_cdata_count(old_node(state, child)));
     if (status == SXML_STATUS_OK) {
@@ -1221,15 +1245,16 @@ static sxml_status send_child(rebuild *state, described_node node, bool *is_open
     if (replacement != NULL) {
         status = send_content(state, replacement);
     } else if (!is_deleted && description->node_kind == SXML_NODE_KIND_ELEMENT) {
-        bool is_closed = false;
+        element_start start = {.is_closed = false};
         described_node element = node;
-        status = keeps_bindings_to_itself(state, description->parent,
-                                          &element.ignores_parent_namespaces);
+        binding_privacy privacy = {.keeps = false};
+        status = keeps_bindings_to_itself(state, description->parent, &privacy);
+        element.ignores_parent_namespaces = privacy.keeps;
         if (status == SXML_STATUS_OK) {
-            status = start_element(state, element, &is_closed);
+            status = start_element(state, element, &start);
         }
-        if (status == SXML_STATUS_OK && !is_closed) {
-            *is_opened = true;
+        if (status == SXML_STATUS_OK && !start.is_closed) {
+            sending->is_opened = true;
             return push_open(state, child);
         }
     } else if (!is_deleted) {
@@ -1272,13 +1297,13 @@ static sxml_status send_children(rebuild *state, const sxml_node_description *ro
         }
         sxml_node_description description;
         status = sxml_node_describe(old_node(state, next), &description);
-        bool is_opened = false;
+        child_sending sending = {.is_opened = false};
         if (status == SXML_STATUS_OK) {
             status = send_child(state, (described_node){.index = next, .description = &description,
                             .ignores_parent_namespaces = false},
-                                &is_opened);
+                                &sending);
         }
-        if (is_opened) {
+        if (sending.is_opened) {
             has_next = description.has_children;
             next = description.first_child;
         } else {
@@ -1320,11 +1345,11 @@ static sxml_status send_tree(rebuild *state) {
         return status == SXML_STATUS_OK ? send_children(state, &description) : status;
     }
     if (description.node_kind == SXML_NODE_KIND_ELEMENT) {
-        bool is_closed = false;
+        element_start start = {.is_closed = false};
         status = start_element(state, (described_node){.index = root, .description = &description,
                             .ignores_parent_namespaces = false},
-                               &is_closed);
-        if (status == SXML_STATUS_OK && !is_closed) {
+                               &start);
+        if (status == SXML_STATUS_OK && !start.is_closed) {
             status = push_open(state, root);
             if (status == SXML_STATUS_OK) {
                 status = send_children(state, &description);

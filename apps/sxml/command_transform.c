@@ -585,13 +585,14 @@ typedef struct sxml_transform_input {
 static sxml_cli_exit_code sxml_transform_read_input(sxml_query_run *run,
                                                     sxml_transform_plan *plan,
                                                     const sxml_transform_input *input) {
-    bool streams = false;
+    sxml_xslt_source_access access = SXML_XSLT_SOURCE_ACCESS_TREE;
     if (input->request->invocation_kind == SXML_XSLT_INVOCATION_KIND_APPLY_TEMPLATES &&
         !sxml_byte_view_equals(plan->input_file, SXML_TEXT("-")) &&
-        sxml_xslt_stylesheet_streams_source(input->stylesheet, input->request, &streams) !=
+        sxml_xslt_stylesheet_streams_source(input->stylesheet, input->request, &access) !=
             SXML_STATUS_OK) {
         return SXML_CLI_EXIT_INTERNAL_ERROR;
     }
+    bool streams = access == SXML_XSLT_SOURCE_ACCESS_STREAMED;
     /* A file that cannot be found is reported as before, by the parse. */
     const sxml_cli_file_writer writer = run->invocation->file_writer;
     sxml_cli_file_kind kind = SXML_CLI_FILE_KIND_NONE;

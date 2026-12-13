@@ -1633,13 +1633,12 @@ static void release_set_memory(earley_parser *parser) {
     parser->sets = (growable){.elements = NULL, .element_count = 0, .capacity = 0};
 }
 
-/* Runs the sets over the whole input; *has_failed when a set has no item
-   that reads its character and no token ends later, or the input ends
-   with no root completed. */
-static sxml_status run_sets(earley_parser *parser, uint32_t *root_item, bool *has_failed) {
+/* Runs the sets over the whole input; *root_item stays SXML_IXML_NONE (the
+   parse failed) when a set has no item that reads its character and no
+   token ends later, or the input ends with no root completed. */
+static sxml_status run_sets(earley_parser *parser, uint32_t *root_item) {
     const uint32_t input_end = (uint32_t)parser->input.byte_count;
     *root_item = SXML_IXML_NONE;
-    *has_failed = false;
     sxml_status status = start_set(parser, 0);
     if (status == SXML_STATUS_OK) {
         status = predict(parser, 0);
@@ -1652,7 +1651,6 @@ static sxml_status run_sets(earley_parser *parser, uint32_t *root_item, bool *ha
         const bool scans = count_matches(parser) > 0;
         if (!scans && parser->completions.element_count == 0) {
             /* No item read the character, and no token ends later. */
-            *has_failed = true;
             return SXML_STATUS_OK;
         }
         const uint32_t next_position =
@@ -1678,7 +1676,6 @@ static sxml_status run_sets(earley_parser *parser, uint32_t *root_item, bool *ha
             item_at(parser, *root_item)->rule |= SXML_IXML_ITEM_AMBIGUOUS;
         }
     }
-    *has_failed = *root_item == SXML_IXML_NONE;
     return SXML_STATUS_OK;
 }
 
@@ -1686,17 +1683,17 @@ static sxml_status run_sets(earley_parser *parser, uint32_t *root_item, bool *ha
    when it fails with them (D290). */
 static sxml_status run_parser(earley_parser *parser, sxml_ixml_parse_result *result) {
     uint32_t root_item = SXML_IXML_NONE;
-    bool has_failed = false;
-    sxml_status status = run_sets(parser, &root_item, &has_failed);
-    if (status == SXML_STATUS_OK && has_failed && parser->tables->tokens.element_count > 0) {
+    sxml_status status = run_sets(parser, &root_item);
+    if (status == SXML_STATUS_OK && root_item == SXML_IXML_NONE &&
+        parser->tables->tokens.element_count > 0) {
         reset_parser(parser);
         parser->uses_tokens = false;
-        status = run_sets(parser, &root_item, &has_failed);
+        status = run_sets(parser, &root_item);
     }
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    if (has_failed) {
+    if (root_item == SXML_IXML_NONE) {
         return record_failure(parser, result);
     }
     result->is_sentence = true;

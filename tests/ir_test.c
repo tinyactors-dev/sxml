@@ -1917,7 +1917,8 @@ static void test_lowerer_lifecycle_checks_its_configuration(
                           (main_request){.language = SXML_LANGUAGE_XPATH},
                           &seam) == SXML_STATUS_OK);
     sxml_xpath_lowerer_configuration configuration = {
-        .static_context = &seam.static_context, .unit = seam.unit};
+        .static_context = &seam.static_context, .unit = seam.unit,
+        .language = SXML_LANGUAGE_XPATH};
     sxml_memory_requirements requirements = {0};
     SXML_TEST_EXPECT(state, sxml_xpath_lowerer_memory_requirements(
                                 &configuration, &requirements) == SXML_STATUS_OK);
@@ -2032,12 +2033,12 @@ static void test_register_plan_verification(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, !sxml_register_plan_verify(&plan));
     plan.instructions[2].row = 0;
     plan.instructions[3].row = 0;
-    plan.instructions[3].b = 255;
+    plan.instructions[3].target = 255;
     SXML_TEST_EXPECT(state, !sxml_register_plan_verify(&plan));
-    plan.instructions[3].b = 2;
-    plan.instructions[2].b = 3; /* Exhausted cursor cannot tally a row. */
+    plan.instructions[3].target = 2;
+    plan.instructions[2].target = 3; /* Exhausted cursor cannot tally a row. */
     SXML_TEST_EXPECT(state, !sxml_register_plan_verify(&plan));
-    plan.instructions[2].b = 4;
+    plan.instructions[2].target = 4;
     plan.instructions[1].opcode = SXML_REGISTER_OPEN_PATH;
     SXML_TEST_EXPECT(state, !sxml_register_plan_verify(&plan));
     plan = (sxml_register_plan){
@@ -2047,10 +2048,10 @@ static void test_register_plan_verification(sxml_test_state *state) {
         .instructions = {
             {.opcode = SXML_REGISTER_OPEN_PATH},
             {.opcode = SXML_REGISTER_OPEN_REDUCTION},
-            {.opcode = SXML_REGISTER_NEXT, .b = 6},
-            {.opcode = SXML_REGISTER_OPEN_PATH, .a = 1},
-            {.opcode = SXML_REGISTER_NEXT, .a = 1, .b = 2, .row = 1},
-            {.opcode = SXML_REGISTER_TALLY, .b = 4, .row = 1},
+            {.opcode = SXML_REGISTER_NEXT, .target = 6},
+            {.opcode = SXML_REGISTER_OPEN_PATH, .operand = 1},
+            {.opcode = SXML_REGISTER_NEXT, .operand = 1, .target = 2, .row = 1},
+            {.opcode = SXML_REGISTER_TALLY, .target = 4, .row = 1},
             {.opcode = SXML_REGISTER_FINISH_REDUCTION},
         },
     };
@@ -2058,11 +2059,11 @@ static void test_register_plan_verification(sxml_test_state *state) {
     plan.instructions[3].row = 1;
     SXML_TEST_EXPECT(state, !sxml_register_plan_verify(&plan));
     plan.instructions[3].row = 0;
-    plan.instructions[4].b = 5;
+    plan.instructions[4].target = 5;
     SXML_TEST_EXPECT(state, !sxml_register_plan_verify(&plan));
-    plan.instructions[4].b = 2;
+    plan.instructions[4].target = 2;
     plan.instructions[3].opcode = SXML_REGISTER_JUMP;
-    plan.instructions[3].b = 4;
+    plan.instructions[3].target = 4;
     SXML_TEST_EXPECT(state, !sxml_register_plan_verify(&plan));
     plan = (sxml_register_plan){
         .path = {.count = 1},
@@ -2074,16 +2075,16 @@ static void test_register_plan_verification(sxml_test_state *state) {
         .instructions = {
             {.opcode = SXML_REGISTER_BUILD_JOIN_COUNTS},
             {.opcode = SXML_REGISTER_OPEN_REDUCTION},
-            {.opcode = SXML_REGISTER_NEXT, .b = 5},
+            {.opcode = SXML_REGISTER_NEXT, .target = 5},
             {.opcode = SXML_REGISTER_READ_FIELD},
-            {.opcode = SXML_REGISTER_TALLY_JOIN, .b = 2},
+            {.opcode = SXML_REGISTER_TALLY_JOIN, .target = 2},
             {.opcode = SXML_REGISTER_FINISH_REDUCTION},
         },
     };
     SXML_TEST_EXPECT(state, sxml_register_plan_verify(&plan));
-    plan.instructions[0].a = 1;
+    plan.instructions[0].operand = 1;
     SXML_TEST_EXPECT(state, !sxml_register_plan_verify(&plan));
-    plan.instructions[0].a = 0;
+    plan.instructions[0].operand = 0;
     plan.instructions[1].opcode = SXML_REGISTER_OPEN_PATH;
     SXML_TEST_EXPECT(state, !sxml_register_plan_verify(&plan));
 }

@@ -30,6 +30,15 @@ typedef struct sxml_storage_read_reply {
     uint64_t pending_ticket;
 } sxml_storage_read_reply;
 
+typedef struct sxml_storage_read_request {
+    /* Where in the source to start copying. */
+    uint64_t offset;
+    /* Borrowed for the call only; at most destination.byte_count bytes. */
+    sxml_memory_view destination;
+    /* The pending ticket of the previous reply for this range, or zero. */
+    uint64_t ticket;
+} sxml_storage_read_request;
+
 typedef struct sxml_storage_loan {
     sxml_byte_view bytes;
     void *token;
@@ -45,8 +54,8 @@ typedef struct sxml_storage_source_operations {
        reader supplies the ticket and the same remaining range. Returning an
        error consumes the supplied ticket. A synchronous host can always
        return immediately and need not implement cancel. */
-    sxml_status (*read)(void *state, uint64_t offset, sxml_memory_view destination,
-                        uint64_t ticket, sxml_storage_read_reply *reply);
+    sxml_status (*read)(void *state, sxml_storage_read_request request,
+                        sxml_storage_read_reply *reply);
     void (*cancel)(void *state, uint64_t ticket);
     /* Optional paired operations. A successful loan covers the complete
        range and stays valid until returned. A null empty view declines the
@@ -64,6 +73,14 @@ typedef struct sxml_storage_source {
 } sxml_storage_source;
 
 typedef struct sxml_storage_reader sxml_storage_reader;
+
+typedef struct sxml_storage_reader_configuration {
+    /* Copied into the reader; see sxml_storage_source_operations for how
+       long its state must live. */
+    sxml_storage_source source;
+    /* Most bytes one range may span, copied or borrowed. */
+    size_t maximum_bytes;
+} sxml_storage_reader_configuration;
 
 typedef struct sxml_storage_read_result {
     bool is_ready;
@@ -83,7 +100,7 @@ typedef struct sxml_storage_read_result {
  * a source if the host supports their combined concurrency.
  */
 SXML_NODISCARD SXML_EXPORT sxml_status sxml_storage_reader_create(
-    sxml_allocator allocator, sxml_storage_source source, size_t maximum_bytes,
+    sxml_allocator allocator, const sxml_storage_reader_configuration *configuration,
     sxml_storage_reader **reader);
 SXML_EXPORT void sxml_storage_reader_destroy(sxml_storage_reader *reader);
 SXML_NODISCARD SXML_EXPORT sxml_status sxml_storage_reader_begin(sxml_storage_reader *reader,
@@ -130,12 +147,19 @@ typedef struct sxml_storage_sink {
 
 typedef struct sxml_storage_writer sxml_storage_writer;
 
+typedef struct sxml_storage_writer_configuration {
+    /* The staging handle, owned by the writer once creation succeeds. */
+    sxml_storage_sink sink;
+    /* Most bytes the stage may receive; a longer write poisons it. */
+    uint64_t maximum_bytes;
+} sxml_storage_writer_configuration;
+
 /* Owns the staging handle only on success. A write failure poisons the
    stage. Publish is attempted at most once and reports a conflict as a
    successful operation with the corresponding outcome. Always destroy
    the writer. Closing without publishing discards private staging. */
 SXML_NODISCARD SXML_EXPORT sxml_status sxml_storage_writer_create(
-    sxml_allocator allocator, sxml_storage_sink sink, uint64_t maximum_bytes,
+    sxml_allocator allocator, const sxml_storage_writer_configuration *configuration,
     sxml_storage_writer **writer);
 SXML_EXPORT sxml_output_stream sxml_storage_writer_output(sxml_storage_writer *writer);
 SXML_NODISCARD SXML_EXPORT sxml_status sxml_storage_writer_publish(
@@ -157,12 +181,21 @@ typedef struct sxml_storage_integer_result {
     sxml_sequence sequence;
 } sxml_storage_integer_result;
 
-/* The processor item heap and allocator must outlive the import. The
-   64-bit byte extent must contain complete values and fit the item heap's
-   limits. window_bytes must hold at least one value. */
+typedef struct sxml_storage_integer_import_configuration {
+    /* The processor item heap; must outlive the import. */
+    sxml_item_heap *heap;
+    sxml_storage_source source;
+    /* The 64-bit byte extent; must contain complete values and fit the
+       item heap's limits. */
+    sxml_storage_range range;
+    /* Most bytes read at once; must hold at least one value. */
+    size_t window_bytes;
+} sxml_storage_integer_import_configuration;
+
+/* The allocator must outlive the import. */
 SXML_NODISCARD SXML_EXPORT sxml_status sxml_storage_integer_import_create(
-    sxml_allocator allocator, sxml_item_heap *heap, sxml_storage_source source,
-    sxml_storage_range range, size_t window_bytes, sxml_storage_integer_import **import);
+    sxml_allocator allocator, const sxml_storage_integer_import_configuration *configuration,
+    sxml_storage_integer_import **import);
 /* On completion the import transfers the sequence once. An I/O failure
    also ends the import. Destroy it in either case. */
 SXML_NODISCARD SXML_EXPORT sxml_status sxml_storage_integer_import_poll(

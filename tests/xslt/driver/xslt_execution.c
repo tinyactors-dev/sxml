@@ -1721,14 +1721,14 @@ static void sxml_xslt_test_transform(sxml_xslt_test_context *context,
         /* A source the test streams is the streamed principal source when
            the stylesheet streams the initial mode (D228), and then no
            global context item (XSLT 4.0, 2.4.2). */
-        bool streams = false;
+        sxml_xslt_source_access access = SXML_XSLT_SOURCE_ACCESS_TREE;
         if (context->streamed_source_uri.byte_count != 0 &&
             transformation.invocation_kind == SXML_XSLT_INVOCATION_KIND_APPLY_TEMPLATES &&
             !transformation.has_initial_match_selection) {
             status = sxml_xslt_stylesheet_streams_source(outputs->stylesheet, &transformation,
-                                                         &streams);
+                                                         &access);
         }
-        if (status == SXML_STATUS_OK && streams) {
+        if (status == SXML_STATUS_OK && access == SXML_XSLT_SOURCE_ACCESS_STREAMED) {
             transformation.streamed_source_uri = context->streamed_source_uri;
             transformation.dynamic_context.has_context_value = false;
             transformation.dynamic_context.context_value = sxml_sequence_empty();

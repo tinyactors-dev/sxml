@@ -74,12 +74,12 @@ static sxml_status make_single_entry_map(const sxml_function_call *call,
 
 /* map:contains($map, $key) (F&O 4.0, 14.4.2). */
 static sxml_status call_contains(const sxml_function_call *call, sxml_sequence *result) {
-    bool found = false;
+    sxml_map_key_presence presence = SXML_MAP_KEY_ABSENT;
     const sxml_status status = sxml_map_has_key(map_argument(call, 0).content,
-                                                map_argument(call, 1).content, &found);
+                                                map_argument(call, 1).content, &presence);
     if (status == SXML_STATUS_OK) {
-        *result = sxml_sequence_from_item(found ? sxml_atomic_item_true()
-                                                : sxml_atomic_item_false());
+        *result = sxml_sequence_from_item(presence == SXML_MAP_KEY_PRESENT ? sxml_atomic_item_true()
+                                                                           : sxml_atomic_item_false());
     }
     return status;
 }
@@ -585,8 +585,8 @@ static sxml_status assembly_start(assembly_state *state, const sxml_function_cal
 
 /* Puts key and value (borrowed) into the map. */
 static sxml_status assembly_put(assembly_state *state, const sxml_function_call *call,
-                                single_entry entry, bool keeps_existing) {
-    return sxml_map_assembly_put(call->item_heap, &state->map, entry.key, entry.value, keeps_existing);
+                                const sxml_map_assembly_entry *entry) {
+    return sxml_map_assembly_put(call->item_heap, &state->map, entry);
 }
 
 /* Inserts the remaining keys of the current item or entry; stops with
@@ -610,8 +610,7 @@ static sxml_status assembly_insert(assembly_state *state, const sxml_function_ca
         state->key_index += 1;
         if (state->policy == SXML_DUPLICATES_POLICY_USE_FIRST ||
             state->policy == SXML_DUPLICATES_POLICY_USE_ANY) {
-            status = assembly_put(state, call,
-                                  (single_entry){.key = key, .value = state->value}, true);
+            status = assembly_put(state, call, &(sxml_map_assembly_entry){.key = key, .value = state->value, .existing_entry = SXML_MAP_EXISTING_ENTRY_KEPT});
             if (status != SXML_STATUS_OK) {
                 return status;
             }
@@ -623,8 +622,7 @@ static sxml_status assembly_insert(assembly_state *state, const sxml_function_ca
             return status;
         }
         if (!lookup.is_found) {
-            status = assembly_put(state, call,
-                                  (single_entry){.key = key, .value = state->value}, false);
+            status = assembly_put(state, call, &(sxml_map_assembly_entry){.key = key, .value = state->value, .existing_entry = SXML_MAP_EXISTING_ENTRY_REPLACED});
             if (status != SXML_STATUS_OK) {
                 return status;
             }
@@ -638,8 +636,7 @@ static sxml_status assembly_insert(assembly_state *state, const sxml_function_ca
         case SXML_DUPLICATES_POLICY_USE_ANY:
             break;
         case SXML_DUPLICATES_POLICY_USE_LAST:
-            status = assembly_put(state, call,
-                                  (single_entry){.key = key, .value = state->value}, false);
+            status = assembly_put(state, call, &(sxml_map_assembly_entry){.key = key, .value = state->value, .existing_entry = SXML_MAP_EXISTING_ENTRY_REPLACED});
             break;
         case SXML_DUPLICATES_POLICY_COMBINE: {
             const sxml_sequence parts[2] = {lookup.entry.value, state->value};
@@ -648,8 +645,7 @@ static sxml_status assembly_insert(assembly_state *state, const sxml_function_ca
                 call->item_heap, (sxml_sequence_view){.sequences = parts, .sequence_count = 2},
                 &combined);
             if (status == SXML_STATUS_OK) {
-                status = assembly_put(state, call,
-                                      (single_entry){.key = key, .value = combined}, false);
+                status = assembly_put(state, call, &(sxml_map_assembly_entry){.key = key, .value = combined, .existing_entry = SXML_MAP_EXISTING_ENTRY_REPLACED});
                 sxml_sequence_release(combined);
             }
             break;
@@ -948,8 +944,7 @@ static sxml_status assembly_take_value(assembly_state *state,
         state->phase = SXML_ASSEMBLY_PHASE_INSERT;
         return SXML_STATUS_OK;
     case SXML_ASSEMBLY_PHASE_COMBINE: {
-        const sxml_status status = assembly_put(
-            state, call, (single_entry){.key = state->pending_key, .value = value}, false);
+        const sxml_status status = assembly_put(state, call, &(sxml_map_assembly_entry){.key = state->pending_key, .value = value, .existing_entry = SXML_MAP_EXISTING_ENTRY_REPLACED});
         sxml_sequence_release(value);
         state->phase = SXML_ASSEMBLY_PHASE_INSERT;
         return status;
@@ -1055,10 +1050,27 @@ static sxml_status step_assembly(const sxml_native_step_request *request,
     return assembly_run(state, call, step);
 }
 
-static sxml_status build_projected_map(const sxml_function_call *call, assembly_state *state,
-                                      const sxml_scalar_projection *keys,
-                                      const sxml_scalar_projection *values, uint64_t count,
-                                      sxml_native_step *step, bool *handled) {
+/* The count keys and values two projections made from one input. */
+typedef struct projected_entries {
+    const sxml_scalar_projection *keys;
+    const sxml_scalar_projection *values;
+    uint64_t count;
+} projected_entries;
+
+/* The finishing step of a fast build: when it builds the map it writes
+   *step and sets is_handled; otherwise the general assembly runs. */
+typedef struct projected_map_step {
+    sxml_native_step *step;
+    bool is_handled;
+} projected_map_step;
+
+static sxml_status build_projected_map(const sxml_native_step_request *request,
+                                      const projected_entries *entries, projected_map_step *result) {
+    const sxml_function_call *call = request->call;
+    assembly_state *state = request->state;
+    const sxml_scalar_projection *keys = entries->keys;
+    const sxml_scalar_projection *values = entries->values;
+    const uint64_t count = entries->count;
     sxml_dynamic_context *context = call->dynamic_context;
     const uint64_t steps = keys->steps + values->steps + count;
     uint64_t budget;
@@ -1098,10 +1110,10 @@ static sxml_status build_projected_map(const sxml_function_call *call, assembly_
     }
     status = sxml_dynamic_context_charge_steps(context, steps);
     if (status == SXML_STATUS_OK) {
-        *step = (sxml_native_step){.step_kind = SXML_NATIVE_STEP_KIND_FINISH,
-                                   .result = sxml_sequence_from_item(state->map)};
+        *result->step = (sxml_native_step){.step_kind = SXML_NATIVE_STEP_KIND_FINISH,
+                                           .result = sxml_sequence_from_item(state->map)};
         state->map = (sxml_item){0};
-        *handled = true;
+        result->is_handled = true;
     }
     return status;
 }
@@ -1109,7 +1121,7 @@ static sxml_status build_projected_map(const sxml_function_call *call, assembly_
 /* Both projections are pure and stored, so they can run in blocks before
    inserting the results in input order. Duplicate keys still combine. */
 static sxml_status try_projected_map_build(const sxml_native_step_request *request,
-                                          sxml_native_step *step, bool *handled) {
+                                          projected_map_step *result) {
     const sxml_function_call *call = request->call;
     const sxml_sequence input = map_argument(call, 0);
     uint64_t count;
@@ -1119,16 +1131,17 @@ static sxml_status try_projected_map_build(const sxml_native_step_request *reque
         return SXML_STATUS_OK;
     }
     sxml_scalar_projection keys;
-    sxml_status status = sxml_try_scalar_integer_projection(
-        call->dynamic_context, input, map_argument(call, 1), &keys);
+    sxml_status status = sxml_try_scalar_integer_projection(call->dynamic_context,
+        &(sxml_scalar_integer_mapping){.input = input, .action = map_argument(call, 1)}, &keys);
     if (status != SXML_STATUS_OK || map_sequence_is_empty(keys.value)) {
         return status;
     }
     sxml_scalar_projection values;
-    status = sxml_try_scalar_integer_projection(
-        call->dynamic_context, input, map_argument(call, 2), &values);
+    status = sxml_try_scalar_integer_projection(call->dynamic_context,
+        &(sxml_scalar_integer_mapping){.input = input, .action = map_argument(call, 2)}, &values);
     if (status == SXML_STATUS_OK && !map_sequence_is_empty(values.value)) {
-        status = build_projected_map(call, request->state, &keys, &values, count, step, handled);
+        status = build_projected_map(request,
+            &(projected_entries){.keys = &keys, .values = &values, .count = count}, result);
     }
     sxml_sequence_release(keys.value);
     sxml_sequence_release(values.value);
@@ -1138,9 +1151,9 @@ static sxml_status try_projected_map_build(const sxml_native_step_request *reque
 /* map:build($input, $key, $value, $options) (14.4.1). */
 static sxml_status step_build(const sxml_native_step_request *request,
                               sxml_native_step *step) {
-    bool handled = false;
-    const sxml_status status = try_projected_map_build(request, step, &handled);
-    return status != SXML_STATUS_OK || handled ? status
+    projected_map_step result = {.step = step};
+    const sxml_status status = try_projected_map_build(request, &result);
+    return status != SXML_STATUS_OK || result.is_handled ? status
         : step_assembly(request, step, SXML_ASSEMBLY_KIND_BUILD);
 }
 

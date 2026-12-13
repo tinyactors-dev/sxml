@@ -598,21 +598,24 @@ static const sxml_static_error collection_not_available_error = {
 /* The options of fn:collection ($source, $options) and its URI-only
    form (F&O 4.0, 17.1.3 and 17.1.4). Keep the shared options first. */
 enum {
-    COLLECTION_STABLE,
-    COLLECTION_FORM,
-    COLLECTION_RECURSIVE,
-    COLLECTION_MATCH,
-    COLLECTION_MATCH_FLAGS,
-    COLLECTION_URI_OPTION_COUNT,
-    COLLECTION_IGNORE_ERRORS = COLLECTION_URI_OPTION_COUNT,
-    COLLECTION_EXTENSIONS,
-    COLLECTION_XML,
-    COLLECTION_JSON,
-    COLLECTION_TEXT,
-    COLLECTION_HTML,
-    COLLECTION_CSV,
-    COLLECTION_OPTION_COUNT,
+    SXML_COLLECTION_STABLE,
+    SXML_COLLECTION_FORM,
+    SXML_COLLECTION_RECURSIVE,
+    SXML_COLLECTION_MATCH,
+    SXML_COLLECTION_MATCH_FLAGS,
+    SXML_COLLECTION_IGNORE_ERRORS,
+    SXML_COLLECTION_EXTENSIONS,
+    SXML_COLLECTION_XML,
+    SXML_COLLECTION_JSON,
+    SXML_COLLECTION_TEXT,
+    SXML_COLLECTION_HTML,
+    SXML_COLLECTION_CSV,
+    SXML_COLLECTION_OPTION_COUNT,
 };
+
+/* The URI-only form takes the shared options, the ones before
+   ignore-errors. */
+enum { SXML_COLLECTION_URI_OPTION_COUNT = SXML_COLLECTION_IGNORE_ERRORS };
 
 static const sxml_option_definition collection_options[] = {
     SXML_FUNCTION_OPTION("stable", SXML_TYPE_XS_BOOLEAN, SXML_OCCURRENCE_EXACTLY_ONE),
@@ -638,7 +641,7 @@ typedef struct collection_state {
     sxml_evaluation_memo_key cache_key;
     sxml_sequence_iterator uri_iterator;
     size_t member_index;
-    sxml_item readers[COLLECTION_OPTION_COUNT - COLLECTION_XML + 1];
+    sxml_item readers[SXML_COLLECTION_OPTION_COUNT - SXML_COLLECTION_XML + 1];
     sxml_sequence arguments[2];
     bool reads_uris;
     bool is_stable;
@@ -722,13 +725,17 @@ static sxml_status collection_cache_key(const sxml_function_call *call, collecti
     return sxml_array_make(
         call->item_heap,
         (sxml_sequence_view){.sequences = state->options.values + 1,
-                             .sequence_count = COLLECTION_OPTION_COUNT - 1},
+                             .sequence_count = SXML_COLLECTION_OPTION_COUNT - 1},
         &state->cache_options);
 }
 
-static sxml_status collection_find_cached(const sxml_function_call *call, collection_state *state,
-                                          bool *found, sxml_sequence *result) {
-    *found = false;
+/* A cache hit writes *cached->sequence and sets cached->is_handled. */
+static sxml_status collection_find_cached(const sxml_native_step_request *request,
+                                          sxml_fast_path_result *cached) {
+    const sxml_function_call *call = request->call;
+    collection_state *state = request->state;
+    sxml_sequence *result = cached->sequence;
+    cached->is_handled = false;
     sxml_sequence entries = sxml_sequence_empty();
     if (!state->is_stable ||
         !sxml_dynamic_context_find_memo(call->dynamic_context, &state->cache_key, &entries)) {
@@ -743,17 +750,17 @@ static sxml_status collection_find_cached(const sxml_function_call *call, collec
         if (status == SXML_STATUS_OK) {
             status = sxml_array_get_member(entry.content, 0, &options);
         }
-        bool same = false;
+        sxml_options_match match = SXML_OPTIONS_DIFFER;
         if (status == SXML_STATUS_OK) {
             status = sxml_function_library_same_options(
                 call, (sxml_item_pair){.first = state->cache_options, .second = options.content},
-                &same);
+                &match);
         }
-        if (status == SXML_STATUS_OK && same) {
+        if (status == SXML_STATUS_OK && match == SXML_OPTIONS_SAME) {
             status = sxml_array_get_member(entry.content, 1, result);
             if (status == SXML_STATUS_OK) {
                 sxml_sequence_retain(*result);
-                *found = true;
+                cached->is_handled = true;
             }
             break;
         }
@@ -793,9 +800,9 @@ static sxml_status collection_store(const sxml_function_call *call, collection_s
     return status;
 }
 
-static sxml_status collection_finish(const sxml_function_call *call, collection_state *state,
-                                      sxml_sequence result, sxml_native_step *step) {
-    const sxml_status status = collection_store(call, state, result);
+static sxml_status collection_finish(const sxml_native_step_request *request, sxml_sequence result,
+                                      sxml_native_step *step) {
+    const sxml_status status = collection_store(request->call, request->state, result);
     if (status == SXML_STATUS_OK) {
         *step = (sxml_native_step){.step_kind = SXML_NATIVE_STEP_KIND_FINISH, .result = result};
     } else {
@@ -804,17 +811,24 @@ static sxml_status collection_finish(const sxml_function_call *call, collection_
     return status;
 }
 
+typedef enum collection_uri_selection {
+    SXML_COLLECTION_URI_REJECTED,
+    SXML_COLLECTION_URI_SELECTED,
+} collection_uri_selection;
+
 /* fn:matches provides the flags, regex syntax, and compilation cache.
    Validate against the empty URI as well, so empty collections still
    report invalid patterns and flags. */
-static sxml_status collection_matches_uri(const sxml_function_call *call, collection_state *state,
-                                          sxml_sequence uri, bool *matches) {
-    *matches = true;
+static sxml_status collection_matches_uri(const sxml_native_step_request *request, sxml_sequence uri,
+                                          collection_uri_selection *selection) {
+    const sxml_function_call *call = request->call;
+    const collection_state *state = request->state;
+    *selection = SXML_COLLECTION_URI_SELECTED;
     if (!state->matches_uris) {
         return SXML_STATUS_OK;
     }
-    const sxml_sequence arguments[] = {uri, state->options.values[COLLECTION_MATCH],
-                                       state->options.values[COLLECTION_MATCH_FLAGS]};
+    const sxml_sequence arguments[] = {uri, state->options.values[SXML_COLLECTION_MATCH],
+                                       state->options.values[SXML_COLLECTION_MATCH_FLAGS]};
     sxml_function_call matcher = *call;
     matcher.arguments = (sxml_sequence_view){.sequences = arguments, .sequence_count = 3};
     sxml_sequence result = sxml_sequence_empty();
@@ -824,14 +838,15 @@ static sxml_status collection_matches_uri(const sxml_function_call *call, collec
         status = sxml_atomic_item_get_datum(result.content, &truth);
     }
     if (status == SXML_STATUS_OK) {
-        *matches = truth.datum_details.boolean;
+        *selection = truth.datum_details.boolean ? SXML_COLLECTION_URI_SELECTED : SXML_COLLECTION_URI_REJECTED;
     }
     return status;
 }
 
-static sxml_status collection_prepare_options(const sxml_function_call *call,
-                                              collection_state *state) {
-    sxml_option_definition definitions[COLLECTION_OPTION_COUNT];
+static sxml_status collection_prepare_options(const sxml_native_step_request *request) {
+    const sxml_function_call *call = request->call;
+    collection_state *state = request->state;
+    sxml_option_definition definitions[SXML_COLLECTION_OPTION_COUNT];
     memcpy(definitions, collection_options, sizeof(definitions));
     sxml_type_identifier extension_type = {0};
     sxml_status status = sxml_type_registry_register_item_type(
@@ -845,14 +860,14 @@ static sxml_status collection_prepare_options(const sxml_function_call *call,
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    definitions[COLLECTION_EXTENSIONS].option_type.item_type = extension_type;
+    definitions[SXML_COLLECTION_EXTENSIONS].option_type.item_type = extension_type;
     status = sxml_function_library_read_options(call, &(sxml_option_request){
         .argument_index = 1, .definitions = {definitions, state->reads_uris
-                            ? COLLECTION_URI_OPTION_COUNT : COLLECTION_OPTION_COUNT}}, &state->options);
+                            ? SXML_COLLECTION_URI_OPTION_COUNT : SXML_COLLECTION_OPTION_COUNT}}, &state->options);
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    for (size_t index = COLLECTION_EXTENSIONS; index < COLLECTION_OPTION_COUNT; index += 1) {
+    for (size_t index = SXML_COLLECTION_EXTENSIONS; index < SXML_COLLECTION_OPTION_COUNT; index += 1) {
         sxml_sequence *value = &state->options.values[index];
         size_t count = 0;
         if (state->options.is_present[index] &&
@@ -862,22 +877,32 @@ static sxml_status collection_prepare_options(const sxml_function_call *call,
         }
     }
     state->is_stable = !sxml_function_library_option_is_false(
-        (sxml_option_lookup){.values = &state->options, .option_index = COLLECTION_STABLE});
-    state->matches_uris = sxml_sequence_get_representation(state->options.values[COLLECTION_MATCH])
+        (sxml_option_lookup){.values = &state->options, .option_index = SXML_COLLECTION_STABLE});
+    state->matches_uris = sxml_sequence_get_representation(state->options.values[SXML_COLLECTION_MATCH])
                           != SXML_SEQUENCE_REPRESENTATION_EMPTY;
     if (state->matches_uris) {
-        bool matches = false;
-        status = collection_matches_uri(call, state, sxml_sequence_empty(), &matches);
+        collection_uri_selection selection;
+        status = collection_matches_uri(request, sxml_sequence_empty(), &selection);
     } else {
-        sxml_sequence_release(state->options.values[COLLECTION_MATCH_FLAGS]);
-        state->options.values[COLLECTION_MATCH_FLAGS] = sxml_sequence_empty();
+        sxml_sequence_release(state->options.values[SXML_COLLECTION_MATCH_FLAGS]);
+        state->options.values[SXML_COLLECTION_MATCH_FLAGS] = sxml_sequence_empty();
     }
     return status;
 }
 
-static sxml_status collection_open(const sxml_function_call *call, collection_state *state,
-                                    bool *finished, sxml_native_step *step) {
-    sxml_status status = collection_prepare_options(call, state);
+/* The step a collection call takes: is_finished once it wrote the final
+   step, with the whole result. */
+typedef struct collection_progress {
+    sxml_native_step *step;
+    bool is_finished;
+} collection_progress;
+
+static sxml_status collection_open(const sxml_native_step_request *request, collection_progress *progress) {
+    const sxml_function_call *call = request->call;
+    collection_state *state = request->state;
+    sxml_native_step *step = progress->step;
+    bool *finished = &progress->is_finished;
+    sxml_status status = collection_prepare_options(request);
     sxml_optional_item source = {.has_item = false};
     if (status == SXML_STATUS_OK) {
         status = sxml_function_library_read_optional_item(call, 0, &source);
@@ -909,22 +934,24 @@ static sxml_status collection_open(const sxml_function_call *call, collection_st
     }
     sxml_sequence cached = sxml_sequence_empty();
     if (status == SXML_STATUS_OK) {
-        status = collection_find_cached(call, state, finished, &cached);
+        sxml_fast_path_result hit = {.sequence = &cached};
+        status = collection_find_cached(request, &hit);
+        *finished = hit.is_handled;
     }
     if (status == SXML_STATUS_OK && *finished) {
         *step = (sxml_native_step){.step_kind = SXML_NATIVE_STEP_KIND_FINISH, .result = cached};
     } else if (status == SXML_STATUS_OK) {
         bool needs_members = state->matches_uris && !state->reads_uris;
-        for (size_t index = COLLECTION_EXTENSIONS; index < COLLECTION_OPTION_COUNT; index += 1) {
+        for (size_t index = SXML_COLLECTION_EXTENSIONS; index < SXML_COLLECTION_OPTION_COUNT; index += 1) {
             needs_members = needs_members ||
                 sxml_sequence_get_representation(state->options.values[index]) !=
                     SXML_SEQUENCE_REPRESENTATION_EMPTY;
         }
-        const sxml_option_lookup recursion = {.values = &state->options, .option_index = COLLECTION_RECURSIVE};
+        const sxml_option_lookup recursion = {.values = &state->options, .option_index = SXML_COLLECTION_RECURSIVE};
         const sxml_collection_selection selection = {
             .form = sxml_function_library_option_string((sxml_option_lookup){
-                .values = &state->options, .option_index = COLLECTION_FORM}).utf8,
-            .recursion = !state->options.is_present[COLLECTION_RECURSIVE]
+                .values = &state->options, .option_index = SXML_COLLECTION_FORM}).utf8,
+            .recursion = !state->options.is_present[SXML_COLLECTION_RECURSIVE]
                 ? SXML_COLLECTION_RECURSION_DEFAULT
                 : sxml_function_library_option_is_true(recursion)
                     ? SXML_COLLECTION_RECURSION_RECURSIVE : SXML_COLLECTION_RECURSION_SHALLOW,
@@ -952,12 +979,12 @@ static sxml_status collection_open(const sxml_function_call *call, collection_st
         (!state->reads_uris || !state->matches_uris)) {
         *finished = true;
         sxml_sequence_retain(resource->items);
-        return collection_finish(call, state, resource->items, step);
+        return collection_finish(request, resource->items, step);
     }
     state->uri_iterator = sxml_sequence_iterator_start(resource->items);
-    state->ignores_errors = state->options.is_present[COLLECTION_IGNORE_ERRORS]
+    state->ignores_errors = state->options.is_present[SXML_COLLECTION_IGNORE_ERRORS]
         ? sxml_function_library_option_is_true((sxml_option_lookup){
-              .values = &state->options, .option_index = COLLECTION_IGNORE_ERRORS})
+              .values = &state->options, .option_index = SXML_COLLECTION_IGNORE_ERRORS})
         : resource->ignores_collection_member_errors;
     return sxml_sequence_builder_create(
         allocator, &(sxml_sequence_builder_configuration){.item_heap = call->item_heap}, &state->builder);
@@ -972,17 +999,17 @@ typedef struct collection_format {
 
 static const collection_format collection_formats[] = {
     {SXML_BYTE_VIEW_INITIALIZER("xml"), SXML_BYTE_VIEW_INITIALIZER("application/xml"),
-     {SXML_BYTE_VIEW_INITIALIZER("doc"), 2}, COLLECTION_XML},
+     {SXML_BYTE_VIEW_INITIALIZER("doc"), 2}, SXML_COLLECTION_XML},
     {SXML_BYTE_VIEW_INITIALIZER("json"), SXML_BYTE_VIEW_INITIALIZER("application/json"),
-     {SXML_BYTE_VIEW_INITIALIZER("json-doc"), 2}, COLLECTION_JSON},
+     {SXML_BYTE_VIEW_INITIALIZER("json-doc"), 2}, SXML_COLLECTION_JSON},
     {SXML_BYTE_VIEW_INITIALIZER("txt"), SXML_BYTE_VIEW_INITIALIZER("text/plain"),
-     {SXML_BYTE_VIEW_INITIALIZER("unparsed-text"), 2}, COLLECTION_TEXT},
+     {SXML_BYTE_VIEW_INITIALIZER("unparsed-text"), 2}, SXML_COLLECTION_TEXT},
     {SXML_BYTE_VIEW_INITIALIZER("html"), SXML_BYTE_VIEW_INITIALIZER("text/html"),
-     {SXML_BYTE_VIEW_INITIALIZER("html-doc"), 2}, COLLECTION_HTML},
+     {SXML_BYTE_VIEW_INITIALIZER("html-doc"), 2}, SXML_COLLECTION_HTML},
     {SXML_BYTE_VIEW_INITIALIZER("csv"), SXML_BYTE_VIEW_INITIALIZER("text/csv"),
-     {SXML_BYTE_VIEW_INITIALIZER("csv-doc"), 2}, COLLECTION_CSV},
+     {SXML_BYTE_VIEW_INITIALIZER("csv-doc"), 2}, SXML_COLLECTION_CSV},
     {SXML_BYTE_VIEW_INITIALIZER(""), SXML_BYTE_VIEW_INITIALIZER("application/octet-stream"),
-     {SXML_BYTE_VIEW_INITIALIZER("unparsed-binary"), 1}, COLLECTION_OPTION_COUNT},
+     {SXML_BYTE_VIEW_INITIALIZER("unparsed-binary"), 1}, SXML_COLLECTION_OPTION_COUNT},
 };
 
 static sxml_byte_view collection_extension(sxml_byte_view uri) {
@@ -1000,9 +1027,11 @@ static sxml_byte_view collection_extension(sxml_byte_view uri) {
         : (sxml_byte_view){0};
 }
 
-static sxml_status collection_media_type(const sxml_function_call *call, collection_state *state,
-                                         sxml_byte_view extension, sxml_byte_view *media_type) {
-    const sxml_sequence extensions = state->options.values[COLLECTION_EXTENSIONS];
+static sxml_status collection_media_type(const sxml_native_step_request *request, sxml_byte_view extension,
+                                         sxml_byte_view *media_type) {
+    const sxml_function_call *call = request->call;
+    const collection_state *state = request->state;
+    const sxml_sequence extensions = state->options.values[SXML_COLLECTION_EXTENSIONS];
     if (sxml_sequence_get_representation(extensions) == SXML_SEQUENCE_REPRESENTATION_EMPTY) {
         return SXML_STATUS_OK;
     }
@@ -1067,7 +1096,7 @@ static const collection_format *collection_format_of(sxml_byte_view media_type,
         return &collection_formats[0];
     }
     if (collection_has_suffix(media_type, SXML_BYTE_VIEW_FROM_LITERAL("+json"))) {
-        return &collection_formats[COLLECTION_JSON - COLLECTION_XML];
+        return &collection_formats[SXML_COLLECTION_JSON - SXML_COLLECTION_XML];
     }
     if (media_type.byte_count == 0) {
         return &collection_formats[0];
@@ -1075,22 +1104,24 @@ static const collection_format *collection_format_of(sxml_byte_view media_type,
     if (media_type.byte_count >= 5 &&
         collection_ascii_equals((sxml_byte_view){.bytes = media_type.bytes, .byte_count = 5},
                                 SXML_BYTE_VIEW_FROM_LITERAL("text/"))) {
-        return &collection_formats[COLLECTION_TEXT - COLLECTION_XML];
+        return &collection_formats[SXML_COLLECTION_TEXT - SXML_COLLECTION_XML];
     }
     return &collection_formats[sizeof(collection_formats) / sizeof(collection_formats[0]) - 1];
 }
 
-static sxml_status collection_read_member(const sxml_function_call *call, collection_state *state,
+static sxml_status collection_read_member(const sxml_native_step_request *request,
                                           const sxml_collection_member *member,
                                           sxml_native_step *step) {
+    const sxml_function_call *call = request->call;
+    collection_state *state = request->state;
     const sxml_byte_view extension = collection_extension(member->uri);
     sxml_byte_view media_type = member->media_type;
-    sxml_status status = collection_media_type(call, state, extension, &media_type);
+    sxml_status status = collection_media_type(request, extension, &media_type);
     if (status != SXML_STATUS_OK) {
         return status;
     }
     const collection_format *format = collection_format_of(media_type, extension);
-    sxml_item *reader = &state->readers[format->option - COLLECTION_XML];
+    sxml_item *reader = &state->readers[format->option - SXML_COLLECTION_XML];
     if (reader->representation == 0) {
         status = collection_function_item(call, format->reader, reader);
     }
@@ -1108,9 +1139,11 @@ static sxml_status collection_read_member(const sxml_function_call *call, collec
 /* Each member is selected before it is opened. Parser calls run on the
    evaluator's existing native-step stack, including JSON fallbacks. */
 static sxml_status step_collection(const sxml_native_step_request *request,
-                                    sxml_native_step *step, bool reads_uris) {
+                                    sxml_native_step *step) {
     collection_state *state = request->state;
     const sxml_function_call *call = request->call;
+    /* Set before step 0 by step_item_collection or step_uri_collection. */
+    const bool reads_uris = state->reads_uris;
     sxml_status status = SXML_STATUS_OK;
     if (request->step_number == 0) {
         if (call->dynamic_context == NULL) {
@@ -1120,14 +1153,13 @@ static sxml_status step_collection(const sxml_native_step_request *request,
         if (status != SXML_STATUS_OK) {
             return status;
         }
-        state->reads_uris = reads_uris;
         state->loader = sxml_processor_document_loader_from_dynamic_context(call->dynamic_context);
         if (state->loader == NULL) {
             return sxml_function_library_report(call, &collection_not_available_error);
         }
-        bool finished = false;
-        status = collection_open(call, state, &finished, step);
-        if (status != SXML_STATUS_OK || finished) {
+        collection_progress progress = {.step = step};
+        status = collection_open(request, &progress);
+        if (status != SXML_STATUS_OK || progress.is_finished) {
             return status;
         }
     } else {
@@ -1178,13 +1210,13 @@ static sxml_status step_collection(const sxml_native_step_request *request,
                 state->arguments[0] = sxml_sequence_from_item(uri);
             }
         }
-        bool matches = false;
+        collection_uri_selection selection = SXML_COLLECTION_URI_REJECTED;
         if (status == SXML_STATUS_OK) {
-            status = collection_matches_uri(call, state, state->arguments[0], &matches);
+            status = collection_matches_uri(request, state->arguments[0], &selection);
         }
-        if (status == SXML_STATUS_OK && matches) {
+        if (status == SXML_STATUS_OK && selection == SXML_COLLECTION_URI_SELECTED) {
             if (!reads_uris) {
-                return collection_read_member(call, state, &member, step);
+                return collection_read_member(request, &member, step);
             }
             status = sxml_sequence_builder_append_item(state->builder, state->arguments[0].content);
         }
@@ -1193,15 +1225,23 @@ static sxml_status step_collection(const sxml_native_step_request *request,
     if (status == SXML_STATUS_OK) {
         status = sxml_sequence_builder_finish(state->builder, &result);
     }
-    return status == SXML_STATUS_OK ? collection_finish(call, state, result, step) : status;
+    return status == SXML_STATUS_OK ? collection_finish(request, result, step) : status;
 }
 
 static sxml_status step_item_collection(const sxml_native_step_request *request, sxml_native_step *step) {
-    return step_collection(request, step, false);
+    if (request->step_number == 0) {
+        collection_state *state = request->state;
+        state->reads_uris = false;
+    }
+    return step_collection(request, step);
 }
 
 static sxml_status step_uri_collection(const sxml_native_step_request *request, sxml_native_step *step) {
-    return step_collection(request, step, true);
+    if (request->step_number == 0) {
+        collection_state *state = request->state;
+        state->reads_uris = true;
+    }
+    return step_collection(request, step);
 }
 
 static const sxml_resumable_native_body item_collection_body = {

@@ -1691,21 +1691,23 @@ static void test_scalar_callbacks_keep_language_semantics(sxml_test_state *state
 static void test_nested_string_values_keep_only_descendant_text(sxml_test_state *state) {
     fixture test_fixture;
     SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
-    enum { depth = 320 };
+    enum { SXML_TEST_DEPTH = 320 };
     const char open[] = "<n a='attribute'>a<!--comment-->\xC3\xA9";
     const char close[] = "</n>";
     const char start[] = "<root>";
     const char end[] = "<n><m/>a<!--comment-->\xC3\xA9</n><tail>end</tail></root>";
-    uint8_t input[depth * (sizeof(open) + sizeof(close) - 2) + sizeof(start) + sizeof(end) + 3];
+    const char middle[] = "end";
+    uint8_t input[SXML_TEST_DEPTH * (sizeof(open) + sizeof(close) - 2) + sizeof(start) +
+                  sizeof(end) + sizeof(middle) - 1];
     memcpy(input, start, sizeof(start) - 1);
     size_t size = sizeof(start) - 1;
-    for (size_t i = 0; i < depth; ++i) {
+    for (size_t level = 0; level < SXML_TEST_DEPTH; ++level) {
         memcpy(input + size, open, sizeof(open) - 1);
         size += sizeof(open) - 1;
     }
-    memcpy(input + size, "end", 3);
-    size += 3;
-    for (size_t i = 0; i < depth; ++i) {
+    memcpy(input + size, middle, sizeof(middle) - 1);
+    size += sizeof(middle) - 1;
+    for (size_t level = 0; level < SXML_TEST_DEPTH; ++level) {
         memcpy(input + size, close, sizeof(close) - 1);
         size += sizeof(close) - 1;
     }

@@ -49,8 +49,12 @@ typedef enum sxml_register_opcode {
 
 typedef struct sxml_register_instruction {
     sxml_register_opcode opcode;
-    uint8_t a;
-    uint8_t b;
+    /* What the instruction reads or selects: a cursor, a field, a text
+       register, an arithmetic operator or another instruction's index. */
+    uint8_t operand;
+    /* Where control or the result goes: a jump target, a destination text
+       register, or for an integer binary, the side the constant takes. */
+    uint8_t target;
     uint8_t row;
 } sxml_register_instruction;
 
@@ -136,61 +140,88 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan);
 
 SXML_NODISCARD sxml_status sxml_ir_compile_register_plan(sxml_ir_unit *unit);
 
-bool sxml_ir_describe_forward_path(const sxml_ir_unit *unit, sxml_ir_expression_index index,
-                                   sxml_ir_slot input, sxml_forward_path *path);
+/* An expression to describe as a forward path from the input slot. */
+typedef struct sxml_forward_path_expression {
+    sxml_ir_expression_index expression;
+    sxml_ir_slot input;
+} sxml_forward_path_expression;
+
+bool sxml_ir_describe_forward_path(const sxml_ir_unit *unit, sxml_forward_path_expression source,
+                                   sxml_forward_path *path);
 
 SXML_NODISCARD sxml_status sxml_register_plan_write(
     const sxml_ir_unit *unit, sxml_memory_view output, size_t *byte_count);
 
+/* Keeps a reference to the path given to sxml_register_path_open, which
+   must outlive every resume. */
 typedef struct sxml_register_path_producer {
     sxml_named_axis_cursor levels[SXML_FORWARD_PATH_MAX_STEPS];
     size_t depth;
+    const sxml_forward_path *path;
 } sxml_register_path_producer;
 
 void sxml_register_path_open(sxml_register_path_producer *producer, sxml_node_reference root,
                              const sxml_forward_path *path);
-bool sxml_register_path_resume(sxml_register_path_producer *producer, const sxml_forward_path *path,
-                                sxml_node_reference *row, uint64_t *examined);
+/* Adds the nodes it examines to examined, which may be NULL. */
+bool sxml_register_path_resume(sxml_register_path_producer *producer, sxml_node_reference *row,
+                               uint64_t *examined);
 
 bool sxml_ir_describe_path_producer(const sxml_ir_unit *unit, sxml_ir_expression_index index,
                                     sxml_forward_path *path);
 
 struct sxml_dynamic_context;
 
+/* What a register run produced. When handled is false the plan declined,
+   result is untouched, and the caller runs the original IR. */
+typedef struct sxml_register_outcome {
+    bool handled;
+    sxml_sequence result;
+} sxml_register_outcome;
+
+/* A plan over a tree. The caller still owns the input tree. */
+typedef struct sxml_register_tree_request {
+    const sxml_register_plan *plan;
+    sxml_node_reference root;
+    /* The rows of a join; empty for the other plans. */
+    sxml_sequence input;
+} sxml_register_tree_request;
+
 /* Declines before publishing any result if the runtime data needs the
-   original evaluator. The caller still owns the input tree. */
+   original evaluator. */
 SXML_NODISCARD sxml_status sxml_register_plan_run(
-    struct sxml_dynamic_context *context, const sxml_register_plan *plan,
-    sxml_node_reference root, sxml_sequence input, bool *handled, sxml_sequence *result);
+    struct sxml_dynamic_context *context, const sxml_register_tree_request *request,
+    sxml_register_outcome *outcome);
 
 SXML_NODISCARD sxml_status sxml_register_child_count_report_run(
-    struct sxml_dynamic_context *context, const sxml_register_plan *plan,
-    sxml_node_reference root, bool *handled, sxml_sequence *result);
+    struct sxml_dynamic_context *context, const sxml_register_tree_request *request,
+    sxml_register_outcome *outcome);
 
 SXML_NODISCARD sxml_status sxml_register_filtered_prefix_run(
-    struct sxml_dynamic_context *context, const sxml_register_plan *plan,
-    sxml_node_reference root, bool *handled, sxml_sequence *result);
+    struct sxml_dynamic_context *context, const sxml_register_tree_request *request,
+    sxml_register_outcome *outcome);
 
-typedef struct sxml_register_integer_inputs {
+typedef struct sxml_register_integer_request {
+    const sxml_register_plan *plan;
     sxml_sequence values;
     /* A non-null tree reads the verified path in place of values. */
     sxml_node_reference root;
     int64_t operand;
-} sxml_register_integer_inputs;
+} sxml_register_integer_request;
 
 SXML_NODISCARD sxml_status sxml_register_integer_plan_run(
-    struct sxml_dynamic_context *context, const sxml_register_plan *plan,
-    const sxml_register_integer_inputs *inputs, bool *handled, sxml_sequence *result);
+    struct sxml_dynamic_context *context, const sxml_register_integer_request *request,
+    sxml_register_outcome *outcome);
 
-typedef struct sxml_register_distinct_inputs {
+typedef struct sxml_register_distinct_request {
+    const sxml_register_plan *plan;
     sxml_sequence indexes;
     sxml_item array;
     sxml_item membership;
-} sxml_register_distinct_inputs;
+} sxml_register_distinct_request;
 
 SXML_NODISCARD sxml_status sxml_register_distinct_plan_run(
-    struct sxml_dynamic_context *context, const sxml_register_plan *plan,
-    const sxml_register_distinct_inputs *inputs, bool *handled, sxml_sequence *result);
+    struct sxml_dynamic_context *context, const sxml_register_distinct_request *request,
+    sxml_register_outcome *outcome);
 
 typedef struct sxml_register_append_inputs {
     sxml_item base;
@@ -202,8 +233,13 @@ typedef struct sxml_register_append_inputs {
 
 SXML_NODISCARD sxml_status sxml_register_append_plan_run(
     struct sxml_dynamic_context *context, const sxml_register_append_inputs *inputs,
-    bool *handled, sxml_sequence *result);
+    sxml_register_outcome *outcome);
+
+typedef struct sxml_register_cardinality_request {
+    const sxml_register_plan *plan;
+    sxml_item collection;
+} sxml_register_cardinality_request;
 
 SXML_NODISCARD sxml_status sxml_register_cardinality_plan_run(
-    struct sxml_dynamic_context *context, const sxml_register_plan *plan, sxml_item collection,
-    bool *handled, sxml_sequence *result);
+    struct sxml_dynamic_context *context, const sxml_register_cardinality_request *request,
+    sxml_register_outcome *outcome);

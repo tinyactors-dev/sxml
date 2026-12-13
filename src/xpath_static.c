@@ -2105,7 +2105,7 @@ sxml_status sxml_xpath_resolve_sequence_type(
     const sxml_xpath_type_request *request, sxml_sequence_type *sequence_type) {
     type_resolver resolver = make_type_resolver(request);
     type_machine machine = {.resolver = &resolver};
-    sxml_sequence_type resolved = {0};
+    sxml_sequence_type resolved = {.item_type = {0}, .occurrence = SXML_OCCURRENCE_EXACTLY_ONE};
     sxml_status status = run_type_machine(
         &machine, begin_sequence_type(
                       &machine, (sequence_type_part){.node = request->type_node,

@@ -1021,9 +1021,9 @@ sxml_status sxml_tree_builder_copy_node(sxml_tree_builder builder,
     if (builder.operations == NULL || request->node.tree == NULL) {
         return SXML_STATUS_INVALID_ARGUMENT;
     }
-    bool handled;
-    sxml_status status = sxml_arena_tree_try_copy_element(builder, request, &handled);
-    if (status != SXML_STATUS_OK || handled) {
+    sxml_arena_copy_outcome outcome = SXML_ARENA_COPY_DECLINED;
+    sxml_status status = sxml_arena_tree_try_copy_element(builder, request, &outcome);
+    if (status != SXML_STATUS_OK || outcome == SXML_ARENA_COPY_DONE) {
         return status;
     }
     sxml_node_copy copy = {

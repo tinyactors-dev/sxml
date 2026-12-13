@@ -20,16 +20,16 @@ typedef struct verify_scope {
     uint32_t slot_count;
 } verify_scope;
 
-static bool pc_in_scope(const verify_scope *scope, uint32_t pc) {
-    return pc >= scope->first_pc && pc < scope->end_pc;
+static bool pc_in_scope(const verify_scope *scope, uint32_t instruction_number) {
+    return instruction_number >= scope->first_pc && instruction_number < scope->end_pc;
 }
 
 static bool forward_pc_in_scope(const verify_scope *scope, uint32_t from_pc, uint32_t target_pc) {
     return target_pc > from_pc && target_pc < scope->end_pc;
 }
 
-static bool optional_pc_in_scope(const verify_scope *scope, uint32_t pc) {
-    return pc == SXML_BYTECODE_PC_NONE || pc_in_scope(scope, pc);
+static bool optional_pc_in_scope(const verify_scope *scope, uint32_t instruction_number) {
+    return instruction_number == SXML_BYTECODE_PC_NONE || pc_in_scope(scope, instruction_number);
 }
 
 static bool slot_in_scope(const verify_scope *scope, sxml_ir_slot slot) {
@@ -170,7 +170,7 @@ static bool verify_stream_chain(const verify_scope *scope, uint32_t root_stream_
         return false;
     }
     uint32_t current = root_stream_index;
-    for (uint32_t hops = 0; hops < scope->program->stream_count && current != 0; hops += 1U) {
+    for (uint32_t hop_count = 0; hop_count < scope->program->stream_count && current != 0; hop_count += 1U) {
         if (current >= scope->program->stream_count) {
             return false;
         }
@@ -246,7 +246,7 @@ static bool instruction_terminates_region(sxml_bytecode_instruction instruction)
     return false;
 }
 
-static bool verify_instruction(const verify_scope *scope, uint32_t pc,
+static bool verify_instruction(const verify_scope *scope, uint32_t instruction_number,
                                sxml_bytecode_instruction instruction) {
     const sxml_bytecode_program *program = scope->program;
     const sxml_ir_unit *unit = scope->unit;
@@ -256,7 +256,7 @@ static bool verify_instruction(const verify_scope *scope, uint32_t pc,
     if (instruction.destination > scope->slot_count) {
         return false;
     }
-    const bool has_next_pc = pc + 1U < scope->end_pc;
+    const bool has_next_pc = instruction_number + 1U < scope->end_pc;
 
     switch ((sxml_bytecode_opcode)instruction.opcode) {
     case SXML_BYTECODE_NOP:
@@ -264,11 +264,11 @@ static bool verify_instruction(const verify_scope *scope, uint32_t pc,
         return false;
 
     case SXML_BYTECODE_JUMP:
-        return instruction.destination == 0 && forward_pc_in_scope(scope, pc, instruction.operand);
+        return instruction.destination == 0 && forward_pc_in_scope(scope, instruction_number, instruction.operand);
 
     case SXML_BYTECODE_JUMP_IF_FALSE_SLOT:
         return has_next_pc && instruction.destination != 0 &&
-               forward_pc_in_scope(scope, pc, instruction.operand);
+               forward_pc_in_scope(scope, instruction_number, instruction.operand);
 
     case SXML_BYTECODE_JUMP_IF_FALSE_ATOM:
         if (!has_next_pc || instruction.destination != 0 ||
@@ -276,7 +276,7 @@ static bool verify_instruction(const verify_scope *scope, uint32_t pc,
             return false;
         }
         return required_atom_is_valid(scope, program->branches[instruction.operand].condition) &&
-               forward_pc_in_scope(scope, pc, program->branches[instruction.operand].else_pc);
+               forward_pc_in_scope(scope, instruction_number, program->branches[instruction.operand].else_pc);
 
     case SXML_BYTECODE_SWITCH_ELEMENT: {
         if (instruction.destination != 0 || instruction.operand >= program->switch_count) {
@@ -284,7 +284,7 @@ static bool verify_instruction(const verify_scope *scope, uint32_t pc,
         }
         const sxml_bytecode_switch *entry = &program->switches[instruction.operand];
         if (!required_atom_is_valid(scope, entry->input) ||
-            !forward_pc_in_scope(scope, pc, entry->default_pc) ||
+            !forward_pc_in_scope(scope, instruction_number, entry->default_pc) ||
             entry->first_case_index > program->switch_case_count ||
             entry->case_count > program->switch_case_count - entry->first_case_index) {
             return false;
@@ -292,7 +292,7 @@ static bool verify_instruction(const verify_scope *scope, uint32_t pc,
         for (uint32_t offset = 0; offset < entry->case_count; offset += 1U) {
             const sxml_bytecode_switch_case switch_case =
                 program->switch_cases[entry->first_case_index + offset];
-            if (!forward_pc_in_scope(scope, pc, switch_case.target_pc)) {
+            if (!forward_pc_in_scope(scope, instruction_number, switch_case.target_pc)) {
                 return false;
             }
             if (offset > 0 &&
@@ -322,7 +322,7 @@ static bool verify_instruction(const verify_scope *scope, uint32_t pc,
             return false;
         }
         const sxml_bytecode_plan_hook *hook = &program->plan_hooks[instruction.operand];
-        if (hook->skip_pc <= pc || hook->skip_pc > scope->end_pc) {
+        if (hook->skip_pc <= instruction_number || hook->skip_pc > scope->end_pc) {
             return false;
         }
         if (hook->skip_pc == scope->end_pc && instruction.destination != 0) {
@@ -775,8 +775,8 @@ sxml_status sxml_bytecode_verify(const sxml_ir_unit *unit, const sxml_bytecode_p
                                     .first_pc = bc_function->first_pc,
                                     .end_pc = end_pc,
                                     .slot_count = ir_function->slot_count};
-        for (uint32_t pc = scope.first_pc; pc < scope.end_pc; pc += 1U) {
-            if (!verify_instruction(&scope, pc, program->instructions[pc])) {
+        for (uint32_t instruction_number = scope.first_pc; instruction_number < scope.end_pc; instruction_number += 1U) {
+            if (!verify_instruction(&scope, instruction_number, program->instructions[instruction_number])) {
                 return SXML_STATUS_INVALID_ARGUMENT;
             }
         }

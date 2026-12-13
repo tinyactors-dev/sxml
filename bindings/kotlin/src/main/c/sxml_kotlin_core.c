@@ -20,25 +20,25 @@
 
 JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *machine, void *reserved);
 // ast-grep-ignore: too-many-parameters
-JNIEXPORT jint JNICALL Java_dev_tinyactors_sxml_Native_coreCall(JNIEnv *environment, jclass owner,
+JNIEXPORT jint JNICALL Java_dev_tinyactors_sxml_Native_coreCall(JNIEnv *environment, jclass owner, // NOLINT(readability-identifier-naming): name and signature fixed by JNI
                                                                 jint function, jlong frame);
-JNIEXPORT jlong JNICALL Java_dev_tinyactors_sxml_Native_coreAddress(JNIEnv *environment,
+JNIEXPORT jlong JNICALL Java_dev_tinyactors_sxml_Native_coreAddress(JNIEnv *environment, // NOLINT(readability-identifier-naming): name and signature fixed by JNI
                                                                     jclass owner, jobject buffer);
 // ast-grep-ignore: too-many-parameters
-JNIEXPORT jobject JNICALL Java_dev_tinyactors_sxml_Native_coreView(JNIEnv *environment,
+JNIEXPORT jobject JNICALL Java_dev_tinyactors_sxml_Native_coreView(JNIEnv *environment, // NOLINT(readability-identifier-naming): name and signature fixed by JNI
                                                                    jclass owner, jlong address,
                                                                    jlong byte_count);
 // ast-grep-ignore: too-many-parameters
-JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_coreTarget(JNIEnv *environment, jclass owner,
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_coreTarget(JNIEnv *environment, jclass owner, // NOLINT(readability-identifier-naming): name and signature fixed by JNI
                                                                   jlong target, jobject callbacks);
-JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_coreTargetRelease(JNIEnv *environment,
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_coreTargetRelease(JNIEnv *environment, // NOLINT(readability-identifier-naming): name and signature fixed by JNI
                                                                          jclass owner,
                                                                          jlong target);
-JNIEXPORT jlong JNICALL Java_dev_tinyactors_sxml_Native_coreOperations(JNIEnv *environment,
+JNIEXPORT jlong JNICALL Java_dev_tinyactors_sxml_Native_coreOperations(JNIEnv *environment, // NOLINT(readability-identifier-naming): name and signature fixed by JNI
                                                                        jclass owner,
                                                                        jint operations);
 // ast-grep-ignore: too-many-parameters
-JNIEXPORT jint JNICALL Java_dev_tinyactors_sxml_Native_coreThrough(JNIEnv *environment,
+JNIEXPORT jint JNICALL Java_dev_tinyactors_sxml_Native_coreThrough(JNIEnv *environment, // NOLINT(readability-identifier-naming): name and signature fixed by JNI
                                                                    jclass owner, jint callback,
                                                                    jlong table, jlong frame);
 
@@ -52,7 +52,7 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *machine, void *reserved) {
 /* Runs core function number function on the frame at frame. Returns
    sxml_call's status; the function's own is in the frame. */
 // ast-grep-ignore: too-many-parameters
-JNIEXPORT jint JNICALL Java_dev_tinyactors_sxml_Native_coreCall(JNIEnv *environment, jclass owner,
+JNIEXPORT jint JNICALL Java_dev_tinyactors_sxml_Native_coreCall(JNIEnv *environment, jclass owner, // NOLINT(readability-function-size): name and signature fixed by JNI
                                                                 jint function, jlong frame) {
     (void)environment;
     (void)owner;
@@ -75,7 +75,7 @@ JNIEXPORT jlong JNICALL Java_dev_tinyactors_sxml_Native_coreAddress(JNIEnv *envi
    exception is pending it makes no JNI call; the callback then stays
    unanswered and fails. */
 static void sxml_kotlin_upcall(const sxml_call_target *target, uint32_t callback, void *frame) {
-    JavaVM *machine = target->runtime;
+    JavaVM *machine = (JavaVM *)target->runtime;
     JNIEnv *environment = NULL;
     if ((*machine)->GetEnv(machine, (void **)&environment, JNI_VERSION_1_6) != JNI_OK ||
         (*environment)->ExceptionCheck(environment)) {
@@ -94,7 +94,7 @@ static void sxml_kotlin_upcall(const sxml_call_target *target, uint32_t callback
 /* Fills the sxml_call_target at target: its upcall, this JVM and a global
    reference to callbacks. */
 // ast-grep-ignore: too-many-parameters
-JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_coreTarget(JNIEnv *environment, jclass owner,
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_coreTarget(JNIEnv *environment, jclass owner, // NOLINT(readability-function-size): name and signature fixed by JNI
                                                                   jlong target,
                                                                   jobject callbacks) {
     (void)owner;
@@ -104,7 +104,7 @@ JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_coreTarget(JNIEnv *enviro
         return;
     }
     *filled = (sxml_call_target){.upcall = sxml_kotlin_upcall,
-                                 .runtime = machine,
+                                 .runtime = (void *)machine,
                                  .object = (*environment)->NewGlobalRef(environment, callbacks)};
 }
 
@@ -138,7 +138,7 @@ JNIEXPORT jlong JNICALL Java_dev_tinyactors_sxml_Native_coreOperations(JNIEnv *e
    frame at frame, as sxml_call_through does: how Kotlin calls an interface
    core made, such as a bundle's resolver. */
 // ast-grep-ignore: too-many-parameters
-JNIEXPORT jint JNICALL Java_dev_tinyactors_sxml_Native_coreThrough(JNIEnv *environment,
+JNIEXPORT jint JNICALL Java_dev_tinyactors_sxml_Native_coreThrough(JNIEnv *environment, // NOLINT(readability-function-size): name and signature fixed by JNI
                                                                    jclass owner, jint callback,
                                                                    jlong table, jlong frame) {
     (void)environment;
@@ -153,7 +153,7 @@ JNIEXPORT jint JNICALL Java_dev_tinyactors_sxml_Native_coreThrough(JNIEnv *envir
 /* A direct buffer over byte_count bytes at address, which Kotlin reads
    while core keeps them valid. */
 // ast-grep-ignore: too-many-parameters
-JNIEXPORT jobject JNICALL Java_dev_tinyactors_sxml_Native_coreView(JNIEnv *environment,
+JNIEXPORT jobject JNICALL Java_dev_tinyactors_sxml_Native_coreView(JNIEnv *environment, // NOLINT(readability-function-size): name and signature fixed by JNI
                                                                    jclass owner, jlong address,
                                                                    jlong byte_count) {
     (void)owner;

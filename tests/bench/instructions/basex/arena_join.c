@@ -54,16 +54,55 @@ typedef struct {
     bool has_next;
 } children;
 
-static void check(bool success, const char *description) {
-    if (!success) {
-        fprintf(stderr, "Arena report: %s\n", description);
-        exit(EXIT_FAILURE);
+_Noreturn static void fail(const char *description) {
+    (void)fprintf(stderr, "Arena report: %s\n", description);
+    exit(EXIT_FAILURE);
+}
+
+static void check_status(sxml_status status, const char *description) {
+    if (status != SXML_STATUS_OK) {
+        fail(description);
     }
+}
+
+/* byte_count bytes (at least one) from the default allocator. */
+static void *allocate(size_t byte_count) {
+    return sxml_bench_allocate(sxml_default_allocator(), byte_count == 0 ? 1 : byte_count);
+}
+
+static void *allocate_zeroed(size_t count, size_t element_size) {
+    if (element_size != 0 && count > SIZE_MAX / element_size) {
+        fail("allocation too large");
+    }
+    void *memory = allocate(count * element_size);
+    memset(memory, 0, count * element_size);
+    return memory;
+}
+
+static void release(void *memory) { sxml_allocator_release(sxml_default_allocator(), memory); }
+
+/* A block that grows: its memory (NULL when empty), the bytes it holds,
+   and the bytes it must hold. */
+typedef struct block_growth {
+    void *memory;
+    size_t used_byte_count;
+    size_t new_byte_count;
+} block_growth;
+
+/* Moves growth's bytes into a new block of new_byte_count bytes and
+   releases the old block. */
+static void *grow(block_growth growth) {
+    void *grown = allocate(growth.new_byte_count);
+    if (growth.used_byte_count != 0) {
+        memcpy(grown, growth.memory, growth.used_byte_count);
+    }
+    release(growth.memory);
+    return grown;
 }
 
 static sxml_node_description describe(sxml_node_reference node) {
     sxml_node_description description;
-    check(sxml_node_describe(node, &description) == SXML_STATUS_OK, "cannot describe node");
+    check_status(sxml_node_describe(node, &description), "cannot describe node");
     return description;
 }
 
@@ -105,8 +144,7 @@ static sxml_byte_view attribute(sxml_node_reference element, sxml_name_identifie
         ++element.node_index.index;
         if (describe(element).node_name.index == name.index) {
             sxml_byte_view value;
-            check(sxml_node_get_content(element, &value) == SXML_STATUS_OK,
-                  "cannot read attribute");
+            check_status(sxml_node_get_content(element, &value), "cannot read attribute");
             /* A NULL view denotes absence. An empty attribute still matches
                another empty attribute under XQuery general equality. */
             if (value.byte_count == 0) {
@@ -130,17 +168,19 @@ static key_count *find_slot(counts table, sxml_byte_view key) {
 
 static void grow_counts(counts *table) {
     const size_t capacity = table->capacity == 0 ? 32 : table->capacity * 2;
-    check(capacity > table->capacity, "too many keys");
-    counts grown = {.slots = calloc(capacity, sizeof(*grown.slots)),
-                    .capacity = capacity, .used = table->used};
-    check(grown.slots != NULL, "cannot allocate key counts");
+    if (capacity <= table->capacity) {
+        fail("too many keys");
+    }
+    counts grown = {.slots = allocate_zeroed(capacity, sizeof(*grown.slots)),
+                    .capacity = capacity,
+                    .used = table->used};
     for (size_t index = 0; index < table->capacity; ++index) {
         const key_count buyer = table->slots[index];
         if (buyer.key.bytes != NULL) {
             *find_slot(grown, buyer.key) = buyer;
         }
     }
-    free(table->slots);
+    release(table->slots);
     *table = grown;
 }
 
@@ -198,17 +238,21 @@ static void append(report *output, sxml_byte_view bytes) {
     if (bytes.byte_count == 0) {
         return;
     }
-    check(bytes.byte_count <= SIZE_MAX - output->length, "report too large");
+    if (bytes.byte_count > SIZE_MAX - output->length) {
+        fail("report too large");
+    }
     const size_t required = output->length + bytes.byte_count;
     if (required > output->capacity) {
         size_t capacity = output->capacity == 0 ? 1024 : output->capacity;
         while (capacity < required) {
-            check(capacity <= SIZE_MAX / 2, "report too large");
+            if (capacity > SIZE_MAX / 2) {
+                fail("report too large");
+            }
             capacity *= 2;
         }
-        uint8_t *grown = realloc(output->bytes, capacity);
-        check(grown != NULL, "cannot allocate report");
-        output->bytes = grown;
+        output->bytes = grow((block_growth){.memory = output->bytes,
+                                            .used_byte_count = output->length,
+                                            .new_byte_count = capacity});
         output->capacity = capacity;
     }
     memcpy(output->bytes + output->length, bytes.bytes, bytes.byte_count);
@@ -227,15 +271,15 @@ static void append_count(report *output, size_t count) {
 }
 
 static sxml_name_identifier name(sxml_name_pool *pool, sxml_byte_view text) {
-    sxml_name_identifier id;
-    check(sxml_name_pool_intern_name(pool, &(sxml_name_request){.local_name = text}, &id) ==
-              SXML_STATUS_OK, "cannot intern name");
-    return id;
+    sxml_name_identifier identifier;
+    check_status(
+        sxml_name_pool_intern_name(pool, &(sxml_name_request){.local_name = text}, &identifier),
+        "cannot intern name");
+    return identifier;
 }
 
-arena_join *arena_join_create(bench *run, sxml_sequence document) {
-    arena_join *join = malloc(sizeof(*join));
-    check(join != NULL, "cannot allocate join");
+arena_join *sxml_arena_join_create(bench *run, sxml_sequence document) {
+    arena_join *join = allocate(sizeof(*join));
     sxml_name_pool *pool = run->names;
     *join = (arena_join){
         .host = run,
@@ -253,37 +297,39 @@ arena_join *arena_join_create(bench *run, sxml_sequence document) {
         .price = name(pool, SXML_BYTE_VIEW_FROM_LITERAL("price")),
         .itemref = name(pool, SXML_BYTE_VIEW_FROM_LITERAL("itemref")),
     };
-    check(sxml_item_get_node(document.content, &join->root) == SXML_STATUS_OK,
-          "expected one XML document");
+    check_status(sxml_item_get_node(document.content, &join->root), "expected one XML document");
     return join;
 }
 
-void arena_join_destroy(arena_join *join) {
+void sxml_arena_join_destroy(arena_join *join) {
     if (join != NULL) {
-        free(join->cached.slots);
-        free(join->person_ids);
-        free(join);
+        release(join->cached.slots);
+        release(join->person_ids);
+        release(join);
     }
 }
 
-static void project_id(arena_join *join, size_t *capacity, sxml_byte_view id) {
+static void project_id(arena_join *join, size_t *capacity, sxml_byte_view person_id) {
     if (join->person_count == *capacity) {
-        check(*capacity <= SIZE_MAX / 2 / sizeof(*join->person_ids), "too many people");
+        if (*capacity > SIZE_MAX / 2 / sizeof(*join->person_ids)) {
+            fail("too many people");
+        }
         *capacity = *capacity == 0 ? 32 : *capacity * 2;
-        sxml_byte_view *grown = realloc(join->person_ids, *capacity * sizeof(*grown));
-        check(grown != NULL, "cannot allocate person IDs");
-        join->person_ids = grown;
+        join->person_ids =
+            grow((block_growth){.memory = join->person_ids,
+                                .used_byte_count = join->person_count * sizeof(*join->person_ids),
+                                .new_byte_count = *capacity * sizeof(*join->person_ids)});
     }
-    join->person_ids[join->person_count++] = id;
+    join->person_ids[join->person_count++] = person_id;
 }
 
-static void append_person(report *output, counts table, sxml_byte_view id) {
+static void append_person(report *output, counts table, sxml_byte_view person_id) {
     if (output->length != 0) {
         append(output, SXML_BYTE_VIEW_FROM_LITERAL("\n"));
     }
-    append(output, id);
+    append(output, person_id);
     append(output, SXML_BYTE_VIEW_FROM_LITERAL("|"));
-    append_count(output, id.bytes == NULL ? 0 : find_slot(table, id)->count);
+    append_count(output, person_id.bytes == NULL ? 0 : find_slot(table, person_id)->count);
 }
 
 /* A requested field can be an attribute of a named child, or the
@@ -297,7 +343,9 @@ static sxml_byte_view project_field(sxml_node_reference row, sxml_name_identifie
         return (sxml_byte_view){0};
     }
     sxml_node_reference extra;
-    check(!next_named(&fields, field, &extra), "expected a singleton field");
+    if (next_named(&fields, field, &extra)) {
+        fail("expected a singleton field");
+    }
     if (attribute_name.index != 0) {
         return attribute(child, attribute_name);
     }
@@ -306,28 +354,31 @@ static sxml_byte_view project_field(sxml_node_reference row, sxml_name_identifie
         return SXML_BYTE_VIEW_FROM_LITERAL("");
     }
     const sxml_node_description description = describe(text.node);
-    check(description.node_kind == SXML_NODE_KIND_TEXT && !description.has_next_sibling,
-          "expected flat field text");
+    if (description.node_kind != SXML_NODE_KIND_TEXT || description.has_next_sibling) {
+        fail("expected flat field text");
+    }
     sxml_byte_view value;
-    check(sxml_node_get_content(text.node, &value) == SXML_STATUS_OK, "cannot read field text");
+    check_status(sxml_node_get_content(text.node, &value), "cannot read field text");
     return value;
 }
 
 static sxml_sequence finish_report(arena_join *join, report *output) {
-    const sxml_sequence value = bench_string(
+    const sxml_sequence value = sxml_bench_string(
         join->host, (sxml_byte_view){.bytes = output->bytes, .byte_count = output->length});
-    free(output->bytes);
+    release(output->bytes);
     return value;
 }
 
 static void record_group_member(key_count *entry, sxml_node_reference item) {
     if (entry->count == entry->member_capacity) {
-        check(entry->member_capacity <= SIZE_MAX / 2 / sizeof(*entry->members),
-              "too many group members");
+        if (entry->member_capacity > SIZE_MAX / 2 / sizeof(*entry->members)) {
+            fail("too many group members");
+        }
         entry->member_capacity = entry->member_capacity == 0 ? 8 : entry->member_capacity * 2;
-        uint32_t *grown = realloc(entry->members, entry->member_capacity * sizeof(*grown));
-        check(grown != NULL, "cannot allocate group members");
-        entry->members = grown;
+        entry->members = grow(
+            (block_growth){.memory = entry->members,
+                           .used_byte_count = entry->count * sizeof(*entry->members),
+                           .new_byte_count = entry->member_capacity * sizeof(*entry->members)});
     }
     entry->members[entry->count] = item.node_index.index;
 }
@@ -343,7 +394,10 @@ static int compare_groups(const void *left, const void *right) {
     return (first.byte_count > second.byte_count) - (first.byte_count < second.byte_count);
 }
 
-static sxml_sequence group_report(arena_join *join, bool keeps_members) {
+/* The item count of each location, ordered by location; mode
+   SXML_ARENA_GROUP_ITEMS also records each group's items. */
+static sxml_sequence group_report(arena_join *join, arena_join_mode mode) {
+    const bool keeps_members = mode == SXML_ARENA_GROUP_ITEMS;
     counts table = {0};
     grow_counts(&table);
     children sites = children_of(join->root);
@@ -369,8 +423,10 @@ static sxml_sequence group_report(arena_join *join, bool keeps_members) {
             }
         }
     }
-    key_count **ordered = malloc(table.used * sizeof(*ordered));
-    check(table.used == 0 || ordered != NULL, "cannot allocate group ordering");
+    if (table.used > SIZE_MAX / sizeof(key_count *)) {
+        fail("too many groups");
+    }
+    key_count **ordered = (key_count **)allocate(table.used * sizeof(key_count *));
     size_t length = 0;
     for (size_t index = 0; index < table.capacity; ++index) {
         if (table.slots[index].key.bytes != NULL) {
@@ -378,7 +434,7 @@ static sxml_sequence group_report(arena_join *join, bool keeps_members) {
         }
     }
     if (length > 1) {
-        qsort(ordered, length, sizeof(*ordered), compare_groups);
+        qsort((void *)ordered, length, sizeof(*ordered), compare_groups);
     }
     report output = {0};
     for (size_t index = 0; index < length; ++index) {
@@ -388,10 +444,10 @@ static sxml_sequence group_report(arena_join *join, bool keeps_members) {
         append(&output, ordered[index]->key);
         append(&output, SXML_BYTE_VIEW_FROM_LITERAL("|"));
         append_count(&output, ordered[index]->count);
-        free(ordered[index]->members);
+        release(ordered[index]->members);
     }
-    free(ordered);
-    free(table.slots);
+    release((void *)ordered);
+    release(table.slots);
     return finish_report(join, &output);
 }
 
@@ -409,18 +465,25 @@ static bool passes_price(sxml_byte_view price) {
         }
         ++index;
     }
-    check(index != 0, "expected unsigned decimal price");
+    if (index == 0) {
+        fail("expected unsigned decimal price");
+    }
     if (index < price.byte_count && price.bytes[index] == '.') {
         ++index;
         while (index < price.byte_count && price.bytes[index] >= '0' && price.bytes[index] <= '9') {
             ++index;
         }
     }
-    check(index == price.byte_count, "expected unsigned decimal price");
+    if (index != price.byte_count) {
+        fail("expected unsigned decimal price");
+    }
     return integer_part >= 100;
 }
 
-static sxml_sequence extract_report(arena_join *join, bool projects_eagerly) {
+/* The auctions that pass the price filter; mode SXML_ARENA_EXTRACT_EAGER
+   projects every field before filtering. */
+static sxml_sequence extract_report(arena_join *join, arena_join_mode mode) {
+    const bool projects_eagerly = mode == SXML_ARENA_EXTRACT_EAGER;
     report output = {0};
     children sites = children_of(join->root);
     sxml_node_reference site, section, auction;
@@ -453,14 +516,14 @@ static sxml_sequence extract_report(arena_join *join, bool projects_eagerly) {
     return finish_report(join, &output);
 }
 
-sxml_sequence arena_join_evaluate(arena_join *join, arena_join_mode mode) {
-    if (mode == ARENA_GROUP_COUNTS || mode == ARENA_GROUP_ITEMS) {
-        return group_report(join, mode == ARENA_GROUP_ITEMS);
+sxml_sequence sxml_arena_join_evaluate(arena_join *join, arena_join_mode mode) {
+    if (mode == SXML_ARENA_GROUP_COUNTS || mode == SXML_ARENA_GROUP_ITEMS) {
+        return group_report(join, mode);
     }
-    if (mode == ARENA_EXTRACT_LATE || mode == ARENA_EXTRACT_EAGER) {
-        return extract_report(join, mode == ARENA_EXTRACT_EAGER);
+    if (mode == SXML_ARENA_EXTRACT_LATE || mode == SXML_ARENA_EXTRACT_EAGER) {
+        return extract_report(join, mode);
     }
-    const bool reuse_counts = mode != ARENA_JOIN_FRESH;
+    const bool reuse_counts = mode != SXML_ARENA_JOIN_FRESH;
     counts table = reuse_counts ? join->cached : (counts){0};
     if (table.slots == NULL) {
         table = count_buyers(join);
@@ -469,12 +532,12 @@ sxml_sequence arena_join_evaluate(arena_join *join, arena_join_mode mode) {
         }
     }
     report output = {0};
-    if (mode == ARENA_JOIN_PROJECT && join->has_projection) {
+    if (mode == SXML_ARENA_JOIN_PROJECT && join->has_projection) {
         for (size_t index = 0; index < join->person_count; ++index) {
             append_person(&output, table, join->person_ids[index]);
         }
     } else {
-        const bool projecting = mode == ARENA_JOIN_PROJECT;
+        const bool projecting = mode == SXML_ARENA_JOIN_PROJECT;
         size_t projection_capacity = 0;
         children sites = children_of(join->root);
         sxml_node_reference site, section, person;
@@ -483,18 +546,18 @@ sxml_sequence arena_join_evaluate(arena_join *join, arena_join_mode mode) {
             while (next_named(&sections, join->people, &section)) {
                 children people = children_of(section);
                 while (next_named(&people, join->person, &person)) {
-                    const sxml_byte_view id = attribute(person, join->id_attribute);
+                    const sxml_byte_view person_id = attribute(person, join->id_attribute);
                     if (projecting) {
-                        project_id(join, &projection_capacity, id);
+                        project_id(join, &projection_capacity, person_id);
                     }
-                    append_person(&output, table, id);
+                    append_person(&output, table, person_id);
                 }
             }
         }
         join->has_projection |= projecting;
     }
     if (!reuse_counts) {
-        free(table.slots);
+        release(table.slots);
     }
     return finish_report(join, &output);
 }

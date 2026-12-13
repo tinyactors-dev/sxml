@@ -1991,7 +1991,7 @@ static sxml_status add_type_tests(sxml_xpath_lowerer *state,
         for (size_t skipped = 1; skipped < type_number; skipped += 1) {
             type_node = next_of(state, type_node);
         }
-        sxml_sequence_type sequence_type = {0};
+        sxml_sequence_type sequence_type = {.item_type = {0}, .occurrence = SXML_OCCURRENCE_EXACTLY_ONE};
         status = sxml_xpath_lowerer_resolve_sequence_type(state, type_node, &sequence_type);
         sxml_ir_expression_index instance_of = {0};
         if (status == SXML_STATUS_OK) {

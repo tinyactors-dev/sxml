@@ -612,19 +612,23 @@ sxml_schematron_inherited sxml_schematron_inherited_of(
 
 /* -------------------------------------------------------------- Errors */
 
-/* Remembers a report's code and place; *is_repeated when the same one
+typedef struct report_repetition {
+    bool is_repeated;
+} report_repetition;
+
+/* Remembers a report's code and place; is_repeated when the same one
    was reported before (an element read again, an expression copied). */
 static sxml_status remember_report(sxml_schematron_compilation *compilation,
-                                   const sxml_schema_report *report, bool *is_repeated) {
+                                   const sxml_schema_report *report, report_repetition *repetition) {
     const sxml_schema_report *reported = compilation->reported.elements;
-    *is_repeated = false;
+    repetition->is_repeated = false;
     for (size_t report_index = 0; report_index < compilation->reported.count; report_index += 1) {
         const sxml_schema_report *earlier = &reported[report_index];
         if (earlier->location.line_number == report->location.line_number &&
             earlier->location.column_number == report->location.column_number &&
             sxml_byte_view_equals(earlier->location.source_name, report->location.source_name) &&
             sxml_byte_view_equals(earlier->code.local_name, report->code.local_name)) {
-            *is_repeated = true;
+            repetition->is_repeated = true;
             return SXML_STATUS_OK;
         }
     }
@@ -642,9 +646,9 @@ static sxml_status deliver_warning(sxml_schematron_compilation *compilation,
     if (sink.operations == NULL || sink.operations->receive == NULL) {
         return SXML_STATUS_OK;
     }
-    bool is_repeated = false;
-    sxml_status status = remember_report(compilation, report, &is_repeated);
-    if (status != SXML_STATUS_OK || is_repeated) {
+    report_repetition repetition = {.is_repeated = false};
+    sxml_status status = remember_report(compilation, report, &repetition);
+    if (status != SXML_STATUS_OK || repetition.is_repeated) {
         return status;
     }
     status = sink.operations->receive(sink.state, report);
@@ -657,9 +661,9 @@ static sxml_status deliver_warning(sxml_schematron_compilation *compilation,
 static sxml_status deliver_report(sxml_schematron_compilation *compilation,
                                   const sxml_schema_report *report,
                                   const sxml_error_record *record_form) {
-    bool is_repeated = false;
-    const sxml_status remembered = remember_report(compilation, report, &is_repeated);
-    if (remembered != SXML_STATUS_OK || is_repeated) {
+    report_repetition repetition = {.is_repeated = false};
+    const sxml_status remembered = remember_report(compilation, report, &repetition);
+    if (remembered != SXML_STATUS_OK || repetition.is_repeated) {
         /* The same error at the same place: an element read again. */
         return remembered;
     }

@@ -220,6 +220,9 @@ typedef struct length_histogram {
 
 static void complete_histogram(length_histogram *histogram) {
     const uint32_t maximum = histogram->maximum_bit_count;
+    if (maximum < 2 || maximum > SXML_DEFLATE_MAXIMUM_CODE_BIT_COUNT) {
+        return;
+    }
     const uint32_t target = UINT32_C(1) << maximum;
     uint32_t kraft_sum = 0;
     for (uint32_t bit_count = 1; bit_count <= maximum; bit_count++) {
@@ -229,7 +232,7 @@ static void complete_histogram(length_histogram *histogram) {
        deepest level above the maximum one level down. */
     while (kraft_sum > target) {
         uint32_t bit_count = maximum - 1;
-        while (histogram->counts[bit_count] == 0) {
+        while (bit_count > 1 && histogram->counts[bit_count] == 0) {
             bit_count--;
         }
         histogram->counts[bit_count]--;
@@ -240,7 +243,7 @@ static void complete_histogram(length_histogram *histogram) {
        what is left, until none is. */
     while (kraft_sum < target) {
         uint32_t bit_count = maximum;
-        while (histogram->counts[bit_count] == 0) {
+        while (bit_count > 1 && histogram->counts[bit_count] == 0) {
             bit_count--;
         }
         histogram->counts[bit_count]--;

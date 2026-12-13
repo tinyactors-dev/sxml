@@ -148,14 +148,19 @@ typedef struct sxml_xslt_mode_query {
     bool is_default_mode;
 } sxml_xslt_mode_query;
 
-/* Writes true to *is_guaranteed when query's instruction names one mode
+/* Whether what was assessed is guaranteed-streamable. */
+typedef struct sxml_xslt_streamability_guarantee {
+    bool is_guaranteed;
+} sxml_xslt_streamability_guarantee;
+
+/* Writes true to guarantee->is_guaranteed when query's instruction names one mode
    (not #current or #all), or query names one, that is declared
    streamable="yes" (6.9.1) and every template rule applicable to it is
    guaranteed-streamable. Returns
    SXML_STATUS_INVALID_ARGUMENT for a missing or unsealed AST and the
    allocator's failures. */
 SXML_NODISCARD sxml_status sxml_xslt_assess_mode(const sxml_xslt_mode_query *query,
-                                                bool *is_guaranteed);
+                                                 sxml_xslt_streamability_guarantee *guarantee);
 
 /* The xsl:accumulator declarations of an AST declared streamable, for
    streamed evaluation (D231): their rules run in shallow stream windows,
@@ -167,12 +172,12 @@ typedef struct sxml_xslt_accumulator_query {
     const sxml_name_pool *name_pool;
 } sxml_xslt_accumulator_query;
 
-/* Writes true to *is_guaranteed when every xsl:accumulator of query's AST
+/* Writes true to guarantee->is_guaranteed when every xsl:accumulator of query's AST
    declared streamable="yes" is guaranteed-streamable. Returns
    SXML_STATUS_INVALID_ARGUMENT for a missing or unsealed AST and the
    allocator's failures. */
 SXML_NODISCARD sxml_status sxml_xslt_assess_accumulators(const sxml_xslt_accumulator_query *query,
-                                                        bool *is_guaranteed);
+                                                        sxml_xslt_streamability_guarantee *guarantee);
 
 /* A template rule and an xsl:apply-templates of one AST. */
 typedef struct sxml_xslt_mode_pair {

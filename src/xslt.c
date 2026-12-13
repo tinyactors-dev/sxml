@@ -541,10 +541,7 @@ static sxml_xslt_stylesheet *sxml_stylesheet_place(sxml_memory_view memory,
     /* The stripping's address is the document preparation's state. */
     new_stylesheet->stripping = (sxml_xslt_whitespace_stripping){
         .rules = &new_stylesheet->whitespace_rules, .processor = new_stylesheet->processor};
-    sxml_processor_note_program(
-        new_stylesheet->processor,
-        sxml_processor_unit_reads_source_locations(new_stylesheet->processor,
-                                                   new_stylesheet->unit));
+    sxml_processor_note_program(new_stylesheet->processor, new_stylesheet->unit);
     return new_stylesheet;
 }
 
@@ -1297,14 +1294,17 @@ static sxml_status sxml_transformation_open_stream(sxml_transformation *transfor
         request->result_delivery != SXML_XSLT_RESULT_DELIVERY_SERIALIZED) {
         return SXML_STATUS_OK;
     }
-    return sxml_xslt_result_writer_start_principal_stream(
+    sxml_xslt_principal_stream_start start = {.streams = false};
+    const sxml_status status = sxml_xslt_result_writer_start_principal_stream(
         transformation->writer,
         &(sxml_xslt_principal_result_request){.value = sxml_sequence_empty(),
                                               .output_definition = request->output_definition,
                                               .result_delivery = request->result_delivery,
                                               .output_stream = request->output_stream,
                                               .error_record = request->error_record},
-        &transformation->streams_result_document);
+        &start);
+    transformation->streams_result_document = start.streams;
+    return status;
 }
 
 static sxml_status sxml_transformation_prime(sxml_transformation *transformation) {
@@ -1369,17 +1369,19 @@ sxml_status sxml_xslt_stylesheet_transform(const sxml_xslt_stylesheet *styleshee
 
 sxml_status sxml_xslt_stylesheet_streams_source(const sxml_xslt_stylesheet *stylesheet,
                                                 const sxml_xslt_transformation_request *request,
-                                                bool *streams) {
-    if (stylesheet == NULL || request == NULL || streams == NULL) {
+                                                sxml_xslt_source_access *access) {
+    if (stylesheet == NULL || request == NULL || access == NULL) {
         return SXML_STATUS_INVALID_ARGUMENT;
     }
-    *streams = false;
+    *access = SXML_XSLT_SOURCE_ACCESS_TREE;
     if (request->invocation_kind != SXML_XSLT_INVOCATION_KIND_APPLY_TEMPLATES) {
         return SXML_STATUS_OK;
     }
     const sxml_xslt_invocation_mode_entry *mode =
         sxml_manifest_find_mode(&stylesheet->manifest, request);
-    *streams = mode != NULL && mode->streams_source;
+    if (mode != NULL && mode->streams_source) {
+        *access = SXML_XSLT_SOURCE_ACCESS_STREAMED;
+    }
     return SXML_STATUS_OK;
 }
 

@@ -4,7 +4,7 @@
 
 #include <stdalign.h>
 
-enum { INTEGER_BYTES = 8 };
+enum { SXML_STORAGE_INTEGER_BYTES = 8 };
 
 struct sxml_storage_integer_import {
     sxml_allocator allocator;
@@ -19,19 +19,26 @@ struct sxml_storage_integer_import {
     bool finished;
 };
 
-static int64_t decode_integer(const uint8_t bytes[static INTEGER_BYTES]) {
+static int64_t decode_integer(const uint8_t bytes[static SXML_STORAGE_INTEGER_BYTES]) {
     uint64_t bits = 0;
-    for (unsigned i = 0; i < INTEGER_BYTES; ++i) {
-        bits |= (uint64_t)bytes[i] << (8U * i);
+    for (unsigned byte_offset = 0; byte_offset < SXML_STORAGE_INTEGER_BYTES; ++byte_offset) {
+        bits |= (uint64_t)bytes[byte_offset] << (8U * byte_offset);
     }
     return bits <= INT64_MAX ? (int64_t)bits : -1 - (int64_t)~bits;
 }
 
 sxml_status sxml_storage_integer_import_create(
-    sxml_allocator allocator, sxml_item_heap *heap, sxml_storage_source source,
-    sxml_storage_range range, size_t window_bytes, sxml_storage_integer_import **import) {
-    if (heap == NULL || import == NULL || range.byte_count % INTEGER_BYTES != 0 ||
-        window_bytes < INTEGER_BYTES) {
+    sxml_allocator allocator, const sxml_storage_integer_import_configuration *configuration,
+    sxml_storage_integer_import **import) {
+    if (configuration == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_item_heap *heap = configuration->heap;
+    const sxml_storage_source source = configuration->source;
+    const sxml_storage_range range = configuration->range;
+    const size_t window_bytes = configuration->window_bytes;
+    if (heap == NULL || import == NULL || range.byte_count % SXML_STORAGE_INTEGER_BYTES != 0 ||
+        window_bytes < SXML_STORAGE_INTEGER_BYTES) {
         return SXML_STATUS_INVALID_ARGUMENT;
     }
     if (range.offset > source.byte_count || range.byte_count > source.byte_count - range.offset) {
@@ -46,11 +53,18 @@ sxml_status sxml_storage_integer_import_create(
     }
     sxml_storage_integer_import *created = memory;
     *created = (sxml_storage_integer_import){.allocator = allocator, .remaining = range,
-        .window_bytes = window_bytes - window_bytes % INTEGER_BYTES, .sequence = sxml_sequence_empty()};
-    status = sxml_storage_reader_create(allocator, source, created->window_bytes, &created->reader);
-    if (status == SXML_STATUS_OK && range.byte_count / INTEGER_BYTES >= 2) {
-        status = sxml_sequence_allocate_packed_integers(heap, range.byte_count / INTEGER_BYTES,
-            &created->sequence, &created->values);
+        .window_bytes = window_bytes - window_bytes % SXML_STORAGE_INTEGER_BYTES, .sequence = sxml_sequence_empty()};
+    status = sxml_storage_reader_create(allocator,
+        &(sxml_storage_reader_configuration){.source = source, .maximum_bytes = created->window_bytes},
+        &created->reader);
+    if (status == SXML_STATUS_OK && range.byte_count / SXML_STORAGE_INTEGER_BYTES >= 2) {
+        sxml_packed_integer_output allocated;
+        status = sxml_sequence_allocate_packed_integers(heap, range.byte_count / SXML_STORAGE_INTEGER_BYTES,
+                                                        &allocated);
+        if (status == SXML_STATUS_OK) {
+            created->sequence = allocated.sequence;
+            created->values = allocated.values;
+        }
     }
     if (status != SXML_STATUS_OK) {
         sxml_storage_integer_import_destroy(created);
@@ -69,7 +83,8 @@ void sxml_storage_integer_import_destroy(sxml_storage_integer_import *import) {
     sxml_allocator_release(import->allocator, import);
 }
 
-static sxml_status poll_window(sxml_storage_integer_import *import, bool *pending) {
+/* Leaves import->reading true while the window's read is pending. */
+static sxml_status poll_window(sxml_storage_integer_import *import) {
     if (!import->reading) {
         sxml_storage_range window = import->remaining;
         if (window.byte_count > import->window_bytes) {
@@ -86,13 +101,21 @@ static sxml_status poll_window(sxml_storage_integer_import *import, bool *pendin
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    *pending = !read.is_ready;
-    if (*pending) {
+    if (!read.is_ready) {
         return SXML_STATUS_OK;
     }
-    int64_t *values = import->values == NULL ? &import->single : import->values;
-    for (size_t i = 0; i < read.bytes.byte_count; i += INTEGER_BYTES) {
-        values[import->position++] = decode_integer(read.bytes.bytes + i);
+    if (import->values == NULL) {
+        /* A range of one value has no packed output: its window is that value. */
+        if (import->position != 0 || read.bytes.byte_count != SXML_STORAGE_INTEGER_BYTES) {
+            return SXML_STATUS_INPUT_OUTPUT_FAILED;
+        }
+        import->single = decode_integer(read.bytes.bytes);
+        import->position = 1;
+    } else {
+        for (size_t byte_offset = 0; byte_offset < read.bytes.byte_count;
+             byte_offset += SXML_STORAGE_INTEGER_BYTES) {
+            import->values[import->position++] = decode_integer(read.bytes.bytes + byte_offset);
+        }
     }
     import->remaining.offset += read.bytes.byte_count;
     import->remaining.byte_count -= read.bytes.byte_count;
@@ -107,13 +130,12 @@ sxml_status sxml_storage_integer_import_poll(sxml_storage_integer_import *import
         return SXML_STATUS_INVALID_ARGUMENT;
     }
     while (import->remaining.byte_count != 0) {
-        bool pending;
-        const sxml_status status = poll_window(import, &pending);
+        const sxml_status status = poll_window(import);
         if (status != SXML_STATUS_OK) {
             import->finished = true;
             return status;
         }
-        if (pending) {
+        if (import->reading) {
             *result = (sxml_storage_integer_result){0};
             return SXML_STATUS_OK;
         }
@@ -145,8 +167,8 @@ sxml_status sxml_storage_write_integers(sxml_sequence sequence, sxml_output_stre
             return SXML_STATUS_INVALID_ARGUMENT;
         }
         const uint64_t bits = (uint64_t)item.item.payload.integer;
-        for (unsigned i = 0; i < INTEGER_BYTES; ++i) {
-            bytes[used++] = (uint8_t)(bits >> (8U * i));
+        for (unsigned byte_offset = 0; byte_offset < SXML_STORAGE_INTEGER_BYTES; ++byte_offset) {
+            bytes[used++] = (uint8_t)(bits >> (8U * byte_offset));
         }
         if (used == sizeof bytes) {
             const sxml_status written = sxml_output_stream_write(stream,

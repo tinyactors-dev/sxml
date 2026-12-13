@@ -414,8 +414,7 @@ sxml_status sxml_xpath_expression_initialize(
         .unit = unit,
         .static_base_uri_bytes = base_uri_memory,
         .static_base_uri_byte_count = static_base_uri.byte_count};
-    sxml_processor_note_program(processor,
-                                sxml_processor_unit_reads_source_locations(processor, unit));
+    sxml_processor_note_program(processor, unit);
     *expression = new_expression;
     return SXML_STATUS_OK;
 }
@@ -707,9 +706,8 @@ sxml_status sxml_evaluate_unit(const sxml_unit_evaluation *evaluation, sxml_sequ
     sxml_sequence value = sxml_sequence_empty();
     /* The documents parsed while it runs keep source locations as the
        unit decides (D313, D318). */
-    const sxml_location_demand previous_demand = sxml_processor_begin_evaluation(
-        evaluation->processor,
-        sxml_processor_unit_reads_source_locations(evaluation->processor, evaluation->unit));
+    const sxml_location_demand previous_demand =
+        sxml_processor_begin_evaluation(evaluation->processor, evaluation->unit);
     status = sxml_evaluator_evaluate(
         resources.dynamic_context,
         &(sxml_evaluation_request){
@@ -849,9 +847,7 @@ sxml_status sxml_xpath_expression_create_from_unit(sxml_allocator allocator,
         .static_base_uri_bytes = base_uri_copy,
         .static_base_uri_byte_count = loaded->static_base_uri.byte_count,
     };
-    sxml_processor_note_program(
-        loaded->processor,
-        sxml_processor_unit_reads_source_locations(loaded->processor, loaded->unit));
+    sxml_processor_note_program(loaded->processor, loaded->unit);
     *expression = new_expression;
     return SXML_STATUS_OK;
 }

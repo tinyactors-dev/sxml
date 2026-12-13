@@ -15,15 +15,15 @@
 #include <string.h>
 
 enum {
-    LEX_MAXIMUM_NFA_STATES = 8192U,
-    LEX_MAXIMUM_DFA_STATES = 16384U,
-    LEX_MAXIMUM_REPEAT_COUNT = 256U,
-    LEX_MAXIMUM_GROUP_DEPTH = 256U,
-    LEX_MAXIMUM_CLASS_RANGES = 512U,
+    SXML_LEX_MAXIMUM_NFA_STATES = 8192U,
+    SXML_LEX_MAXIMUM_DFA_STATES = 16384U,
+    SXML_LEX_MAXIMUM_REPEAT_COUNT = 256U,
+    SXML_LEX_MAXIMUM_GROUP_DEPTH = 256U,
+    SXML_LEX_MAXIMUM_CLASS_RANGES = 512U,
 };
 
-static const uint32_t LEX_NO_STATE = UINT32_MAX;
-static const uint32_t LEX_NO_RULE = UINT32_MAX;
+static const uint32_t lex_no_state = UINT32_MAX;
+static const uint32_t lex_no_rule = UINT32_MAX;
 
 /* ----------------------------------------------------- Byte bitmap helpers */
 
@@ -120,10 +120,10 @@ static size_t lex_encode_utf8(uint32_t codepoint, uint8_t bytes_out[4]) {
 /* --------------------------------------------------------- Thompson NFA */
 
 typedef enum lex_nfa_state_kind {
-    LEX_NFA_STATE_EPSILON = 0,
-    LEX_NFA_STATE_SPLIT,
-    LEX_NFA_STATE_BYTE_CLASS,
-    LEX_NFA_STATE_ACCEPT,
+    SXML_LEX_NFA_STATE_EPSILON = 0,
+    SXML_LEX_NFA_STATE_SPLIT,
+    SXML_LEX_NFA_STATE_BYTE_CLASS,
+    SXML_LEX_NFA_STATE_ACCEPT,
 } lex_nfa_state_kind;
 
 typedef struct lex_nfa_state {
@@ -160,7 +160,7 @@ static void lex_nfa_builder_release(lex_nfa_builder *builder) {
 static sxml_status lex_nfa_add_state(lex_nfa_builder *builder,
                                      const lex_nfa_state *state_value,
                                      uint32_t *state_index_out) {
-    if (builder->state_count >= LEX_MAXIMUM_NFA_STATES) {
+    if (builder->state_count >= SXML_LEX_MAXIMUM_NFA_STATES) {
         *builder->lex_error = SXML_LEX_ERROR_PATTERN_TOO_COMPLEX;
         return SXML_STATUS_DYNAMIC_ERROR;
     }
@@ -198,10 +198,10 @@ static sxml_status lex_nfa_make_epsilon(lex_nfa_builder *builder,
     uint32_t node = 0;
     const sxml_status status = lex_nfa_add_state(
         builder,
-        &(lex_nfa_state){.kind = LEX_NFA_STATE_EPSILON,
-                         .target_primary = LEX_NO_STATE,
-                         .target_secondary = LEX_NO_STATE,
-                         .accept_rule_index = LEX_NO_RULE},
+        &(lex_nfa_state){.kind = SXML_LEX_NFA_STATE_EPSILON,
+                         .target_primary = lex_no_state,
+                         .target_secondary = lex_no_state,
+                         .accept_rule_index = lex_no_rule},
         &node);
     if (status != SXML_STATUS_OK) {
         return status;
@@ -223,10 +223,10 @@ static sxml_status lex_nfa_make_byte_class(lex_nfa_builder *builder,
     uint32_t end_state = 0;
     sxml_status status = lex_nfa_add_state(
         builder,
-        &(lex_nfa_state){.kind = LEX_NFA_STATE_EPSILON,
-                         .target_primary = LEX_NO_STATE,
-                         .target_secondary = LEX_NO_STATE,
-                         .accept_rule_index = LEX_NO_RULE},
+        &(lex_nfa_state){.kind = SXML_LEX_NFA_STATE_EPSILON,
+                         .target_primary = lex_no_state,
+                         .target_secondary = lex_no_state,
+                         .accept_rule_index = lex_no_rule},
         &end_state);
     if (status != SXML_STATUS_OK) {
         return status;
@@ -234,10 +234,10 @@ static sxml_status lex_nfa_make_byte_class(lex_nfa_builder *builder,
     uint32_t match_state = 0;
     status = lex_nfa_add_state(
         builder,
-        &(lex_nfa_state){.kind = LEX_NFA_STATE_BYTE_CLASS,
+        &(lex_nfa_state){.kind = SXML_LEX_NFA_STATE_BYTE_CLASS,
                          .target_primary = end_state,
-                         .target_secondary = LEX_NO_STATE,
-                         .accept_rule_index = LEX_NO_RULE,
+                         .target_secondary = lex_no_state,
+                         .accept_rule_index = lex_no_rule,
                          .byte_set = *byte_set},
         &match_state);
     if (status != SXML_STATUS_OK) {
@@ -297,10 +297,10 @@ static sxml_status lex_nfa_alternate(lex_nfa_builder *builder,
     uint32_t split_state = 0;
     sxml_status status = lex_nfa_add_state(
         builder,
-        &(lex_nfa_state){.kind = LEX_NFA_STATE_SPLIT,
+        &(lex_nfa_state){.kind = SXML_LEX_NFA_STATE_SPLIT,
                          .target_primary = pair.first.start_state,
                          .target_secondary = pair.second.start_state,
-                         .accept_rule_index = LEX_NO_RULE},
+                         .accept_rule_index = lex_no_rule},
         &split_state);
     if (status != SXML_STATUS_OK) {
         return status;
@@ -308,10 +308,10 @@ static sxml_status lex_nfa_alternate(lex_nfa_builder *builder,
     uint32_t join_state = 0;
     status = lex_nfa_add_state(
         builder,
-        &(lex_nfa_state){.kind = LEX_NFA_STATE_EPSILON,
-                         .target_primary = LEX_NO_STATE,
-                         .target_secondary = LEX_NO_STATE,
-                         .accept_rule_index = LEX_NO_RULE},
+        &(lex_nfa_state){.kind = SXML_LEX_NFA_STATE_EPSILON,
+                         .target_primary = lex_no_state,
+                         .target_secondary = lex_no_state,
+                         .accept_rule_index = lex_no_rule},
         &join_state);
     if (status != SXML_STATUS_OK) {
         return status;
@@ -335,20 +335,20 @@ static sxml_status lex_nfa_clone_fragment(lex_nfa_builder *builder,
                                           lex_nfa_fragment source,
                                           lex_nfa_fragment *clone_out) {
     const uint32_t count = source.last_state - source.first_state;
-    if (builder->state_count + count > LEX_MAXIMUM_NFA_STATES) {
+    if (builder->state_count + count > SXML_LEX_MAXIMUM_NFA_STATES) {
         *builder->lex_error = SXML_LEX_ERROR_PATTERN_TOO_COMPLEX;
         return SXML_STATUS_DYNAMIC_ERROR;
     }
     const uint32_t new_base = (uint32_t)builder->state_count;
     for (uint32_t offset = 0; offset < count; offset += 1U) {
         lex_nfa_state copied = builder->states[source.first_state + offset];
-        if (copied.target_primary != LEX_NO_STATE &&
+        if (copied.target_primary != lex_no_state &&
             copied.target_primary >= source.first_state &&
             copied.target_primary < source.last_state) {
             copied.target_primary =
                 new_base + (copied.target_primary - source.first_state);
         }
-        if (copied.target_secondary != LEX_NO_STATE &&
+        if (copied.target_secondary != lex_no_state &&
             copied.target_secondary >= source.first_state &&
             copied.target_secondary < source.last_state) {
             copied.target_secondary =
@@ -383,10 +383,10 @@ static sxml_status lex_nfa_apply_optional(lex_nfa_builder *builder,
     uint32_t join_state = 0;
     sxml_status status = lex_nfa_add_state(
         builder,
-        &(lex_nfa_state){.kind = LEX_NFA_STATE_EPSILON,
-                         .target_primary = LEX_NO_STATE,
-                         .target_secondary = LEX_NO_STATE,
-                         .accept_rule_index = LEX_NO_RULE},
+        &(lex_nfa_state){.kind = SXML_LEX_NFA_STATE_EPSILON,
+                         .target_primary = lex_no_state,
+                         .target_secondary = lex_no_state,
+                         .accept_rule_index = lex_no_rule},
         &join_state);
     if (status != SXML_STATUS_OK) {
         return status;
@@ -394,10 +394,10 @@ static sxml_status lex_nfa_apply_optional(lex_nfa_builder *builder,
     uint32_t split_state = 0;
     status = lex_nfa_add_state(
         builder,
-        &(lex_nfa_state){.kind = LEX_NFA_STATE_SPLIT,
+        &(lex_nfa_state){.kind = SXML_LEX_NFA_STATE_SPLIT,
                          .target_primary = atom.start_state,
                          .target_secondary = join_state,
-                         .accept_rule_index = LEX_NO_RULE},
+                         .accept_rule_index = lex_no_rule},
         &split_state);
     if (status != SXML_STATUS_OK) {
         return status;
@@ -419,10 +419,10 @@ static sxml_status lex_nfa_apply_star(lex_nfa_builder *builder,
     uint32_t join_state = 0;
     sxml_status status = lex_nfa_add_state(
         builder,
-        &(lex_nfa_state){.kind = LEX_NFA_STATE_EPSILON,
-                         .target_primary = LEX_NO_STATE,
-                         .target_secondary = LEX_NO_STATE,
-                         .accept_rule_index = LEX_NO_RULE},
+        &(lex_nfa_state){.kind = SXML_LEX_NFA_STATE_EPSILON,
+                         .target_primary = lex_no_state,
+                         .target_secondary = lex_no_state,
+                         .accept_rule_index = lex_no_rule},
         &join_state);
     if (status != SXML_STATUS_OK) {
         return status;
@@ -430,10 +430,10 @@ static sxml_status lex_nfa_apply_star(lex_nfa_builder *builder,
     uint32_t split_state = 0;
     status = lex_nfa_add_state(
         builder,
-        &(lex_nfa_state){.kind = LEX_NFA_STATE_SPLIT,
+        &(lex_nfa_state){.kind = SXML_LEX_NFA_STATE_SPLIT,
                          .target_primary = atom.start_state,
                          .target_secondary = join_state,
-                         .accept_rule_index = LEX_NO_RULE},
+                         .accept_rule_index = lex_no_rule},
         &split_state);
     if (status != SXML_STATUS_OK) {
         return status;
@@ -455,10 +455,10 @@ static sxml_status lex_nfa_apply_plus(lex_nfa_builder *builder,
     uint32_t join_state = 0;
     sxml_status status = lex_nfa_add_state(
         builder,
-        &(lex_nfa_state){.kind = LEX_NFA_STATE_EPSILON,
-                         .target_primary = LEX_NO_STATE,
-                         .target_secondary = LEX_NO_STATE,
-                         .accept_rule_index = LEX_NO_RULE},
+        &(lex_nfa_state){.kind = SXML_LEX_NFA_STATE_EPSILON,
+                         .target_primary = lex_no_state,
+                         .target_secondary = lex_no_state,
+                         .accept_rule_index = lex_no_rule},
         &join_state);
     if (status != SXML_STATUS_OK) {
         return status;
@@ -466,10 +466,10 @@ static sxml_status lex_nfa_apply_plus(lex_nfa_builder *builder,
     uint32_t split_state = 0;
     status = lex_nfa_add_state(
         builder,
-        &(lex_nfa_state){.kind = LEX_NFA_STATE_SPLIT,
+        &(lex_nfa_state){.kind = SXML_LEX_NFA_STATE_SPLIT,
                          .target_primary = atom.start_state,
                          .target_secondary = join_state,
-                         .accept_rule_index = LEX_NO_RULE},
+                         .accept_rule_index = lex_no_rule},
         &split_state);
     if (status != SXML_STATUS_OK) {
         return status;
@@ -650,7 +650,7 @@ static sxml_status lex_emit_utf8_same_length(lex_nfa_builder *builder,
 }
 
 typedef struct lex_range_list {
-    lex_codepoint_range ranges[LEX_MAXIMUM_CLASS_RANGES];
+    lex_codepoint_range ranges[SXML_LEX_MAXIMUM_CLASS_RANGES];
     size_t count;
 } lex_range_list;
 
@@ -660,7 +660,7 @@ static sxml_status lex_range_list_add(lex_range_list *list,
     if (range.low > range.high) {
         return SXML_STATUS_OK;
     }
-    if (list->count >= LEX_MAXIMUM_CLASS_RANGES) {
+    if (list->count >= SXML_LEX_MAXIMUM_CLASS_RANGES) {
         *lex_error = SXML_LEX_ERROR_PATTERN_TOO_COMPLEX;
         return SXML_STATUS_DYNAMIC_ERROR;
     }
@@ -1118,7 +1118,7 @@ static sxml_status lex_parse_counted_quantifier(lex_parser *parser,
         has_minimum = true;
         minimum_count = minimum_count * 10U +
                         (uint32_t)(parser->pattern.bytes[parser->offset] - '0');
-        if (minimum_count > LEX_MAXIMUM_REPEAT_COUNT) {
+        if (minimum_count > SXML_LEX_MAXIMUM_REPEAT_COUNT) {
             *parser->nfa->lex_error = SXML_LEX_ERROR_PATTERN_TOO_COMPLEX;
             return SXML_STATUS_DYNAMIC_ERROR;
         }
@@ -1156,7 +1156,7 @@ static sxml_status lex_parse_counted_quantifier(lex_parser *parser,
         has_maximum = true;
         maximum_count = maximum_count * 10U +
                         (uint32_t)(parser->pattern.bytes[parser->offset] - '0');
-        if (maximum_count > LEX_MAXIMUM_REPEAT_COUNT) {
+        if (maximum_count > SXML_LEX_MAXIMUM_REPEAT_COUNT) {
             *parser->nfa->lex_error = SXML_LEX_ERROR_PATTERN_TOO_COMPLEX;
             return SXML_STATUS_DYNAMIC_ERROR;
         }
@@ -1226,7 +1226,7 @@ static sxml_status lex_compile_pattern_to_nfa(lex_nfa_builder *builder,
     sxml_status status = sxml_allocator_allocate(
         builder->allocator,
         (sxml_allocation_request){
-            .byte_count = LEX_MAXIMUM_GROUP_DEPTH * sizeof(lex_group_frame),
+            .byte_count = SXML_LEX_MAXIMUM_GROUP_DEPTH * sizeof(lex_group_frame),
             .alignment = alignof(lex_group_frame)},
         &stack_memory);
     if (status != SXML_STATUS_OK) {
@@ -1250,7 +1250,7 @@ static sxml_status lex_compile_pattern_to_nfa(lex_nfa_builder *builder,
             if (status != SXML_STATUS_OK) {
                 break;
             }
-            if (depth >= LEX_MAXIMUM_GROUP_DEPTH) {
+            if (depth >= SXML_LEX_MAXIMUM_GROUP_DEPTH) {
                 *builder->lex_error = SXML_LEX_ERROR_PATTERN_TOO_COMPLEX;
                 status = SXML_STATUS_DYNAMIC_ERROR;
                 break;
@@ -1448,7 +1448,7 @@ static void lex_build_equivalence_classes(const lex_nfa_builder *nfa,
     for (size_t state_index = 0; state_index < nfa->state_count;
          state_index += 1U) {
         const lex_nfa_state *state = &nfa->states[state_index];
-        if (state->kind != LEX_NFA_STATE_BYTE_CLASS) {
+        if (state->kind != SXML_LEX_NFA_STATE_BYTE_CLASS) {
             continue;
         }
         bool has_in[256] = {false};
@@ -1654,22 +1654,22 @@ static uint32_t lex_subset_close_epsilon(lex_subset_builder *subset,
         }
     }
 
-    uint32_t best_rule = LEX_NO_RULE;
+    uint32_t best_rule = lex_no_rule;
     while (stack_top > 0) {
         stack_top -= 1U;
         const uint32_t nfa_index = subset->work_stack[stack_top];
         const lex_nfa_state *state = &subset->nfa->states[nfa_index];
-        if (state->kind == LEX_NFA_STATE_ACCEPT) {
+        if (state->kind == SXML_LEX_NFA_STATE_ACCEPT) {
             if (state->accept_rule_index < best_rule) {
                 best_rule = state->accept_rule_index;
             }
-        } else if (state->kind == LEX_NFA_STATE_EPSILON ||
-                   state->kind == LEX_NFA_STATE_SPLIT) {
+        } else if (state->kind == SXML_LEX_NFA_STATE_EPSILON ||
+                   state->kind == SXML_LEX_NFA_STATE_SPLIT) {
             const uint32_t targets[2] = {state->target_primary,
                                          state->target_secondary};
-            for (size_t edge = 0; edge < 2U; edge += 1U) {
-                const uint32_t target = targets[edge];
-                if (target == LEX_NO_STATE) {
+            for (size_t edge_index = 0; edge_index < 2U; edge_index += 1U) {
+                const uint32_t target = targets[edge_index];
+                if (target == lex_no_state) {
                     continue;
                 }
                 const uint64_t mask = UINT64_C(1) << (target & 63U);
@@ -1709,7 +1709,7 @@ static sxml_status lex_subset_intern_closure(lex_subset_builder *subset,
         slot = (slot + 1U) & mask;
     }
 
-    if (subset->state_count >= LEX_MAXIMUM_DFA_STATES) {
+    if (subset->state_count >= SXML_LEX_MAXIMUM_DFA_STATES) {
         *subset->lex_error = SXML_LEX_ERROR_PATTERN_TOO_COMPLEX;
         return SXML_STATUS_DYNAMIC_ERROR;
     }
@@ -1765,8 +1765,8 @@ static sxml_status lex_compile_mode(lex_mode_compile_input input,
     lex_subset_builder subset = {0};
     sxml_status status = SXML_STATUS_OK;
 
-    uint32_t bol_root = LEX_NO_STATE;
-    uint32_t non_bol_root = LEX_NO_STATE;
+    uint32_t bol_root = lex_no_state;
+    uint32_t non_bol_root = lex_no_state;
     bool has_bol_rules = false;
 
     for (size_t rule_index = 0; rule_index < input.spec->rule_count;
@@ -1780,9 +1780,9 @@ static sxml_status lex_compile_mode(lex_mode_compile_input input,
         uint32_t accept_state = 0;
         status = lex_nfa_add_state(
             &nfa,
-            &(lex_nfa_state){.kind = LEX_NFA_STATE_ACCEPT,
-                             .target_primary = LEX_NO_STATE,
-                             .target_secondary = LEX_NO_STATE,
+            &(lex_nfa_state){.kind = SXML_LEX_NFA_STATE_ACCEPT,
+                             .target_primary = lex_no_state,
+                             .target_secondary = lex_no_state,
                              .accept_rule_index = (uint32_t)rule_index},
             &accept_state);
         if (status != SXML_STATUS_OK) {
@@ -1790,16 +1790,16 @@ static sxml_status lex_compile_mode(lex_mode_compile_input input,
         }
         nfa.states[fragment.end_state].target_primary = accept_state;
 
-        if (bol_root == LEX_NO_STATE) {
+        if (bol_root == lex_no_state) {
             bol_root = fragment.start_state;
         } else {
             uint32_t split_state = 0;
             status = lex_nfa_add_state(
                 &nfa,
-                &(lex_nfa_state){.kind = LEX_NFA_STATE_SPLIT,
+                &(lex_nfa_state){.kind = SXML_LEX_NFA_STATE_SPLIT,
                                  .target_primary = bol_root,
                                  .target_secondary = fragment.start_state,
-                                 .accept_rule_index = LEX_NO_RULE},
+                                 .accept_rule_index = lex_no_rule},
                 &split_state);
             if (status != SXML_STATUS_OK) {
                 goto cleanup;
@@ -1810,16 +1810,16 @@ static sxml_status lex_compile_mode(lex_mode_compile_input input,
         if (rule->at_beginning_of_line) {
             has_bol_rules = true;
         } else {
-            if (non_bol_root == LEX_NO_STATE) {
+            if (non_bol_root == lex_no_state) {
                 non_bol_root = fragment.start_state;
             } else {
                 uint32_t split_state = 0;
                 status = lex_nfa_add_state(
                     &nfa,
-                    &(lex_nfa_state){.kind = LEX_NFA_STATE_SPLIT,
+                    &(lex_nfa_state){.kind = SXML_LEX_NFA_STATE_SPLIT,
                                      .target_primary = non_bol_root,
                                      .target_secondary = fragment.start_state,
-                                     .accept_rule_index = LEX_NO_RULE},
+                                     .accept_rule_index = lex_no_rule},
                     &split_state);
                 if (status != SXML_STATUS_OK) {
                     goto cleanup;
@@ -1883,7 +1883,7 @@ static sxml_status lex_compile_mode(lex_mode_compile_input input,
     subset.state_count = 1U;
     memset(subset.state_bitsets, 0, subset.word_count * sizeof(uint64_t));
     subset.state_hashes[0] = 0;
-    subset.accept_rules[0] = LEX_NO_RULE;
+    subset.accept_rules[0] = lex_no_rule;
     memset(subset.transitions, 0, classes.class_count * sizeof(uint32_t));
 
     /* Compute BOL start state. */
@@ -1891,21 +1891,21 @@ static sxml_status lex_compile_mode(lex_mode_compile_input input,
     subset.move_bits[bol_root >> 6U] |= UINT64_C(1) << (bol_root & 63U);
     const uint32_t bol_start_accept =
         lex_subset_close_epsilon(&subset, subset.move_bits);
-    if (bol_start_accept != LEX_NO_RULE) {
+    if (bol_start_accept != lex_no_rule) {
         /* A rule matches the empty string -> forbidden. */
         *input.lex_error = SXML_LEX_ERROR_INVALID_SPEC;
         status = SXML_STATUS_DYNAMIC_ERROR;
         goto cleanup;
     }
     uint32_t start_state_bol = 0;
-    status = lex_subset_intern_closure(&subset, LEX_NO_RULE, &start_state_bol);
+    status = lex_subset_intern_closure(&subset, lex_no_rule, &start_state_bol);
     if (status != SXML_STATUS_OK) {
         goto cleanup;
     }
 
     uint32_t start_state_non_bol = start_state_bol;
     if (has_bol_rules) {
-        if (non_bol_root == LEX_NO_STATE) {
+        if (non_bol_root == lex_no_state) {
             start_state_non_bol = 0;
         } else {
             memset(subset.move_bits, 0, subset.word_count * sizeof(uint64_t));
@@ -1913,12 +1913,12 @@ static sxml_status lex_compile_mode(lex_mode_compile_input input,
                 UINT64_C(1) << (non_bol_root & 63U);
             const uint32_t non_bol_accept =
                 lex_subset_close_epsilon(&subset, subset.move_bits);
-            if (non_bol_accept != LEX_NO_RULE) {
+            if (non_bol_accept != lex_no_rule) {
                 *input.lex_error = SXML_LEX_ERROR_INVALID_SPEC;
                 status = SXML_STATUS_DYNAMIC_ERROR;
                 goto cleanup;
             }
-            status = lex_subset_intern_closure(&subset, LEX_NO_RULE,
+            status = lex_subset_intern_closure(&subset, lex_no_rule,
                                                &start_state_non_bol);
             if (status != SXML_STATUS_OK) {
                 goto cleanup;
@@ -1945,7 +1945,7 @@ static sxml_status lex_compile_mode(lex_mode_compile_input input,
                     const uint32_t nfa_index =
                         (uint32_t)(word_index * 64U + bit);
                     const lex_nfa_state *state = &nfa.states[nfa_index];
-                    if (state->kind == LEX_NFA_STATE_BYTE_CLASS &&
+                    if (state->kind == SXML_LEX_NFA_STATE_BYTE_CLASS &&
                         lex_byte_set_contains(&state->byte_set, sample_byte)) {
                         const uint32_t target = state->target_primary;
                         subset.move_bits[target >> 6U] |=
@@ -2263,7 +2263,7 @@ bool sxml_compiled_lexer_match(const sxml_compiled_lexer *lexer,
     const uint32_t *accept_rules = mode->accept_rules;
     const uint32_t class_count = mode->class_count;
 
-    uint32_t best_rule = LEX_NO_RULE;
+    uint32_t best_rule = lex_no_rule;
     size_t best_end = request.byte_offset;
     for (size_t cursor = request.byte_offset; cursor < request.text.byte_count;
          cursor += 1U) {
@@ -2273,13 +2273,13 @@ bool sxml_compiled_lexer_match(const sxml_compiled_lexer *lexer,
             break;
         }
         const uint32_t accepted = accept_rules[state];
-        if (accepted != LEX_NO_RULE) {
+        if (accepted != lex_no_rule) {
             best_rule = accepted;
             best_end = cursor + 1U;
         }
     }
 
-    if (best_rule == LEX_NO_RULE) {
+    if (best_rule == lex_no_rule) {
         return false;
     }
     *result_out = (sxml_lex_match_result){

@@ -219,10 +219,14 @@ bool sxml_processor_reads_query_text_as_xml_1_1(const sxml_processor *processor)
 /* ------------------------------------------------------ Source locations */
 
 /* Records that a program was compiled with processor, and whether it can
-   ask for source locations (sxml_ir_unit.reads_source_locations; a
-   schema always can): what AUTOMATIC decides by for the documents parsed
-   outside an evaluation (D318). */
-void sxml_processor_note_program(sxml_processor *processor, bool reads_source_locations);
+   ask for source locations (sxml_processor_unit_reads_source_locations of
+   its unit): what AUTOMATIC decides by for the documents parsed outside an
+   evaluation (D318). */
+void sxml_processor_note_program(sxml_processor *processor, const sxml_ir_unit *unit);
+
+/* As sxml_processor_note_program, for a schema: it always can ask for
+   source locations. */
+void sxml_processor_note_schema(sxml_processor *processor);
 
 /* Whether a document the processor parses now keeps source locations, as
    its source_location_policy and the location demand say (D318). */
@@ -234,12 +238,12 @@ bool sxml_processor_keeps_locations(const sxml_processor *processor);
 bool sxml_processor_unit_reads_source_locations(const sxml_processor *processor,
                                                 const sxml_ir_unit *unit);
 
-/* Begins an evaluation of a unit whose reads_source_locations is
-   reads_source_locations: until sxml_processor_end_evaluation, the
-   documents parsed keep locations under AUTOMATIC when it can ask, or an
-   evaluation it runs inside can. Returns the demand to restore. */
+/* Begins an evaluation of unit: until sxml_processor_end_evaluation, the
+   documents parsed keep locations under AUTOMATIC when the unit can ask
+   (sxml_processor_unit_reads_source_locations), or an evaluation it runs
+   inside can. Returns the demand to restore. */
 sxml_location_demand sxml_processor_begin_evaluation(sxml_processor *processor,
-                                                     bool reads_source_locations);
+                                                     const sxml_ir_unit *unit);
 
 /* Restores the demand sxml_processor_begin_evaluation returned. */
 void sxml_processor_end_evaluation(sxml_processor *processor, sxml_location_demand previous);

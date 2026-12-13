@@ -726,15 +726,23 @@ SXML_NODISCARD SXML_EXPORT sxml_status sxml_xslt_stylesheet_transform(
     const sxml_xslt_transformation_request *request,
     sxml_sequence *principal_result);
 
+/* How a transformation reads its principal source. */
+typedef enum sxml_xslt_source_access {
+    /* Built as a tree, also the global context item. */
+    SXML_XSLT_SOURCE_ACCESS_TREE,
+    /* Read as a stream from the request's streamed_source_uri. */
+    SXML_XSLT_SOURCE_ACCESS_STREAMED,
+} sxml_xslt_source_access;
+
 /*
- * Writes to *streams whether request, given a streamed_source_uri, would
- * stream it (D228): an APPLY_TEMPLATES invocation whose initial mode
- * (initial_mode_name, selects_unnamed_mode, else the default mode) is
- * declared streamable="yes" with every template rule guaranteed-
+ * Writes to *access whether request, given a streamed_source_uri, would
+ * stream it (SXML_XSLT_SOURCE_ACCESS_STREAMED, D228): an APPLY_TEMPLATES
+ * invocation whose initial mode (initial_mode_name, selects_unnamed_mode,
+ * else the default mode) is declared streamable="yes" with every template rule guaranteed-
  * streamable (XSLT 4.0, 19.10), in a stylesheet whose expressions read no
  * accumulator that streaming cannot compute (an end rule with
  * capture="yes" of one declared streamable, D231). Only the invocation
- * fields of request are read; false for
+ * fields of request are read; SXML_XSLT_SOURCE_ACCESS_TREE for
  * the other invocation kinds. A host can so pass a large source as a URI
  * when it streams and as a tree, also the global context item, when it
  * does not. Returns SXML_STATUS_INVALID_ARGUMENT for a NULL argument and
@@ -742,7 +750,7 @@ SXML_NODISCARD SXML_EXPORT sxml_status sxml_xslt_stylesheet_transform(
  */
 SXML_NODISCARD SXML_EXPORT sxml_status sxml_xslt_stylesheet_streams_source(
     const sxml_xslt_stylesheet *stylesheet, const sxml_xslt_transformation_request *request,
-    bool *streams);
+    sxml_xslt_source_access *access);
 
 /* ------------------------------------------------------------ fn:transform */
 

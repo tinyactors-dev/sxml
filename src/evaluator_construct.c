@@ -1241,13 +1241,17 @@ static sxml_status sxml_construction_add_atomic(sxml_construction *construction,
     return status;
 }
 
+typedef struct sxml_namespace_sensitivity {
+    bool is_namespace_sensitive;
+} sxml_namespace_sensitivity;
+
 /* True when the typed value of an element or attribute has an xs:QName
    or xs:NOTATION item (namespace-sensitive); false for an untyped node or
    one without a typed value. */
 static sxml_status sxml_node_is_namespace_sensitive(sxml_construction *construction,
                                                     sxml_node_reference node,
-                                                    bool *is_namespace_sensitive) {
-    *is_namespace_sensitive = false;
+                                                    sxml_namespace_sensitivity *sensitivity) {
+    sensitivity->is_namespace_sensitive = false;
     sxml_node_description description;
     sxml_status status = sxml_node_describe(node, &description);
     if (status != SXML_STATUS_OK ||
@@ -1266,14 +1270,14 @@ static sxml_status sxml_node_is_namespace_sensitive(sxml_construction *construct
         return SXML_STATUS_OK;
     }
     sxml_sequence_iterator iterator = sxml_sequence_iterator_start(typed_value);
-    while (status == SXML_STATUS_OK && !*is_namespace_sensitive) {
+    while (status == SXML_STATUS_OK && !sensitivity->is_namespace_sensitive) {
         sxml_iteration_step step;
         status = sxml_sequence_iterator_next(&iterator, NULL, &step);
         if (status != SXML_STATUS_OK || !step.has_item) {
             break;
         }
         const sxml_type_identifier primitive = sxml_atomic_item_get_primitive_type(step.item);
-        *is_namespace_sensitive = primitive.index == SXML_TYPE_XS_QNAME ||
+        sensitivity->is_namespace_sensitive = primitive.index == SXML_TYPE_XS_QNAME ||
                                   primitive.index == SXML_TYPE_XS_NOTATION;
     }
     sxml_sequence_release(typed_value);
@@ -1311,18 +1315,18 @@ static sxml_status sxml_construction_check_copy(sxml_construction *construction,
         return SXML_STATUS_OK;
     }
     sxml_status status = SXML_STATUS_OK;
-    bool is_namespace_sensitive = false;
+    sxml_namespace_sensitivity sensitivity = {.is_namespace_sensitive = false};
     for (uint32_t node_index = node.node_index.index;
-         status == SXML_STATUS_OK && !is_namespace_sensitive && node_index <= last_index;
+         status == SXML_STATUS_OK && !sensitivity.is_namespace_sensitive && node_index <= last_index;
          node_index += 1) {
         status = sxml_node_is_namespace_sensitive(
             construction,
             (sxml_node_reference){.tree = node.tree,
                                   .node_index = {.index = node_index},
                                   .namespace_number = 0},
-            &is_namespace_sensitive);
+            &sensitivity);
     }
-    if (status == SXML_STATUS_OK && is_namespace_sensitive) {
+    if (status == SXML_STATUS_OK && sensitivity.is_namespace_sensitive) {
         return sxml_evaluator_machine_raise(
             construction->dynamic_context, (flags & (uint32_t)SXML_IR_CONSTRUCTION_XSLT_RULES) != 0
                                                ? &sxml_construct_xslt_namespace_sensitive_copy_error

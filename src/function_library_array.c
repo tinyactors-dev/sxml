@@ -434,8 +434,8 @@ sxml_status sxml_function_library_array_items(const sxml_function_call *call, sx
         if (piece.members == NULL) {
             status = array_output_append_span(&output, &piece.items);
         } else {
-            for (size_t i = 0; status == SXML_STATUS_OK && i < piece.items.member_count; ++i) {
-                status = sxml_sequence_builder_append_sequence(output.builder, piece.members[i], call->error_record);
+            for (size_t member_index = 0; status == SXML_STATUS_OK && member_index < piece.items.member_count; ++member_index) {
+                status = sxml_sequence_builder_append_sequence(output.builder, piece.members[member_index], call->error_record);
             }
         }
         index += piece.items.member_count;

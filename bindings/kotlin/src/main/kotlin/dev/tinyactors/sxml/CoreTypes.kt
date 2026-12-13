@@ -502,6 +502,10 @@ internal object CoreEnum {
         const val TREE: Int = 2
         const val SERIALIZED: Int = 3
     }
+    object XsltSourceAccess {
+        const val TREE: Int = 0
+        const val STREAMED: Int = 1
+    }
 }
 
 /**

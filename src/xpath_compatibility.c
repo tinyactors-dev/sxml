@@ -293,16 +293,20 @@ static const operator_name operator_names[] = {
     {SXML_BYTE_VIEW_INITIALIZER("ge"), SXML_COMPARISON_OPERATOR_GREATER_OR_EQUAL},
 };
 
+typedef struct boolean_check {
+    bool is_boolean;
+} boolean_check;
+
 /* True when value is a single atomic item of type xs:boolean. */
 static sxml_status is_single_boolean(const sxml_function_call *call, sxml_sequence value,
-                                     bool *is_boolean) {
+                                     boolean_check *check) {
     uint64_t item_count = 0;
     sxml_status status = sxml_sequence_count(value, call->error_record, &item_count);
     sxml_optional_item first = {.has_item = false};
     if (status == SXML_STATUS_OK && item_count == 1) {
         status = read_first_item(call, value, &first);
     }
-    *is_boolean = status == SXML_STATUS_OK && first.has_item && sxml_item_is_atomic(first.item) &&
+    check->is_boolean = status == SXML_STATUS_OK && first.has_item && sxml_item_is_atomic(first.item) &&
                   primitive_type_of(first.item) == SXML_TYPE_XS_BOOLEAN;
     return status;
 }
@@ -359,7 +363,7 @@ static sxml_status select_operand(const sxml_function_call *call, operand_select
 }
 
 /* One general comparison of two parts, by XPath 4.0's rules for the mode
-   false; *is_true set when it holds. */
+   false; holds->is_true set when it holds. */
 typedef struct part_comparison {
     sxml_comparison_operator comparison_operator;
     operand_selection left;
@@ -368,7 +372,7 @@ typedef struct part_comparison {
 } part_comparison;
 
 static sxml_status compare_parts(const sxml_function_call *call,
-                                 const part_comparison *comparison, bool *is_true) {
+                                 const part_comparison *comparison, sxml_boolean_result *holds) {
     sxml_sequence operands[2] = {sxml_sequence_empty(), sxml_sequence_empty()};
     sxml_status status = select_operand(call, comparison->left, &operands[0]);
     if (status == SXML_STATUS_OK) {
@@ -391,7 +395,7 @@ static sxml_status compare_parts(const sxml_function_call *call,
     if (status == SXML_STATUS_OK) {
         status = sxml_atomic_item_get_datum(outcome, &datum);
     }
-    *is_true = status == SXML_STATUS_OK && datum.datum_kind == SXML_DATUM_KIND_BOOLEAN &&
+    holds->is_true = status == SXML_STATUS_OK && datum.datum_kind == SXML_DATUM_KIND_BOOLEAN &&
                datum.datum_details.boolean;
     sxml_sequence_release(operands[0]);
     sxml_sequence_release(operands[1]);
@@ -410,13 +414,13 @@ static sxml_status prepare_operands(const sxml_function_call *call,
                                     comparison_operands *operands) {
     sxml_sequence raw[2] = {sxml_function_library_get_argument(call, 0),
                             sxml_function_library_get_argument(call, 1)};
-    bool is_boolean[2] = {false, false};
-    sxml_status status = is_single_boolean(call, raw[0], &is_boolean[0]);
+    boolean_check sides[2] = {{.is_boolean = false}, {.is_boolean = false}};
+    sxml_status status = is_single_boolean(call, raw[0], &sides[0]);
     if (status == SXML_STATUS_OK) {
-        status = is_single_boolean(call, raw[1], &is_boolean[1]);
+        status = is_single_boolean(call, raw[1], &sides[1]);
     }
     for (size_t side_index = 0; status == SXML_STATUS_OK && side_index < 2; side_index += 1) {
-        if (is_boolean[1 - side_index] && !is_boolean[side_index]) {
+        if (sides[1 - side_index].is_boolean && !sides[side_index].is_boolean) {
             sxml_effective_boolean_value value = {.is_true = false};
             status = sxml_evaluator_compute_effective_boolean_value(raw[side_index], call->error_record,
                                                                     &value);
@@ -492,16 +496,16 @@ static sxml_status call_comparison(const sxml_function_call *call, sxml_sequence
          .right = {.atoms = operands.right, .part = SXML_OPERAND_PART_OTHER, .as_numbers = false},
          .timezone_offset_minutes = timezone_offset_minutes}};
     const size_t comparison_count = is_equality ? 3U : 1U;
-    bool is_true = false;
+    sxml_boolean_result holds = {.is_true = false};
     for (size_t comparison_index = 0;
-         status == SXML_STATUS_OK && !is_true && comparison_index < comparison_count;
+         status == SXML_STATUS_OK && !holds.is_true && comparison_index < comparison_count;
          comparison_index += 1) {
-        status = compare_parts(call, &comparisons[comparison_index], &is_true);
+        status = compare_parts(call, &comparisons[comparison_index], &holds);
     }
     sxml_sequence_release(operands.left);
     sxml_sequence_release(operands.right);
     if (status == SXML_STATUS_OK) {
-        *result = sxml_function_library_make_boolean((sxml_boolean_result){.is_true = is_true});
+        *result = sxml_function_library_make_boolean(holds);
     }
     return status;
 }

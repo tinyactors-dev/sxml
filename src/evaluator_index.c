@@ -251,17 +251,22 @@ static sxml_ordering compare_keys(sxml_item first, sxml_item second) {
                                                             : SXML_ORDERING_GREATER;
 }
 
+/* Whether the default collation is the codepoint collation. */
+typedef struct collation_check {
+    bool is_codepoint;
+} collation_check;
+
 /* True when the default collation is the codepoint collation, so strings
    compare as compare_keys orders them. */
 static sxml_status uses_codepoint_collation(sxml_dynamic_context *dynamic_context,
-                                            bool *is_codepoint) {
+                                            collation_check *check) {
     sxml_collation collation = sxml_collation_codepoint();
     const sxml_function_call call = {.dynamic_context = dynamic_context,
                                      .item_heap = dynamic_context->item_heap,
                                      .error_record = dynamic_context->error_record};
     const sxml_status status = sxml_function_library_find_collation(
         &call, (sxml_byte_view){.bytes = NULL, .byte_count = 0}, &collation);
-    *is_codepoint = status == SXML_STATUS_OK && sxml_collation_is_codepoint_order(&collation);
+    check->is_codepoint = status == SXML_STATUS_OK && sxml_collation_is_codepoint_order(&collation);
     return status;
 }
 
@@ -554,8 +559,15 @@ static sxml_status compare_entries(void *memory, sxml_index_pair pair, sxml_orde
 
 /* Copies keys and positions into owned vectors. With a hash table,
    keep the encounter order; numeric and node indexes use key order. */
-static sxml_status save_entries(sxml_dynamic_context *dynamic_context, filter_index_state *state,
-                                bool sort_by_key, index_view *view) {
+typedef struct entry_saving {
+    filter_index_state *state;
+    bool sorts_by_key;
+} entry_saving;
+
+static sxml_status save_entries(sxml_dynamic_context *dynamic_context, entry_saving saving,
+                                index_view *view) {
+    filter_index_state *state = saving.state;
+    const bool sort_by_key = saving.sorts_by_key;
     const sxml_allocator allocator = dynamic_context->allocator;
     const size_t entry_count = state->entry_count;
     if (entry_count == 0) {
@@ -688,7 +700,7 @@ static sxml_status store_entries(sxml_dynamic_context *dynamic_context,
     }
     const bool sorted = sxml_sequence_get_representation(view.hash) ==
                         SXML_SEQUENCE_REPRESENTATION_EMPTY;
-    sxml_status status = save_entries(dynamic_context, state, sorted, &view);
+    sxml_status status = save_entries(dynamic_context, (entry_saving){.state = state, .sorts_by_key = sorted}, &view);
     if (status == SXML_STATUS_OK) {
         status = store_index(dynamic_context, state,
                              (memo_index){.mode = SXML_FILTER_INDEX_MODE_INDEXED,
@@ -743,14 +755,14 @@ static sxml_status next_key(sxml_dynamic_context *dynamic_context, sxml_evaluato
 static sxml_status start_building(sxml_dynamic_context *dynamic_context,
                                   sxml_evaluator_task *task) {
     filter_index_state *state = state_of(task);
-    bool is_codepoint = false;
+    collation_check collation = {.is_codepoint = false};
     sxml_status status = SXML_STATUS_OK;
     if (state->filter->index_key_operator != SXML_IR_BINARY_OPERATOR_IS) {
-        status = uses_codepoint_collation(dynamic_context, &is_codepoint);
+        status = uses_codepoint_collation(dynamic_context, &collation);
         if (status != SXML_STATUS_OK) {
             return status;
         }
-        if (!is_codepoint) {
+        if (!collation.is_codepoint) {
             return give_up(dynamic_context, state);
         }
     }
@@ -803,8 +815,16 @@ static size_t *candidate_data(candidate_positions *candidates) {
     return candidates->positions == NULL ? candidates->inline_positions : candidates->positions;
 }
 
+/* The index entry whose position is a candidate. */
+typedef struct candidate_entry {
+    sxml_sequence positions;
+    uint64_t index;
+} candidate_entry;
+
 static sxml_status add_candidate(sxml_dynamic_context *context, candidate_positions *candidates,
-                                  sxml_sequence positions, uint64_t index) {
+                                  candidate_entry entry) {
+    const sxml_sequence positions = entry.positions;
+    const uint64_t index = entry.index;
     sxml_item item;
     const sxml_status status = sxml_sequence_get_item(
         positions, (sxml_item_request){.item_index = index}, &item);
@@ -855,9 +875,18 @@ static uint32_t hash_word(sxml_byte_view table, size_t index) {
     return word;
 }
 
-static sxml_status add_string_candidates(sxml_dynamic_context *context, probe_lookup lookup,
-                                         sxml_byte_view hash, size_t key_count,
+/* A string probe and the view's hash table over its key_count keys. */
+typedef struct string_probe {
+    probe_lookup lookup;
+    sxml_byte_view hash;
+    size_t key_count;
+} string_probe;
+
+static sxml_status add_string_candidates(sxml_dynamic_context *context, const string_probe *probe,
                                          candidate_positions *candidates) {
+    const probe_lookup lookup = probe->lookup;
+    const sxml_byte_view hash = probe->hash;
+    const size_t key_count = probe->key_count;
     const sxml_byte_view value = string_bytes(lookup.value);
     const size_t buckets = hash.byte_count / sizeof(uint32_t) - key_count;
     const size_t bucket = sxml_hash_table_bytes(0, value) & (buckets - 1);
@@ -868,7 +897,8 @@ static sxml_status add_string_candidates(sxml_dynamic_context *context, probe_lo
         sxml_status status = sxml_sequence_get_item(
             lookup.view.keys, (sxml_item_request){.item_index = index}, &key);
         if (status == SXML_STATUS_OK && sxml_byte_view_equals(string_bytes(key), value)) {
-            status = add_candidate(context, candidates, lookup.view.positions, index);
+            status = add_candidate(context, candidates,
+                                       (candidate_entry){.positions = lookup.view.positions, .index = index});
         }
         if (status != SXML_STATUS_OK) {
             return status;
@@ -892,8 +922,9 @@ static sxml_status add_candidates_of(sxml_dynamic_context *dynamic_context, prob
         if (status != SXML_STATUS_OK) {
             return status;
         }
-        return add_string_candidates(dynamic_context, lookup, datum.datum_details.binary,
-                                      (size_t)key_count, candidates);
+        return add_string_candidates(dynamic_context,
+            &(string_probe){.lookup = lookup, .hash = datum.datum_details.binary, .key_count = (size_t)key_count},
+            candidates);
     }
     uint64_t key_index = status == SXML_STATUS_OK
                              ? lower_bound((key_search){.keys = keys,
@@ -907,7 +938,8 @@ static sxml_status add_candidates_of(sxml_dynamic_context *dynamic_context, prob
         if (status != SXML_STATUS_OK || compare_keys(key, value) != SXML_ORDERING_EQUAL) {
             break;
         }
-        status = add_candidate(dynamic_context, candidates, positions, key_index);
+        status = add_candidate(dynamic_context, candidates,
+                               (candidate_entry){.positions = positions, .index = key_index});
         key_index += 1;
     }
     return status;
@@ -1166,7 +1198,7 @@ static sxml_status make_number_view(sxml_dynamic_context *dynamic_context,
     }
     number_view made = {.mode = mode, .view = index_view_empty()};
     if (mode == SXML_NUMBER_VIEW_MODE_MADE) {
-        status = save_entries(dynamic_context, state, true, &made.view);
+        status = save_entries(dynamic_context, (entry_saving){.state = state, .sorts_by_key = true}, &made.view);
     } else {
         release_entries(state, dynamic_context->allocator);
     }

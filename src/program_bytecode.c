@@ -762,8 +762,10 @@ sxml_status sxml_program_encode_bytecode(sxml_program_encoder *encoder,
     if (status == SXML_STATUS_OK) {
         status = sxml_binary_write_varuint(&encoder->body, instruction_entries);
     }
-    for (uint32_t pc = 1U; status == SXML_STATUS_OK && pc < program->instruction_count; pc += 1U) {
-        const sxml_bytecode_instruction instruction = program->instructions[pc];
+    for (uint32_t instruction_number = 1U;
+         status == SXML_STATUS_OK && instruction_number < program->instruction_count;
+         instruction_number += 1U) {
+        const sxml_bytecode_instruction instruction = program->instructions[instruction_number];
         status = sxml_binary_write_uint8(&encoder->body, instruction.opcode);
         if (status == SXML_STATUS_OK) {
             status = sxml_binary_write_uint8(&encoder->body, instruction.flags);
@@ -904,11 +906,11 @@ static sxml_status sort_switch_cases(sxml_bytecode_program *program) {
         for (size_t offset = count / 2U; offset > 0U; offset -= 1U) {
             sift_down_switch_cases(cases, offset - 1U, count);
         }
-        for (size_t end = count - 1U; end > 0U; end -= 1U) {
+        for (size_t heap_end = count - 1U; heap_end > 0U; heap_end -= 1U) {
             const sxml_bytecode_switch_case swap = cases[0];
-            cases[0] = cases[end];
-            cases[end] = swap;
-            sift_down_switch_cases(cases, 0U, end);
+            cases[0] = cases[heap_end];
+            cases[heap_end] = swap;
+            sift_down_switch_cases(cases, 0U, heap_end);
         }
         for (size_t case_index = 1U; case_index < count; case_index += 1U) {
             if (cases[case_index - 1U].name.index >= cases[case_index].name.index) {
@@ -972,8 +974,9 @@ static sxml_status decode_leaf_descriptors(sxml_program_decoder *decoder,
         if (status == SXML_STATUS_OK &&
             operator_byte > (uint8_t)SXML_IR_BINARY_OPERATOR_CONCATENATE) {
             status = SXML_STATUS_MALFORMED_INPUT;
+        } else if (status == SXML_STATUS_OK) {
+            binary->operator = (sxml_ir_binary_operator)operator_byte;
         }
-        binary->operator = (sxml_ir_binary_operator)operator_byte;
         if (status == SXML_STATUS_OK) {
             status = sxml_program_decode_atom(&decoder->reader, &binary->left_operand);
         }
@@ -1120,8 +1123,9 @@ static sxml_status decode_leaf_descriptors(sxml_program_decoder *decoder,
         }
         if (status == SXML_STATUS_OK && role_byte > (uint8_t)SXML_IR_COERCION_ROLE_XSLT_BINDING) {
             status = SXML_STATUS_MALFORMED_INPUT;
+        } else if (status == SXML_STATUS_OK) {
+            coercion->role = (sxml_ir_coercion_role)role_byte;
         }
-        coercion->role = (sxml_ir_coercion_role)role_byte;
         if (status == SXML_STATUS_OK) {
             status = sxml_binary_read_uint8(&decoder->reader, &identity_byte);
         }
@@ -1172,8 +1176,9 @@ static sxml_status decode_leaf_descriptors(sxml_program_decoder *decoder,
         status = sxml_binary_read_uint8(&decoder->reader, &form_byte);
         if (status == SXML_STATUS_OK && form_byte > (uint8_t)SXML_IR_ARRAY_FORM_CURLY) {
             status = SXML_STATUS_MALFORMED_INPUT;
+        } else if (status == SXML_STATUS_OK) {
+            array->array_form = (sxml_ir_array_form)form_byte;
         }
-        array->array_form = (sxml_ir_array_form)form_byte;
         if (status == SXML_STATUS_OK) {
             status = sxml_program_read_uint32_var(&decoder->reader,
                                                   &array->members.first_atom_index);
@@ -1428,8 +1433,9 @@ static sxml_status decode_structured_descriptors(sxml_program_decoder *decoder,
         if (status == SXML_STATUS_OK &&
             operator_byte > (uint8_t)SXML_IR_BINARY_OPERATOR_CONCATENATE) {
             status = SXML_STATUS_MALFORMED_INPUT;
+        } else if (status == SXML_STATUS_OK) {
+            entry->index_key_operator = (sxml_ir_binary_operator)operator_byte;
         }
-        entry->index_key_operator = (sxml_ir_binary_operator)operator_byte;
         if (status == SXML_STATUS_OK) {
             status = sxml_binary_read_varuint(&decoder->reader, &entry->item_demand);
         }
@@ -1463,8 +1469,9 @@ static sxml_status decode_structured_descriptors(sxml_program_decoder *decoder,
         status = sxml_binary_read_uint8(&decoder->reader, &quantifier_byte);
         if (status == SXML_STATUS_OK && quantifier_byte > (uint8_t)SXML_IR_QUANTIFIER_EVERY) {
             status = SXML_STATUS_MALFORMED_INPUT;
+        } else if (status == SXML_STATUS_OK) {
+            entry->quantifier = (sxml_ir_quantifier)quantifier_byte;
         }
-        entry->quantifier = (sxml_ir_quantifier)quantifier_byte;
         if (status == SXML_STATUS_OK) {
             status = sxml_program_decode_atom(&decoder->reader, &entry->input);
         }
@@ -1692,8 +1699,9 @@ static sxml_status decode_structured_descriptors(sxml_program_decoder *decoder,
         if (status == SXML_STATUS_OK &&
             search_byte > (uint8_t)SXML_IR_RULE_SEARCH_IMPORTED_ONLY) {
             status = SXML_STATUS_MALFORMED_INPUT;
+        } else if (status == SXML_STATUS_OK) {
+            apply->rule_search = (sxml_ir_rule_search)search_byte;
         }
-        apply->rule_search = (sxml_ir_rule_search)search_byte;
         if (status == SXML_STATUS_OK) {
             status = sxml_program_decode_atom(&decoder->reader, &apply->parameters);
         }
@@ -1732,8 +1740,9 @@ static sxml_status decode_structured_descriptors(sxml_program_decoder *decoder,
         }
         if (status == SXML_STATUS_OK && axis_byte > (uint8_t)SXML_AXIS_PRECEDING_OR_SELF) {
             status = SXML_STATUS_MALFORMED_INPUT;
+        } else if (status == SXML_STATUS_OK) {
+            stream->axis = (sxml_axis)axis_byte;
         }
-        stream->axis = (sxml_axis)axis_byte;
         if (status == SXML_STATUS_OK) {
             status = sxml_program_read_uint32_var(&decoder->reader, &node_test_id);
         }
@@ -1943,8 +1952,10 @@ sxml_status sxml_program_decode_bytecode(sxml_program_decoder *decoder, sxml_ir_
             &memory);
         loaded->instructions = (sxml_bytecode_instruction *)memory;
     }
-    for (uint32_t pc = 1U; status == SXML_STATUS_OK && pc < loaded->instruction_count; pc += 1U) {
-        sxml_bytecode_instruction *instruction = &loaded->instructions[pc];
+    for (uint32_t instruction_number = 1U;
+         status == SXML_STATUS_OK && instruction_number < loaded->instruction_count;
+         instruction_number += 1U) {
+        sxml_bytecode_instruction *instruction = &loaded->instructions[instruction_number];
         status = sxml_binary_read_uint8(&decoder->reader, &instruction->opcode);
         if (status == SXML_STATUS_OK) {
             status = sxml_binary_read_uint8(&decoder->reader, &instruction->flags);

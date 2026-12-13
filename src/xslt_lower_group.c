@@ -237,14 +237,17 @@ typedef struct focus_value_read {
 
 static sxml_status read_focus_value(sxml_xpath_lowerer *lowerer, focus_value_read request,
                                     sxml_ir_atom *atom) {
-    sxml_xpath_lowering_focus *outer_focus = lowerer->function->focus;
-    lowerer->function->focus = request.focus;
+    /* The focus goes back on the function it was set on, which also tells
+       the analyzer that request.focus does not outlive the call. */
+    sxml_xpath_lowering_function *function = lowerer->function;
+    sxml_xpath_lowering_focus *outer_focus = function->focus;
+    function->focus = request.focus;
     const sxml_status status = sxml_xpath_lowerer_read_focus(
         lowerer,
         (sxml_xpath_lowering_focus_read){
             .block = request.block, .node = no_ast_node, .part = request.part},
         atom);
-    lowerer->function->focus = outer_focus;
+    function->focus = outer_focus;
     return status;
 }
 

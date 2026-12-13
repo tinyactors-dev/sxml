@@ -502,6 +502,10 @@ export const CORE_ENUM = {
     TREE: 2,
     SERIALIZED: 3,
   },
+  XsltSourceAccess: {
+    TREE: 0,
+    STREAMED: 1,
+  },
 } as const;
 
 /** sxml_all_optional_features_frame. */

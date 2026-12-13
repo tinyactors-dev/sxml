@@ -470,14 +470,18 @@ static uint32_t find_well_known(const sxml_schema_validator *validator,
                                                          .name = name});
 }
 
+typedef struct xml_id_assessment {
+    bool is_assessed;
+} xml_id_assessment;
+
 /* xml:id without a declaration (xml:id 1.0, section 4: an xml:id
    attribute is of type ID; XDM 4.0, 6.3.2: its is-id property): assessed
-   against xs:ID, as the xml namespace's schema declares it. *is_assessed
+   against xs:ID, as the xml namespace's schema declares it. is_assessed
    false for another attribute. */
 static sxml_status assess_undeclared_xml_id(sxml_schema_validator *validator,
                                             const sxml_schema_pending_attribute *attribute,
-                                            bool *is_assessed) {
-    *is_assessed = false;
+                                            xml_id_assessment *assessment) {
+    assessment->is_assessed = false;
     sxml_name_identifier xml_id = {.index = 0};
     if (!sxml_name_pool_find_name(
             validator->name_pool,
@@ -495,7 +499,7 @@ static sxml_status assess_undeclared_xml_id(sxml_schema_validator *validator,
     if (id_type == 0) {
         return SXML_STATUS_OK;
     }
-    *is_assessed = true;
+    assessment->is_assessed = true;
     const sxml_schema_type_definition_index simple_type = {.value = id_type};
     sxml_schema_value_outcome outcome;
     sxml_status status = sxml_schema_validate_simple_value(
@@ -532,9 +536,9 @@ static sxml_status assess_lax_attribute(sxml_schema_validator *validator,
         (sxml_schema_name_key){.symbol_space = SXML_SCHEMA_SYMBOL_SPACE_ATTRIBUTE_DECLARATION,
                                .name = attribute->attribute_name});
     if (declaration == 0) {
-        bool is_assessed = false;
-        const sxml_status status = assess_undeclared_xml_id(validator, attribute, &is_assessed);
-        if (status != SXML_STATUS_OK || is_assessed) {
+        xml_id_assessment assessment = {.is_assessed = false};
+        const sxml_status status = assess_undeclared_xml_id(validator, attribute, &assessment);
+        if (status != SXML_STATUS_OK || assessment.is_assessed) {
             return status;
         }
         return send_unassessed_attribute(validator, attribute, value);
@@ -581,7 +585,7 @@ static sxml_status assess_complex_attribute(sxml_schema_validator *validator,
         sxml_schema_get_list(validator->components, request.type_definition->attribute_uses);
     const size_t position = find_use(
         validator, (use_lookup){.uses = uses, .attribute_name = attribute->attribute_name});
-    if (position != 0) {
+    if (position != 0 && position <= uses.index_count) {
         uint8_t *met = sxml_schema_scratch_array_at(&validator->attribute_uses_met, position - 1U);
         *met = 1;
         const sxml_schema_attribute_use_index use = {.value = uses.indexes[position - 1U]};

@@ -1708,7 +1708,8 @@ static void test_large_documents_parse_in_bounded_memory(sxml_test_state *state)
     if (status == SXML_STATUS_OK) {
         counter.parse = parse;
         while (status == SXML_STATUS_OK && !is_finished) {
-            status = sxml_xml_incremental_parse_resume(parse, &is_finished);
+            status = sxml_xml_incremental_parse_resume(parse);
+            is_finished = status == SXML_STATUS_OK && sxml_xml_incremental_parse_is_finished(parse);
             resume_count += 1;
         }
         sxml_xml_incremental_parse_destroy(parse);
@@ -1955,7 +1956,9 @@ static digested_parse parse_digested(const digest_request *request, parse_way wa
         if (outcome.status == SXML_STATUS_OK) {
             digest.parse = parse;
             while (outcome.status == SXML_STATUS_OK && !is_finished) {
-                outcome.status = sxml_xml_incremental_parse_resume(parse, &is_finished);
+                outcome.status = sxml_xml_incremental_parse_resume(parse);
+                is_finished = outcome.status == SXML_STATUS_OK &&
+                              sxml_xml_incremental_parse_is_finished(parse);
             }
             sxml_xml_incremental_parse_destroy(parse);
         }

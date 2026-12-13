@@ -33,7 +33,7 @@ uint32_t sxml_crc32_update(uint32_t current, sxml_byte_view bytes) {
     uint32_t accumulator = ~current;
     for (size_t byte_index = 0; byte_index < bytes.byte_count; byte_index += 1) {
         accumulator ^= (uint32_t)bytes.bytes[byte_index];
-        for (uint32_t bit = 0; bit < 8U; bit += 1) {
+        for (uint32_t bit_index = 0; bit_index < 8U; bit_index += 1) {
             const uint32_t mask = (uint32_t)(-(int32_t)(accumulator & 1U));
             accumulator = (accumulator >> 1U) ^ (sxml_gzip_crc32_polynomial & mask);
         }

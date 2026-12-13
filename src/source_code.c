@@ -138,7 +138,8 @@ typedef struct source_input {
 
 /* TSInput.read: the rest of the text in one piece. Its four parameters
    are tree-sitter's (api.h, TSInput). */
-// NOLINTNEXTLINE(readability-function-size)
+// NOLINTBEGIN(readability-function-size)
+// ast-grep-ignore: too-many-parameters
 static const char *read_source(void *payload, uint32_t byte_index, TSPoint position,
                                uint32_t *bytes_read) {
     (void)position;
@@ -150,6 +151,7 @@ static const char *read_source(void *payload, uint32_t byte_index, TSPoint posit
     *bytes_read = (uint32_t)(input->text.byte_count - byte_index);
     return (const char *)input->text.bytes + byte_index;
 }
+// NOLINTEND(readability-function-size)
 
 typedef struct parse_progress {
     step_account *account;
@@ -363,7 +365,11 @@ typedef struct regex_search {
     sxml_byte_view text;
 } regex_search;
 
-static sxml_status regex_matches(regex_search search, uint64_t *step_count, bool *matches) {
+/* A yes or no a step of the writer finds out. */
+typedef enum source_answer { SXML_SOURCE_ANSWER_NO, SXML_SOURCE_ANSWER_YES } source_answer;
+
+static sxml_status regex_matches(regex_search search, uint64_t *step_count,
+                                 source_answer *matches) {
     sxml_string input;
     sxml_status status = sxml_string_from_utf8(search.text, &input);
     sxml_regex_search_result found = {.is_found = false};
@@ -373,7 +379,8 @@ static sxml_status regex_matches(regex_search search, uint64_t *step_count, bool
             &(sxml_regex_search_request){.regex_input = input, .start_byte_offset = 0}, &found);
     }
     *step_count = sxml_regex_matcher_get_step_count(search.matcher);
-    *matches = status == SXML_STATUS_OK && found.is_found;
+    *matches = status == SXML_STATUS_OK && found.is_found ? SXML_SOURCE_ANSWER_YES
+                                                          : SXML_SOURCE_ANSWER_NO;
     return status;
 }
 
@@ -421,8 +428,7 @@ typedef struct predicate_call {
 
 /* Whether name is base_text, or base_text after "any-", "not-" or
    "any-not-" (tree-sitter's predicate families). */
-static bool has_base(sxml_byte_view name, const char *base_text) {
-    const sxml_byte_view base = sxml_byte_view_from_c_string(base_text);
+static bool has_base(sxml_byte_view name, sxml_byte_view base) {
     for (size_t offset = 0; offset <= 8 && offset <= name.byte_count; offset += 4) {
         const sxml_byte_view rest = {.bytes = name.bytes + offset,
                                      .byte_count = name.byte_count - offset};
@@ -456,11 +462,12 @@ typedef struct node_test {
     TSNode node;
 } node_test;
 
-static sxml_status test_node(const tree_analysis *analysis, const node_test *test, bool *passes) {
+static sxml_status test_node(const tree_analysis *analysis, const node_test *test,
+                             source_answer *passes) {
     const predicate_call *call = test->call;
     const sxml_byte_view text = node_text(analysis, test->node);
-    *passes = true;
-    if (has_base(test->predicate_name, "eq?")) {
+    *passes = SXML_SOURCE_ANSWER_YES;
+    if (has_base(test->predicate_name, SXML_BYTE_VIEW_FROM_LITERAL("eq?"))) {
         const TSQueryPredicateStep argument = call->steps[2];
         sxml_byte_view other = {.bytes = NULL, .byte_count = 0};
         if (argument.type == TSQueryPredicateStepTypeCapture) {
@@ -472,16 +479,18 @@ static sxml_status test_node(const tree_analysis *analysis, const node_test *tes
         } else {
             other = query_string(call->compiled, argument.value_id);
         }
-        *passes = byte_views_equal(text, other);
+        *passes =
+            byte_views_equal(text, other) ? SXML_SOURCE_ANSWER_YES : SXML_SOURCE_ANSWER_NO;
         return SXML_STATUS_OK;
     }
-    if (has_base(test->predicate_name, "match?") || has_base(test->predicate_name, "lua-match?")) {
+    if (has_base(test->predicate_name, SXML_BYTE_VIEW_FROM_LITERAL("match?")) ||
+        has_base(test->predicate_name, SXML_BYTE_VIEW_FROM_LITERAL("lua-match?"))) {
         predicate_regex *entry = NULL;
         sxml_status status = find_regex(
             analysis, (regex_lookup){.compiled = call->compiled, .value_id = call->steps[2].value_id},
             &entry);
         if (status != SXML_STATUS_OK || entry == NULL) {
-            *passes = false;
+            *passes = SXML_SOURCE_ANSWER_NO;
             return status;
         }
         uint64_t step_count = 0;
@@ -493,10 +502,10 @@ static sxml_status test_node(const tree_analysis *analysis, const node_test *tes
         return status;
     }
     /* any-of?: one of the strings. */
-    *passes = false;
+    *passes = SXML_SOURCE_ANSWER_NO;
     for (uint32_t step_index = 2; step_index < call->step_count; step_index += 1) {
         if (byte_views_equal(text, query_string(call->compiled, call->steps[step_index].value_id))) {
-            *passes = true;
+            *passes = SXML_SOURCE_ANSWER_YES;
         }
     }
     return SXML_STATUS_OK;
@@ -520,8 +529,8 @@ static bool match_has_local_reference(const tree_analysis *analysis, const TSQue
 /* Evaluates one predicate; unknown predicates and directives (#set!)
    hold. */
 static sxml_status evaluate_predicate(const tree_analysis *analysis, const predicate_call *call,
-                                      bool *holds) {
-    *holds = true;
+                                      source_answer *holds) {
+    *holds = SXML_SOURCE_ANSWER_YES;
     if (call->step_count == 0 || call->steps[0].type != TSQueryPredicateStepTypeString) {
         return SXML_STATUS_OK;
     }
@@ -534,12 +543,15 @@ static sxml_status evaluate_predicate(const tree_analysis *analysis, const predi
             byte_views_equal(query_string(call->compiled, call->steps[1].value_id),
                              SXML_BYTE_VIEW_FROM_LITERAL("local"))) {
             const bool is_local = match_has_local_reference(analysis, call->match);
-            *holds = is_local == (name.byte_count == 3);
+            *holds = is_local == (name.byte_count == 3) ? SXML_SOURCE_ANSWER_YES
+                                                        : SXML_SOURCE_ANSWER_NO;
         }
         return SXML_STATUS_OK;
     }
     const bool is_text_predicate =
-        has_base(name, "eq?") || has_base(name, "match?") || has_base(name, "lua-match?") ||
+        has_base(name, SXML_BYTE_VIEW_FROM_LITERAL("eq?")) ||
+        has_base(name, SXML_BYTE_VIEW_FROM_LITERAL("match?")) ||
+        has_base(name, SXML_BYTE_VIEW_FROM_LITERAL("lua-match?")) ||
         byte_views_equal(name, SXML_BYTE_VIEW_FROM_LITERAL("any-of?")) ||
         byte_views_equal(name, SXML_BYTE_VIEW_FROM_LITERAL("not-any-of?"));
     if (!is_text_predicate || call->step_count < 3 ||
@@ -560,20 +572,21 @@ static sxml_status evaluate_predicate(const tree_analysis *analysis, const predi
         if (call->match->captures[index].index != call->steps[1].value_id) {
             continue;
         }
-        bool passes = false;
+        source_answer answer = SXML_SOURCE_ANSWER_NO;
         const sxml_status status = test_node(
             analysis,
             &(node_test){.call = call, .predicate_name = name,
                          .node = call->match->captures[index].node},
-            &passes);
+            &answer);
         if (status != SXML_STATUS_OK) {
             return status;
         }
-        passes = passes != is_negated;
+        const bool passes = (answer == SXML_SOURCE_ANSWER_YES) != is_negated;
         any_passes = any_passes || passes;
         all_pass = all_pass && passes;
     }
-    *holds = is_any ? any_passes : all_pass;
+    const bool all_hold = is_any ? any_passes : all_pass;
+    *holds = all_hold ? SXML_SOURCE_ANSWER_YES : SXML_SOURCE_ANSWER_NO;
     return SXML_STATUS_OK;
 }
 
@@ -584,13 +597,15 @@ typedef struct query_match {
 } query_match;
 
 /* Whether every predicate of the match's pattern holds. */
-static sxml_status match_holds(const tree_analysis *analysis, query_match found, bool *holds) {
+static sxml_status match_holds(const tree_analysis *analysis, query_match found,
+                               source_answer *holds) {
     uint32_t step_count = 0;
     const TSQueryPredicateStep *steps = ts_query_predicates_for_pattern(
         found.compiled->query, found.match->pattern_index, &step_count);
-    *holds = true;
+    *holds = SXML_SOURCE_ANSWER_YES;
     uint32_t first_step = 0;
-    for (uint32_t step_index = 0; step_index < step_count && *holds; step_index += 1) {
+    for (uint32_t step_index = 0; step_index < step_count && *holds == SXML_SOURCE_ANSWER_YES;
+         step_index += 1) {
         if (steps[step_index].type != TSQueryPredicateStepTypeDone) {
             continue;
         }
@@ -900,10 +915,10 @@ static sxml_status run_locals(tree_analysis *analysis, TSNode root) {
     uint32_t capture_index = 0;
     while (status == SXML_STATUS_OK &&
            ts_query_cursor_next_capture(cursor, &match, &capture_index)) {
-        bool holds = true;
+        source_answer holds = SXML_SOURCE_ANSWER_YES;
         const query_match found = {.compiled = &analysis->locals, .match = &match};
         status = match_holds(analysis, found, &holds);
-        if (status == SXML_STATUS_OK && holds) {
+        if (status == SXML_STATUS_OK && holds == SXML_SOURCE_ANSWER_YES) {
             status = take_local_capture(
                 &walk, &(locals_capture){.found = found, .capture = match.captures[capture_index]});
         }
@@ -1083,11 +1098,11 @@ static sxml_status run_highlights(tree_analysis *analysis, TSNode root) {
     }
     TSQueryMatch match;
     while (status == SXML_STATUS_OK && ts_query_cursor_next_match(cursor, &match)) {
-        bool holds = true;
+        source_answer holds = SXML_SOURCE_ANSWER_YES;
         status = match_holds(analysis,
                              (query_match){.compiled = &analysis->highlights, .match = &match},
                              &holds);
-        if (status == SXML_STATUS_OK && holds) {
+        if (status == SXML_STATUS_OK && holds == SXML_SOURCE_ANSWER_YES) {
             status = record_match(analysis, &match);
         }
         if (status == SXML_STATUS_OK && !count_steps(analysis->account, 1)) {
@@ -1178,11 +1193,11 @@ static sxml_status run_injections(tree_analysis *analysis, TSNode root) {
     sxml_status status = SXML_STATUS_OK;
     TSQueryMatch match;
     while (status == SXML_STATUS_OK && ts_query_cursor_next_match(cursor, &match)) {
-        bool holds = true;
+        source_answer holds = SXML_SOURCE_ANSWER_YES;
         status = match_holds(analysis,
                              (query_match){.compiled = &analysis->injections, .match = &match},
                              &holds);
-        if (status == SXML_STATUS_OK && holds) {
+        if (status == SXML_STATUS_OK && holds == SXML_SOURCE_ANSWER_YES) {
             status = record_injection(analysis, &match);
         }
         if (status == SXML_STATUS_OK && !count_steps(analysis->account, 1)) {
@@ -1462,6 +1477,9 @@ typedef enum layer_step {
     SXML_SOURCE_CODE_LAYER_STEP_FINISH,
 } layer_step;
 
+/* What a node writes: an element, or only its text. */
+typedef enum node_output { SXML_NODE_OUTPUT_TEXT, SXML_NODE_OUTPUT_ELEMENT } node_output;
+
 /* One tree being written: the document's, or an injection's above the
    layer of its node. */
 typedef struct code_layer {
@@ -1471,15 +1489,15 @@ typedef struct code_layer {
     layer_step next_step;
     /* The open nodes below the root are open_nodes' entries from here. */
     size_t open_node_base;
-    bool root_makes_element;
+    node_output root_output;
     /* The end of the layer's text: the whole text for the document's
        layer, the injection node's end for an injection's. */
     uint32_t end_byte;
-    /* For an injection's layer: its node in the layer below, and whether
-       that node made an element, to end when this layer ends. */
+    /* For an injection's layer: its node in the layer below, and what
+       that node wrote, to end when this layer ends. */
     bool has_host;
     TSNode host_node;
-    bool host_makes_element;
+    node_output host_output;
     /* By symbol below symbol_count: the interned kind and its state. */
     sxml_name_identifier *kind_names;
     uint8_t *kind_name_states;
@@ -1762,14 +1780,15 @@ static sxml_status write_positions(document_writer *writer, const node_visit *vi
 }
 
 /* Starts the element of a node that makes one, with its attributes;
-   *makes_element false for a node that is text. */
+   *output SXML_NODE_OUTPUT_TEXT for a node that is text. */
 static sxml_status start_node(document_writer *writer, const node_visit *visit,
-                              bool *makes_element) {
+                              node_output *output) {
     const TSNode node = visit->node;
     const sxml_byte_view highlight = find_highlight(&visit->layer->analysis, node);
     node_shape shape = shape_of(visit, highlight);
-    *makes_element = shape != SXML_SOURCE_CODE_NODE_SHAPE_TEXT;
-    if (!*makes_element) {
+    *output = shape == SXML_SOURCE_CODE_NODE_SHAPE_TEXT ? SXML_NODE_OUTPUT_TEXT
+                                                        : SXML_NODE_OUTPUT_ELEMENT;
+    if (*output == SXML_NODE_OUTPUT_TEXT) {
         return SXML_STATUS_OK;
     }
     sxml_name_identifier element_name = writer->token_name;
@@ -1832,22 +1851,22 @@ static sxml_status start_node(document_writer *writer, const node_visit *visit,
     return status;
 }
 
-static sxml_status end_node(document_writer *writer, TSNode node, bool makes_element) {
+static sxml_status end_node(document_writer *writer, TSNode node, node_output output) {
     sxml_status status = write_text(writer, ts_node_end_byte(node));
-    if (status == SXML_STATUS_OK && makes_element) {
+    if (status == SXML_STATUS_OK && output == SXML_NODE_OUTPUT_ELEMENT) {
         const sxml_tree_builder builder = writer->request->builder;
         status = builder.operations->end_element(builder.state);
     }
     return status;
 }
 
-static sxml_status push_open_node(document_writer *writer, bool makes_element) {
-    return push_value(&writer->open_nodes, &makes_element, sizeof(makes_element));
+static sxml_status push_open_node(document_writer *writer, node_output output) {
+    return push_value(&writer->open_nodes, &output, sizeof(output));
 }
 
-static bool pop_open_node(document_writer *writer) {
+static node_output pop_open_node(document_writer *writer) {
     writer->open_nodes.element_count -= 1;
-    return *(const bool *)sxml_xml_array_at(&writer->open_nodes, writer->open_nodes.element_count);
+    return *(const node_output *)sxml_xml_array_at(&writer->open_nodes, writer->open_nodes.element_count);
 }
 
 /* ------------------------------------------------------------- Layers */
@@ -1862,7 +1881,7 @@ typedef struct layer_start {
     uint32_t end_byte;
     /* For an injection: its node in the layer below. */
     TSNode host_node;
-    bool host_makes_element;
+    node_output host_output;
 } layer_start;
 
 static sxml_status push_layer(document_writer *writer, const layer_start *start) {
@@ -1873,11 +1892,11 @@ static sxml_status push_layer(document_writer *writer, const layer_start *start)
         .analysis = empty_analysis(writer->request, writer->account, start->language),
         .next_step = SXML_SOURCE_CODE_LAYER_STEP_START,
         .open_node_base = writer->open_nodes.element_count,
-        .root_makes_element = false,
+        .root_output = SXML_NODE_OUTPUT_TEXT,
         .end_byte = start->end_byte,
         .has_host = start->is_injected,
         .host_node = start->host_node,
-        .host_makes_element = start->host_makes_element,
+        .host_output = start->host_output,
         .kind_names = NULL,
         .kind_name_states = NULL,
         .symbol_count = 0};
@@ -1908,7 +1927,7 @@ static sxml_status push_layer(document_writer *writer, const layer_start *start)
                                                ? start->language.language_name
                                                : (sxml_byte_view){.bytes = NULL, .byte_count = 0},
                           .place_node = start->host_node},
-            &pushed->root_makes_element);
+            &pushed->root_output);
     }
     return status;
 }
@@ -1921,8 +1940,8 @@ typedef struct language_search {
 } language_search;
 
 static sxml_status regex_names_language(language_search search, sxml_byte_view regex_text,
-                                        bool *names) {
-    *names = false;
+                                        source_answer *names) {
+    *names = SXML_SOURCE_ANSWER_NO;
     if (regex_text.byte_count == 0) {
         return SXML_STATUS_OK;
     }
@@ -1942,34 +1961,40 @@ static sxml_status regex_names_language(language_search search, sxml_byte_view r
 }
 
 static sxml_status find_injected_language(language_search search,
-                                          sxml_source_code_language *language, bool *is_found) {
+                                          sxml_source_code_language *language,
+                                          source_answer *found) {
     const sxml_source_code_language_set *set = &search.writer->request->language_set;
-    *is_found = sxml_source_code_find_language(set, search.language_name, language);
-    if (*is_found) {
+    *found = sxml_source_code_find_language(set, search.language_name, language)
+                 ? SXML_SOURCE_ANSWER_YES
+                 : SXML_SOURCE_ANSWER_NO;
+    if (*found == SXML_SOURCE_ANSWER_YES) {
         return SXML_STATUS_OK;
     }
     const sxml_source_code_language_view registered = set->registered_languages;
     sxml_status status = SXML_STATUS_OK;
     for (size_t language_index = 0;
-         status == SXML_STATUS_OK && !*is_found && language_index < registered.language_count;
+         status == SXML_STATUS_OK && *found == SXML_SOURCE_ANSWER_NO &&
+         language_index < registered.language_count;
          language_index += 1) {
         status = regex_names_language(
-            search, registered.languages[language_index].injection_regex, is_found);
-        if (*is_found) {
+            search, registered.languages[language_index].injection_regex, found);
+        if (*found == SXML_SOURCE_ANSWER_YES) {
             *language = registered.languages[language_index];
         }
     }
     for (size_t language_index = 0;
-         status == SXML_STATUS_OK && !*is_found &&
+         status == SXML_STATUS_OK && *found == SXML_SOURCE_ANSWER_NO &&
          language_index < sxml_source_code_builtin_languages.language_count;
          language_index += 1) {
         const sxml_source_code_builtin_language *builtin =
             &sxml_source_code_builtin_languages.languages[language_index];
-        status = regex_names_language(search, builtin->injection_regex, is_found);
+        status = regex_names_language(search, builtin->injection_regex, found);
         /* A registered language of the same name replaces the built-in
            one. */
-        if (*is_found) {
-            *is_found = sxml_source_code_find_language(set, builtin->language_name, language);
+        if (*found == SXML_SOURCE_ANSWER_YES) {
+            *found = sxml_source_code_find_language(set, builtin->language_name, language)
+                         ? SXML_SOURCE_ANSWER_YES
+                         : SXML_SOURCE_ANSWER_NO;
         }
     }
     return status;
@@ -2022,18 +2047,18 @@ static sxml_status collect_ranges(document_writer *writer, injection_text text,
 typedef struct injection_start {
     const injection_site *site;
     TSNode node;
-    bool makes_element;
+    node_output output;
 } injection_start;
 
 static sxml_status push_injection(document_writer *writer, const injection_start *start,
-                                  bool *is_pushed) {
-    *is_pushed = false;
+                                  source_answer *pushed) {
+    *pushed = SXML_SOURCE_ANSWER_NO;
     sxml_source_code_language language;
-    bool is_found = false;
+    source_answer found = SXML_SOURCE_ANSWER_NO;
     sxml_status status = find_injected_language(
         (language_search){.writer = writer, .language_name = start->site->language_name},
-        &language, &is_found);
-    if (status != SXML_STATUS_OK || !is_found || language.grammar == NULL) {
+        &language, &found);
+    if (status != SXML_STATUS_OK || found == SXML_SOURCE_ANSWER_NO || language.grammar == NULL) {
         return status;
     }
     sxml_xml_array ranges = sxml_xml_array_empty((sxml_xml_array_configuration){
@@ -2057,13 +2082,13 @@ static sxml_status push_injection(document_writer *writer, const injection_start
     if (status != SXML_STATUS_OK || tree == NULL) {
         return status;
     }
-    *is_pushed = true;
+    *pushed = SXML_SOURCE_ANSWER_YES;
     return push_layer(writer, &(layer_start){.tree = tree,
                                              .language = language,
                                              .is_injected = true,
                                              .end_byte = ts_node_end_byte(start->node),
                                              .host_node = start->node,
-                                             .host_makes_element = start->makes_element});
+                                             .host_output = start->output});
 }
 
 /* Writes the node under the top layer's cursor: its element, then an
@@ -2073,7 +2098,7 @@ static sxml_status visit_node(document_writer *writer) {
     const TSNode node = ts_tree_cursor_current_node(&layer->cursor);
     const char *field_name = ts_tree_cursor_current_field_name(&layer->cursor);
     sxml_status status = write_text(writer, ts_node_start_byte(node));
-    bool makes_element = false;
+    node_output output = SXML_NODE_OUTPUT_TEXT;
     if (status == SXML_STATUS_OK) {
         status = start_node(
             writer,
@@ -2085,7 +2110,7 @@ static sxml_status visit_node(document_writer *writer) {
                           .is_document_element = false,
                           .language_name = {.bytes = NULL, .byte_count = 0},
                           .place_node = node},
-            &makes_element);
+            &output);
     }
     if (status == SXML_STATUS_OK && !count_steps(writer->account, 1)) {
         status = writer->account->status;
@@ -2101,21 +2126,21 @@ static sxml_status visit_node(document_writer *writer) {
         /* The node's subtree is the injection's: after it, the next
            sibling. */
         layer->next_step = SXML_SOURCE_CODE_LAYER_STEP_CLIMB;
-        bool is_pushed = false;
+        source_answer pushed = SXML_SOURCE_ANSWER_NO;
         status = push_injection(
-            writer, &(injection_start){.site = site, .node = node, .makes_element = makes_element},
-            &is_pushed);
-        if (status != SXML_STATUS_OK || is_pushed) {
+            writer, &(injection_start){.site = site, .node = node, .output = output},
+            &pushed);
+        if (status != SXML_STATUS_OK || pushed == SXML_SOURCE_ANSWER_YES) {
             return status;
         }
         layer = top_layer(writer);
         layer->next_step = SXML_SOURCE_CODE_LAYER_STEP_VISIT;
     }
     if (ts_tree_cursor_goto_first_child(&layer->cursor)) {
-        return push_open_node(writer, makes_element);
+        return push_open_node(writer, output);
     }
     layer->next_step = SXML_SOURCE_CODE_LAYER_STEP_CLIMB;
-    return end_node(writer, node, makes_element);
+    return end_node(writer, node, output);
 }
 
 /* Moves the top layer's cursor to the next node to write, ending the
@@ -2128,9 +2153,9 @@ static sxml_status climb(document_writer *writer) {
             return SXML_STATUS_OK;
         }
         (void)ts_tree_cursor_goto_parent(&layer->cursor);
-        const bool parent_makes_element = pop_open_node(writer);
-        const sxml_status status = end_node(
-            writer, ts_tree_cursor_current_node(&layer->cursor), parent_makes_element);
+        const node_output parent_output = pop_open_node(writer);
+        const sxml_status status =
+            end_node(writer, ts_tree_cursor_current_node(&layer->cursor), parent_output);
         if (status != SXML_STATUS_OK) {
             return status;
         }
@@ -2143,17 +2168,17 @@ static sxml_status climb(document_writer *writer) {
 static sxml_status finish_layer(document_writer *writer) {
     code_layer *layer = top_layer(writer);
     sxml_status status = write_text(writer, layer->end_byte);
-    if (status == SXML_STATUS_OK && layer->root_makes_element) {
+    if (status == SXML_STATUS_OK && layer->root_output == SXML_NODE_OUTPUT_ELEMENT) {
         const sxml_tree_builder builder = writer->request->builder;
         status = builder.operations->end_element(builder.state);
     }
     const bool has_host = layer->has_host;
     const TSNode host_node = layer->host_node;
-    const bool host_makes_element = layer->host_makes_element;
+    const node_output host_output = layer->host_output;
     finalize_layer(writer, layer);
     writer->layers.element_count -= 1;
     if (status == SXML_STATUS_OK && has_host) {
-        status = end_node(writer, host_node, host_makes_element);
+        status = end_node(writer, host_node, host_output);
     }
     return status;
 }
@@ -2214,7 +2239,7 @@ sxml_status sxml_source_code_parse(const sxml_source_code_request *request) {
         .sxml_prefix = {.index = 0},
         .written_byte_count = 0,
         .open_nodes = sxml_xml_array_empty((sxml_xml_array_configuration){
-            .allocator = request->allocator, .element_byte_count = sizeof(bool)}),
+            .allocator = request->allocator, .element_byte_count = sizeof(node_output)}),
         .layers = sxml_xml_array_empty((sxml_xml_array_configuration){
             .allocator = request->allocator, .element_byte_count = sizeof(code_layer)}),
         .language_queries = sxml_xml_array_empty((sxml_xml_array_configuration){
@@ -2236,7 +2261,7 @@ sxml_status sxml_source_code_parse(const sxml_source_code_request *request) {
                                                     .is_injected = false,
                                                     .end_byte = (uint32_t)request->source_text.byte_count,
                                                     .host_node = no_host,
-                                                    .host_makes_element = false});
+                                                    .host_output = SXML_NODE_OUTPUT_TEXT});
         tree = NULL;
     }
     if (status == SXML_STATUS_OK) {

@@ -1123,9 +1123,14 @@ typedef struct template_function_request {
     bool is_focus_absent;
 } template_function_request;
 
+/* Whether a template's node is prepared for open nodes. */
+typedef struct open_node_preparation {
+    bool prepares;
+} open_node_preparation;
+
 /* Lowers one template's body into a function (outside a machine). */
 static sxml_status prepares_for_open_nodes(const sxml_xslt_lowering *lowering,
-                                           const template_entry *entry, bool *prepares);
+                                           const template_entry *entry, open_node_preparation *preparation);
 
 static bool is_document_pattern(const sxml_xslt_lowering *lowering, const template_entry *entry);
 
@@ -1198,18 +1203,18 @@ static sxml_status lower_template_function(sxml_xslt_lowering *lowering,
     };
     /* A template rule of a streamed mode may be applied to an open node
        (D228): its body streams, or reads the node's full window. */
-    bool prepares = false;
-    bool is_streamed = false;
+    open_node_preparation preparation = {.prepares = false};
+    sxml_xslt_body_streaming_verdict verdict = {.is_streamed = false};
     sxml_status status = SXML_STATUS_OK;
     if (!is_focus_absent && entry->pattern.value != 0) {
-        status = prepares_for_open_nodes(lowering, entry, &prepares);
+        status = prepares_for_open_nodes(lowering, entry, &preparation);
     }
-    if (status == SXML_STATUS_OK && prepares) {
+    if (status == SXML_STATUS_OK && preparation.prepares) {
         status = sxml_xslt_plan_template_rule(
             lowering,
             (sxml_xslt_template_rule_plan){.node = entry->node,
                                            .is_document_focus = is_document_pattern(lowering, entry)},
-            &is_streamed);
+            &verdict);
     }
     if (status != SXML_STATUS_OK) {
         return status;
@@ -1220,7 +1225,7 @@ static sxml_status lower_template_function(sxml_xslt_lowering *lowering,
     status = sxml_xpath_lowerer_receive_context_variables(
         lowerer, sxml_ir_slot_atom(tunnel_parameters_slot));
     sxml_ir_slot grounded = {0};
-    if (status == SXML_STATUS_OK && prepares && !is_streamed) {
+    if (status == SXML_STATUS_OK && preparation.prepares && !verdict.is_streamed) {
         status = sxml_xpath_lowerer_add_slot(lowerer, &grounded);
         function_frame.focus.slots.context_value = grounded;
     }
@@ -1258,7 +1263,7 @@ static sxml_status lower_template_function(sxml_xslt_lowering *lowering,
                 &body);
         }
     }
-    if (status == SXML_STATUS_OK && is_streamed) {
+    if (status == SXML_STATUS_OK && verdict.is_streamed) {
         status = sxml_xslt_check_streamed_body(lowering, entry->node);
     }
     if (status == SXML_STATUS_OK && grounded.value != 0) {
@@ -2909,10 +2914,15 @@ typedef struct value_pair {
     const sxml_xslt_ast_value *second;
 } value_pair;
 
+/* Whether two values differ. */
+typedef struct value_difference {
+    bool is_different;
+} value_difference;
+
 /* Whether two types are not identical: each a subtype of the other
    (as 3.4.5.3 compares types). */
 static sxml_status compare_value_types(const sxml_xslt_lowering *lowering, value_pair pair,
-                                       bool *is_different) {
+                                       value_difference *difference) {
     sxml_sequence_type first_type = {.item_type = {0}, .occurrence = SXML_OCCURRENCE_EXACTLY_ONE};
     sxml_sequence_type second_type = first_type;
     sxml_status status = resolve_value_type(lowering, pair.first, &first_type);
@@ -2923,7 +2933,7 @@ static sxml_status compare_value_types(const sxml_xslt_lowering *lowering, value
         return status;
     }
     const sxml_type_registry *registry = lowering->lowerer->type_registry;
-    *is_different =
+    difference->is_different =
         !sxml_type_registry_is_sequence_subtype(
             registry,
             (sxml_sequence_type_pair){.derived_type = first_type, .base_type = second_type}) ||
@@ -2937,25 +2947,25 @@ static sxml_status compare_value_types(const sxml_xslt_lowering *lowering, value
    (use-accumulators) as sets of expanded names, types (as, typed) unless
    identical; expressions compare equal. */
 static sxml_status compare_values(const sxml_xslt_lowering *lowering, value_pair pair,
-                                  bool *is_different) {
+                                  value_difference *difference) {
     const sxml_xslt_ast_value *first = pair.first;
     const sxml_xslt_ast_value *second = pair.second;
-    *is_different = first->kind != second->kind;
-    if (*is_different) {
+    difference->is_different = first->kind != second->kind;
+    if (difference->is_different) {
         return SXML_STATUS_OK;
     }
     switch ((uint32_t)first->kind) {
     case SXML_XSLT_AST_VALUE_KIND_BOOLEAN:
-        *is_different = first->payload.is_true != second->payload.is_true;
+        difference->is_different = first->payload.is_true != second->payload.is_true;
         break;
     case SXML_XSLT_AST_VALUE_KIND_KEYWORD:
-        *is_different = first->payload.keyword != second->payload.keyword;
+        difference->is_different = first->payload.keyword != second->payload.keyword;
         break;
     case SXML_XSLT_AST_VALUE_KIND_NAME:
-        *is_different = first->payload.name.index != second->payload.name.index;
+        difference->is_different = first->payload.name.index != second->payload.name.index;
         break;
     case SXML_XSLT_AST_VALUE_KIND_TEXT:
-        *is_different =
+        difference->is_different =
             !sxml_byte_view_equals(sxml_xslt_ast_get_text(lowering->ast, first->payload.text),
                                    sxml_xslt_ast_get_text(lowering->ast, second->payload.text));
         break;
@@ -2964,14 +2974,14 @@ static sxml_status compare_values(const sxml_xslt_lowering *lowering, value_pair
             sxml_xslt_ast_get_name_tokens(lowering->ast, first->payload.name_tokens);
         const sxml_xslt_ast_name_token_view second_names =
             sxml_xslt_ast_get_name_tokens(lowering->ast, second->payload.name_tokens);
-        *is_different =
+        difference->is_different =
             !is_name_subset((name_list_pair){.first = first_names, .second = second_names}) ||
             !is_name_subset((name_list_pair){.first = second_names, .second = first_names});
         break;
     }
     case SXML_XSLT_AST_VALUE_KIND_SEQUENCE_TYPE:
     case SXML_XSLT_AST_VALUE_KIND_ITEM_TYPE:
-        return compare_value_types(lowering, pair, is_different);
+        return compare_value_types(lowering, pair, difference);
     default:
         break;
     }
@@ -3033,15 +3043,15 @@ static sxml_status check_mode_conflicts(const sxml_xslt_lowering *lowering) {
                     second_value->kind == SXML_XSLT_AST_ATTRIBUTE_NONE) {
                     continue;
                 }
-                bool is_different = false;
+                value_difference difference = {.is_different = false};
                 const sxml_status status = compare_values(
                     lowering,
                     (value_pair){.first = &first_value->value, .second = &second_value->value},
-                    &is_different);
+                    &difference);
                 if (status != SXML_STATUS_OK) {
                     return status;
                 }
-                if (!is_different ||
+                if (!difference.is_different ||
                     is_overridden(lowering,
                                   (mode_attribute_query){
                                       .mode_name = name_of(lowering, first),
@@ -3978,6 +3988,10 @@ static void find_applicable_modes(const sxml_xslt_lowering *lowering, const temp
     }
 }
 
+typedef struct mode_streaming {
+    bool is_streamed;
+} mode_streaming;
+
 /* Whether the mode at mode_index (of templates->modes) is streamed
    (D228): declared streamable with every template rule
    guaranteed-streamable (6.6.4, 7.6a's analysis), and no accumulator
@@ -3985,38 +3999,38 @@ static void find_applicable_modes(const sxml_xslt_lowering *lowering, const temp
    prepared for open nodes: a streamed body, or the grounding of the
    node's full window. Asked once per mode. */
 static sxml_status mode_is_streamed(const sxml_xslt_lowering *lowering, size_t mode_index,
-                                    bool *is_streamed) {
+                                    mode_streaming *streaming) {
     mode_entry *mode = &lowering->templates->modes[mode_index];
     sxml_status status = SXML_STATUS_OK;
     if (mode->stream_verdict == 0) {
-        bool is_guaranteed = false;
+        sxml_xslt_streamability_guarantee guarantee = {.is_guaranteed = false};
         const sxml_xpath_lowerer *lowerer = lowering->lowerer;
-        bool reads_accumulators = true;
+        sxml_xslt_accumulator_use accumulator_use = {.reads = true};
         if (lowering->stream_plan != NULL) {
             status = sxml_xslt_reads_accumulators(
                 &(sxml_xslt_accumulator_reading){.ast = lowering->ast,
                                                  .allocator = lowerer->allocator,
                                                  .name_pool = lowerer->name_pool},
-                &reads_accumulators);
+                &accumulator_use);
         }
-        if (status == SXML_STATUS_OK && !reads_accumulators) {
+        if (status == SXML_STATUS_OK && !accumulator_use.reads) {
             status = sxml_xslt_assess_mode(&(sxml_xslt_mode_query){.ast = lowering->ast,
                                                                    .allocator = lowerer->allocator,
                                                                    .name_pool = lowerer->name_pool,
                                                                    .instruction = {.value = 0},
                                                                    .mode_name = mode->mode_name,
                                                                    .is_default_mode = false},
-                                           &is_guaranteed);
+                                           &guarantee);
         }
-        mode->stream_verdict = status == SXML_STATUS_OK && is_guaranteed ? 1U : 2U;
+        mode->stream_verdict = status == SXML_STATUS_OK && guarantee.is_guaranteed ? 1U : 2U;
     }
-    *is_streamed = mode->stream_verdict == 1U;
+    streaming->is_streamed = mode->stream_verdict == 1U;
     return status;
 }
 
 static sxml_status prepares_for_open_nodes(const sxml_xslt_lowering *lowering,
-                                           const template_entry *entry, bool *prepares) {
-    *prepares = false;
+                                           const template_entry *entry, open_node_preparation *preparation) {
+    preparation->prepares = false;
     const sxml_xslt_template_lowering *templates = lowering->templates;
     void *memory = NULL;
     sxml_status status = allocate_zeroed(lowering->lowerer->allocator,
@@ -4028,9 +4042,11 @@ static sxml_status prepares_for_open_nodes(const sxml_xslt_lowering *lowering,
     if (status == SXML_STATUS_OK) {
         find_applicable_modes(lowering, entry, &modes);
     }
-    for (size_t index = 0; status == SXML_STATUS_OK && !*prepares && index < modes.count;
+    for (size_t index = 0; status == SXML_STATUS_OK && !preparation->prepares && index < modes.count;
          index += 1) {
-        status = mode_is_streamed(lowering, modes.positions[index], prepares);
+        mode_streaming streaming = {.is_streamed = false};
+        status = mode_is_streamed(lowering, modes.positions[index], &streaming);
+        preparation->prepares = streaming.is_streamed;
     }
     sxml_allocator_release(lowering->lowerer->allocator, modes.positions);
     return status;
@@ -4717,15 +4733,15 @@ static sxml_status add_rules_and_modes(const sxml_xslt_lowering *lowering) {
                                                    ? (sxml_ir_built_in_rule)mode->on_no_match.value
                                                    : SXML_IR_BUILT_IN_RULE_TEXT_ONLY_COPY;
         sxml_ir_function_index built_in_template = {0};
-        bool is_streamed = false;
-        status = mode_is_streamed(lowering, mode_index, &is_streamed);
+        mode_streaming streaming = {.is_streamed = false};
+        status = mode_is_streamed(lowering, mode_index, &streaming);
         if (status == SXML_STATUS_OK) {
             status = get_built_in_template(
                 lowering,
                 (built_in_request){.rule = built_in,
                                    .copies_namespaces = !mode->copies_namespaces.is_set ||
                                                         mode->copies_namespaces.value != 0,
-                                   .is_streamed = is_streamed},
+                                   .is_streamed = streaming.is_streamed},
                 &built_in_template);
         }
         sxml_ir_template_rule_list list = {0};
@@ -5194,10 +5210,10 @@ sxml_status sxml_xslt_lowering_mode_streams_source(const sxml_xslt_lowering *low
     if (mode.value == 0) {
         return SXML_STATUS_OK;
     }
-    bool is_streamed = false;
-    const sxml_status status = mode_is_streamed(lowering, mode.value - 1U, &is_streamed);
+    mode_streaming streaming = {.is_streamed = false};
+    const sxml_status status = mode_is_streamed(lowering, mode.value - 1U, &streaming);
     if (status == SXML_STATUS_OK) {
-        verdict->streams_source = is_streamed;
+        verdict->streams_source = streaming.is_streamed;
     }
     return status;
 }
@@ -5358,9 +5374,9 @@ static sxml_status bind_streamed_source(sxml_xpath_lowerer *lowerer, const focus
                                         sxml_ir_atom *atom) {
     const sxml_xslt_lowering *lowering = focused->request->lowering;
     sxml_ir_expression apply = focused->apply;
-    bool is_streamed = false;
+    mode_streaming streaming = {.is_streamed = false};
     sxml_status status =
-        mode_is_streamed(lowering, apply.apply_templates.mode.value - 1U, &is_streamed);
+        mode_is_streamed(lowering, apply.apply_templates.mode.value - 1U, &streaming);
     sxml_ir_slot value = {0};
     sxml_ir_slot position = {0};
     sxml_ir_slot grounded = {0};
@@ -5370,12 +5386,12 @@ static sxml_status bind_streamed_source(sxml_xpath_lowerer *lowerer, const focus
     if (status == SXML_STATUS_OK) {
         status = sxml_xpath_lowerer_add_slot(lowerer, &position);
     }
-    if (status == SXML_STATUS_OK && !is_streamed) {
+    if (status == SXML_STATUS_OK && !streaming.is_streamed) {
         status = sxml_xpath_lowerer_add_slot(lowerer, &grounded);
     }
     const sxml_ir_focus focus = {
         .context_value = value, .context_position = position, .context_size = {0}};
-    if (is_streamed) {
+    if (streaming.is_streamed) {
         apply.apply_templates.select = (sxml_ir_atom){.atom_kind = SXML_IR_ATOM_KIND_NONE};
         apply.apply_templates.focus = focus;
     } else {
@@ -5385,7 +5401,7 @@ static sxml_status bind_streamed_source(sxml_xpath_lowerer *lowerer, const focus
     if (status == SXML_STATUS_OK) {
         status = sxml_xslt_lowering_add_expression(lowerer, apply, &body);
     }
-    if (status == SXML_STATUS_OK && !is_streamed) {
+    if (status == SXML_STATUS_OK && !streaming.is_streamed) {
         status = add_grounding(lowerer, (grounding_request){.grounded = grounded,
                                                             .body = &body,
                                                             .origin = sxml_ir_slot_atom(value)});

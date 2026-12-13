@@ -197,9 +197,11 @@ static void sxml_deflate_vectors_check_valid(sxml_deflate_vectors_run *run, cons
         }
         const size_t unused_count = sxml_inflater_unused_input(inflater).byte_count;
         const size_t exact_consumed = in_offset - unused_count;
-        const bool bytes_ok =
-            stream_status == SXML_STATUS_OK && out_offset == expected.byte_count &&
-            (expected.byte_count == 0 || memcmp(stream_output, expected.bytes, expected.byte_count) == 0);
+        const bool bytes_ok = stream_status == SXML_STATUS_OK &&
+                              out_offset == expected.byte_count &&
+                              (expected.byte_count == 0 ||
+                               (stream_output != NULL &&
+                                memcmp(stream_output, expected.bytes, expected.byte_count) == 0));
         sxml_deflate_vectors_record(run, (sxml_deflate_vectors_check){vector->name, "streaming inflate matches .raw", bytes_ok});
         sxml_deflate_vectors_record(
             run, (sxml_deflate_vectors_check){vector->name, "streaming inflate consumes exact bytes",
@@ -444,7 +446,10 @@ int main(int argument_count, char **arguments) {
     }
     char line[1024];
     while (fgets(line, sizeof line, manifest) != NULL) {
-        line[strcspn(line, "\r\n")] = '\0';
+        const size_t line_length = strcspn(line, "\r\n");
+        if (line_length < sizeof line) {
+            line[line_length] = '\0';
+        }
         if (line[0] == '#' || line[0] == '\0') {
             continue;
         }

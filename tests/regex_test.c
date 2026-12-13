@@ -2279,16 +2279,16 @@ static void test_boolean_search_agrees_with_capture_search(sxml_test_state *stat
         {"[K]*[XY]", "i", "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzk\xE2\x84\xAAy"},
         {"^([a]*)\\1[bc]$", "", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac"},
     };
-    for (size_t i = 0; i < SXML_TEST_COUNT(cases); ++i) {
-        test_compilation compilation = {.regex_text = cases[i].regex_text, .flags_text = cases[i].flags_text};
+    for (size_t case_index = 0; case_index < SXML_TEST_COUNT(cases); ++case_index) {
+        test_compilation compilation = {.regex_text = cases[case_index].regex_text, .flags_text = cases[case_index].flags_text};
         test_compile(&compilation);
         SXML_TEST_REQUIRE(state, compilation.status == SXML_STATUS_OK);
-        const sxml_regex_search_request request = {.regex_input = test_string(cases[i].input_text)};
+        const sxml_regex_search_request request = {.regex_input = test_string(cases[case_index].input_text)};
         sxml_regex_search_result searched = {0};
         SXML_TEST_EXPECT(state, sxml_regex_matcher_find(compilation.matcher, &request, &searched) == SXML_STATUS_OK);
-        bool found = false;
+        sxml_regex_search_result found = {0};
         SXML_TEST_EXPECT(state, sxml_regex_matcher_test(compilation.matcher, &request, &found) == SXML_STATUS_OK);
-        SXML_TEST_EXPECT(state, searched.is_found == found);
+        SXML_TEST_EXPECT(state, searched.is_found == found.is_found);
         SXML_TEST_EXPECT(state, test_release(&compilation));
     }
     test_compilation compilation = {.regex_text = "^([a]|[a][a])+[bc][z]*$", .flags_text = ""};
@@ -2298,10 +2298,10 @@ static void test_boolean_search_agrees_with_capture_search(sxml_test_state *stat
     memset(input, 'a', sizeof(input) - 2);
     input[sizeof(input) - 2] = 'z';
     input[sizeof(input) - 1] = '\0';
-    bool found = false;
+    sxml_regex_search_result found = {0};
     SXML_TEST_EXPECT(state, sxml_regex_matcher_test(compilation.matcher,
         &(sxml_regex_search_request){.regex_input = test_string(input)}, &found) == SXML_STATUS_OK);
-    SXML_TEST_EXPECT(state, !found);
+    SXML_TEST_EXPECT(state, !found.is_found);
     SXML_TEST_EXPECT(state, sxml_regex_matcher_get_step_count(compilation.matcher) < sizeof(input) * 12);
     SXML_TEST_EXPECT(state, test_release(&compilation));
 }

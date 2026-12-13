@@ -277,10 +277,10 @@ static bool read_entry_line(text_cursor *cursor, entry_line *line) {
 }
 
 /* Whether the cursor's next bytes are text. */
-static bool read_word(text_cursor *cursor, const char *text) {
-    const size_t byte_count = strlen(text);
+static bool read_word(text_cursor *cursor, sxml_byte_view text) {
+    const size_t byte_count = text.byte_count;
     if (cursor->byte_count - cursor->byte_offset < byte_count ||
-        memcmp(cursor->bytes + cursor->byte_offset, text, byte_count) != 0) {
+        memcmp(cursor->bytes + cursor->byte_offset, text.bytes, byte_count) != 0) {
         return false;
     }
     cursor->byte_offset += byte_count;
@@ -291,7 +291,7 @@ static bool read_word(text_cursor *cursor, const char *text) {
 static bool read_implicit_weights(text_cursor *cursor, sxml_collation_element_table *table) {
     sxml_uca_implicit_range range = {0};
     skip_blanks(cursor);
-    if (!read_hex(cursor, codepoint_hex, &range.first) || !read_word(cursor, "..") ||
+    if (!read_hex(cursor, codepoint_hex, &range.first) || !read_word(cursor, SXML_BYTE_VIEW_FROM_LITERAL("..")) ||
         !read_hex(cursor, codepoint_hex, &range.last) || range.last < range.first) {
         return false;
     }
@@ -363,9 +363,9 @@ static sxml_status read_lines(reading_pass pass, sxml_byte_view content) {
         }
         if (read_byte(&cursor, '@')) {
             bool is_valid = true;
-            if (read_word(&cursor, "version")) {
+            if (read_word(&cursor, SXML_BYTE_VIEW_FROM_LITERAL("version"))) {
                 is_valid = !pass.is_filling || read_version(&cursor, table);
-            } else if (read_word(&cursor, "implicitweights")) {
+            } else if (read_word(&cursor, SXML_BYTE_VIEW_FROM_LITERAL("implicitweights"))) {
                 is_valid = !pass.is_filling || read_implicit_weights(&cursor, table);
             }
             /* Other directives are not used. */
@@ -608,7 +608,16 @@ static bool has_variable_reorder_groups(void) {
     return true;
 }
 
-static sxml_status make_variable_groups(sxml_collation_element_table *table, bool is_cldr_root) {
+/* The data of a root table: its text, and whether it is the CLDR root
+   (else the DUCET). */
+typedef struct table_source {
+    sxml_byte_view content;
+    bool is_cldr_root;
+} table_source;
+
+static sxml_status make_variable_groups(sxml_collation_element_table *table,
+                                        const table_source *source) {
+    const bool is_cldr_root = source->is_cldr_root;
     void *memory = NULL;
     sxml_status status = sxml_allocator_allocate_array(
         table->allocator,
@@ -723,13 +732,6 @@ static sxml_status make_group_starts(sxml_collation_element_table *table) {
     return SXML_STATUS_OK;
 }
 
-/* The data of a root table: its text, and whether it is the CLDR root
-   (else the DUCET). */
-typedef struct table_source {
-    sxml_byte_view content;
-    bool is_cldr_root;
-} table_source;
-
 /* Reads source into a new table in *table (NULL on failure). */
 static sxml_status read_table(sxml_allocator allocator, table_source source,
                               sxml_collation_element_table **made) {
@@ -796,7 +798,7 @@ static sxml_status read_table(sxml_allocator allocator, table_source source,
         status = make_group_starts(table);
     }
     if (status == SXML_STATUS_OK) {
-        status = make_variable_groups(table, source.is_cldr_root);
+        status = make_variable_groups(table, &source);
     }
     if (status != SXML_STATUS_OK) {
         sxml_uca_release_table(table);
@@ -835,15 +837,15 @@ static bool group_has_code(const sxml_collation_reorder_group_definition *group,
     return false;
 }
 
-static bool code_is(sxml_byte_view code, const char *text) {
-    const size_t byte_count = strlen(text);
+static bool code_is(sxml_byte_view code, sxml_byte_view text) {
+    const size_t byte_count = text.byte_count;
     if (code.byte_count != byte_count) {
         return false;
     }
     for (size_t byte_index = 0; byte_index < byte_count; byte_index += 1) {
         uint8_t byte = code.bytes[byte_index];
         byte = byte >= 'A' && byte <= 'Z' ? (uint8_t)(byte + 0x20U) : byte;
-        if (byte != (uint8_t)text[byte_index]) {
+        if (byte != text.bytes[byte_index]) {
             return false;
         }
     }
@@ -869,10 +871,10 @@ static bool is_code_separator(uint8_t byte) {
  * follow at the end.
  */
 sxml_status sxml_uca_set_reordering(const sxml_uca_reordering_request *request,
-                                    bool *is_honoured) {
+                                    sxml_uca_reordering_outcome *outcome) {
     sxml_collation_element_table *table = request->table;
     const sxml_collation_element_table *root = table->root;
-    *is_honoured = false;
+    *outcome = SXML_UCA_REORDERING_REFUSED;
     const size_t group_count = sxml_collation_reorder_group_count;
     if (root->group_starts == NULL || group_count > SXML_UCA_MAXIMUM_GROUP_COUNT) {
         return SXML_STATUS_OK;
@@ -898,11 +900,12 @@ sxml_status sxml_uca_set_reordering(const sxml_uca_reordering_request *request,
         const sxml_byte_view code = {.bytes = codes.bytes + position, .byte_count = end - position};
         position = end;
         code_count += 1;
-        if (code_is(code, "default")) {
+        if (code_is(code, SXML_BYTE_VIEW_FROM_LITERAL("default"))) {
             has_default = true;
             continue;
         }
-        if (code_is(code, "others") || code_is(code, "zzzz")) {
+        if (code_is(code, SXML_BYTE_VIEW_FROM_LITERAL("others")) ||
+            code_is(code, SXML_BYTE_VIEW_FROM_LITERAL("zzzz"))) {
             if (has_others) {
                 return SXML_STATUS_OK;
             }
@@ -985,7 +988,7 @@ sxml_status sxml_uca_set_reordering(const sxml_uca_reordering_request *request,
     table->reorder_ranges = ranges;
     table->reorder_range_count = group_count;
     table->has_reordering = true;
-    *is_honoured = true;
+    *outcome = SXML_UCA_REORDERING_HONOURED;
     return SXML_STATUS_OK;
 }
 

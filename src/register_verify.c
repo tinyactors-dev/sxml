@@ -5,19 +5,19 @@
 #include "operator_internal.h"
 
 enum {
-    TEXT_MASK = (1U << SXML_REGISTER_MAX_TEXT) - 1U,
-    PATH = 1U << SXML_REGISTER_MAX_TEXT,
-    BUFFER = PATH << 1,
-    ROW = BUFFER << 1,
-    PREDICATE = ROW << 1,
-    HASH = PREDICATE << 1,
-    SORTED = HASH << 1,
-    REDUCTION = SORTED << 1,
-    VALUE_CURSOR = REDUCTION << 1,
-    VALUE = VALUE_CURSOR << 1,
-    INTEGER = VALUE << 1,
-    INNER_PATH = INTEGER << 1,
-    INNER_ROW = INNER_PATH << 1,
+    SXML_FACT_TEXT_MASK = (1U << SXML_REGISTER_MAX_TEXT) - 1U,
+    SXML_FACT_PATH = 1U << SXML_REGISTER_MAX_TEXT,
+    SXML_FACT_BUFFER = SXML_FACT_PATH << 1,
+    SXML_FACT_ROW = SXML_FACT_BUFFER << 1,
+    SXML_FACT_PREDICATE = SXML_FACT_ROW << 1,
+    SXML_FACT_HASH = SXML_FACT_PREDICATE << 1,
+    SXML_FACT_SORTED = SXML_FACT_HASH << 1,
+    SXML_FACT_REDUCTION = SXML_FACT_SORTED << 1,
+    SXML_FACT_VALUE_CURSOR = SXML_FACT_REDUCTION << 1,
+    SXML_FACT_VALUE = SXML_FACT_VALUE_CURSOR << 1,
+    SXML_FACT_INTEGER = SXML_FACT_VALUE << 1,
+    SXML_FACT_INNER_PATH = SXML_FACT_INTEGER << 1,
+    SXML_FACT_INNER_ROW = SXML_FACT_INNER_PATH << 1,
 };
 
 typedef struct {
@@ -44,9 +44,9 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
             plan->instructions[0].opcode != SXML_REGISTER_CHILD_WITNESS_PREFIX) {
             return false;
         }
-        for (uint8_t i = 0; i < plan->field_count; ++i) {
-            if (plan->fields[i].attribute.index == 0 || plan->fields[i].child.index != 0 ||
-                plan->parts[i].reads_register) {
+        for (uint8_t field = 0; field < plan->field_count; ++field) {
+            if (plan->fields[field].attribute.index == 0 || plan->fields[field].child.index != 0 ||
+                plan->parts[field].reads_register) {
                 return false;
             }
         }
@@ -60,8 +60,8 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
             plan->instructions[0].opcode != SXML_REGISTER_REPORT_CHILD_COUNTS) {
             return false;
         }
-        for (uint8_t i = 0; i < plan->field_count; ++i) {
-            if (plan->fields[i].child.index == 0 || plan->parts[i].reads_register) {
+        for (uint8_t field = 0; field < plan->field_count; ++field) {
+            if (plan->fields[field].child.index == 0 || plan->parts[field].reads_register) {
                 return false;
             }
         }
@@ -119,7 +119,7 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
         plan->instruction_count == 0 || plan->instruction_count > SXML_REGISTER_MAX_INSTRUCTIONS) {
         return false;
     }
-    unsigned output_reads = BUFFER;
+    unsigned output_reads = SXML_FACT_BUFFER;
     for (uint8_t index = 0; index < plan->part_count; index += 1) {
         const sxml_register_part part = plan->parts[index];
         if (part.reads_register) {
@@ -135,234 +135,228 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
     bool has_finish = false;
     do {
         changed = false;
-        for (uint8_t pc = 0; pc < plan->instruction_count; ++pc) {
-            if (!incoming[pc].reachable) {
+        for (uint8_t program_counter = 0; program_counter < plan->instruction_count; ++program_counter) {
+            if (!incoming[program_counter].reachable) {
                 continue;
             }
-            const sxml_register_instruction op = plan->instructions[pc];
-            if (op.row >= SXML_REGISTER_ROW_COUNT || (op.row != 0 && plan->inner_path.count == 0)) {
+            const sxml_register_instruction instruction = plan->instructions[program_counter];
+            if (instruction.row >= SXML_REGISTER_ROW_COUNT || (instruction.row != 0 && plan->inner_path.count == 0)) {
                 return false;
             }
-            const unsigned row = op.row == 0 ? ROW : INNER_ROW;
-            const bool uses_values = op.opcode >= SXML_REGISTER_OPEN_VALUES &&
-                                     op.opcode <= SXML_REGISTER_AFFINE_SUM;
-            const bool uses_array = op.opcode >= SXML_REGISTER_OPEN_DISTINCT &&
-                                    op.opcode <= SXML_REGISTER_FINISH_DISTINCT;
+            const unsigned row = instruction.row == 0 ? SXML_FACT_ROW : SXML_FACT_INNER_ROW;
+            const bool uses_values = instruction.opcode >= SXML_REGISTER_OPEN_VALUES &&
+                                     instruction.opcode <= SXML_REGISTER_AFFINE_SUM;
+            const bool uses_array = instruction.opcode >= SXML_REGISTER_OPEN_DISTINCT &&
+                                    instruction.opcode <= SXML_REGISTER_FINISH_DISTINCT;
             if (is_distinct != uses_array) {
                 return false;
             }
-            if (is_integer_sum != uses_values && op.opcode != SXML_REGISTER_OPEN_REDUCTION &&
-                op.opcode != SXML_REGISTER_FINISH_REDUCTION) {
+            if (is_integer_sum != uses_values && instruction.opcode != SXML_REGISTER_OPEN_REDUCTION &&
+                instruction.opcode != SXML_REGISTER_FINISH_REDUCTION) {
                 return false;
             }
-            unsigned facts = incoming[pc].initialized;
+            unsigned facts = incoming[program_counter].initialized;
             unsigned reads = 0;
-            uint8_t target = pc + 1;
+            uint8_t target = program_counter + 1;
             uint8_t branch = 0;
             unsigned branch_facts = 0;
             bool has_branch = false;
-            switch (op.opcode) {
+            switch (instruction.opcode) {
             case SXML_REGISTER_OPEN_DISTINCT:
-                if (pc != 0) {
+                if (program_counter != 0) {
                     return false;
                 }
-                facts |= VALUE_CURSOR | HASH;
+                facts |= SXML_FACT_VALUE_CURSOR | SXML_FACT_HASH;
                 break;
             case SXML_REGISTER_NEXT_INDEX:
-                reads = VALUE_CURSOR;
-                facts &= ~(unsigned)(ROW | VALUE);
-                branch = op.b;
+                reads = SXML_FACT_VALUE_CURSOR;
+                facts &= ~(unsigned)(SXML_FACT_ROW | SXML_FACT_VALUE);
+                branch = instruction.target;
                 branch_facts = facts;
                 has_branch = true;
                 facts |= row;
                 break;
             case SXML_REGISTER_NEXT_MEMBER:
                 reads = row;
-                facts &= ~(unsigned)VALUE;
-                branch = op.b;
+                facts &= ~(unsigned)SXML_FACT_VALUE;
+                branch = instruction.target;
                 branch_facts = facts;
                 has_branch = true;
-                facts |= VALUE;
+                facts |= SXML_FACT_VALUE;
                 break;
             case SXML_REGISTER_ADD_DISTINCT:
-                reads = VALUE | HASH;
-                target = op.b;
+                reads = SXML_FACT_VALUE | SXML_FACT_HASH;
+                target = instruction.target;
                 break;
             case SXML_REGISTER_FINISH_DISTINCT:
-                if ((facts & HASH) == 0) {
+                if ((facts & SXML_FACT_HASH) == 0) {
                     return false;
                 }
                 has_finish = true;
                 continue;
             case SXML_REGISTER_OPEN_VALUES:
-                facts &= ~(unsigned)(VALUE | INTEGER);
-                facts |= VALUE_CURSOR;
+                facts &= ~(unsigned)(SXML_FACT_VALUE | SXML_FACT_INTEGER);
+                facts |= SXML_FACT_VALUE_CURSOR;
                 break;
             case SXML_REGISTER_NEXT_VALUE:
-                reads = VALUE_CURSOR;
-                facts &= ~(unsigned)(VALUE | INTEGER);
-                branch = op.b;
+                reads = SXML_FACT_VALUE_CURSOR;
+                facts &= ~(unsigned)(SXML_FACT_VALUE | SXML_FACT_INTEGER);
+                branch = instruction.target;
                 branch_facts = facts;
                 has_branch = true;
-                facts |= VALUE;
+                facts |= SXML_FACT_VALUE;
                 break;
             case SXML_REGISTER_INTEGER_BINARY:
-                if (plan->path.count != 0 || op.a > SXML_ARITHMETIC_OPERATOR_MODULO ||
-                    op.a == SXML_ARITHMETIC_OPERATOR_DIVIDE ||
-                    op.b > 2 || (op.b == 2) != (plan->integer_operand.atom_kind == SXML_IR_ATOM_KIND_NONE)) {
+                if (plan->path.count != 0 || instruction.operand > SXML_ARITHMETIC_OPERATOR_MODULO ||
+                    instruction.operand == SXML_ARITHMETIC_OPERATOR_DIVIDE ||
+                    instruction.target > 2 || (instruction.target == 2) != (plan->integer_operand.atom_kind == SXML_IR_ATOM_KIND_NONE)) {
                     return false;
                 }
-                reads = VALUE;
-                facts |= INTEGER;
+                reads = SXML_FACT_VALUE;
+                facts |= SXML_FACT_INTEGER;
                 break;
             case SXML_REGISTER_CAST_INTEGER:
-                reads = VALUE;
-                facts |= INTEGER;
+                reads = SXML_FACT_VALUE;
+                facts |= SXML_FACT_INTEGER;
                 break;
             case SXML_REGISTER_ADD_INTEGER:
-                reads = INTEGER | REDUCTION;
-                target = op.b;
+                reads = SXML_FACT_INTEGER | SXML_FACT_REDUCTION;
+                target = instruction.target;
                 break;
             case SXML_REGISTER_AFFINE_SUM: {
-                if (plan->path.count != 0 || op.a >= plan->instruction_count) {
+                if (plan->path.count != 0 || instruction.operand >= plan->instruction_count) {
                     return false;
                 }
-                const sxml_register_instruction projection = plan->instructions[op.a];
-                if (projection.opcode != SXML_REGISTER_INTEGER_BINARY || projection.b > 2 ||
-                    (projection.a != SXML_ARITHMETIC_OPERATOR_ADD &&
-                     projection.a != SXML_ARITHMETIC_OPERATOR_SUBTRACT &&
-                     (projection.a != SXML_ARITHMETIC_OPERATOR_MULTIPLY || projection.b == 2))) {
+                const sxml_register_instruction projection = plan->instructions[instruction.operand];
+                if (projection.opcode != SXML_REGISTER_INTEGER_BINARY || projection.target > 2 ||
+                    (projection.operand != SXML_ARITHMETIC_OPERATOR_ADD &&
+                     projection.operand != SXML_ARITHMETIC_OPERATOR_SUBTRACT &&
+                     (projection.operand != SXML_ARITHMETIC_OPERATOR_MULTIPLY || projection.target == 2))) {
                     return false;
                 }
-                reads = VALUE_CURSOR | REDUCTION;
-                branch = op.b;
+                reads = SXML_FACT_VALUE_CURSOR | SXML_FACT_REDUCTION;
+                branch = instruction.target;
                 branch_facts = facts;
                 has_branch = true;
                 break;
             }
             case SXML_REGISTER_BUILD_JOIN_COUNTS:
-                if (pc != 0 || (facts & (HASH | PATH)) != 0 || plan->inner_path.count != 0 ||
+                if (program_counter != 0 || (facts & (SXML_FACT_HASH | SXML_FACT_PATH)) != 0 || plan->inner_path.count != 0 ||
                     plan->input_rows.atom_kind != SXML_IR_ATOM_KIND_SLOT ||
                     plan->group_key.child.index == 0 || plan->group_key.attribute.index == 0 ||
-                    op.a >= plan->field_count || plan->fields[op.a].child.index != 0 ||
-                    plan->fields[op.a].attribute.index == 0 || op.b != 0 || op.row != 0) {
+                    instruction.operand >= plan->field_count || plan->fields[instruction.operand].child.index != 0 ||
+                    plan->fields[instruction.operand].attribute.index == 0 || instruction.target != 0 || instruction.row != 0) {
                     return false;
                 }
-                facts |= HASH | PATH;
+                facts |= SXML_FACT_HASH | SXML_FACT_PATH;
                 break;
             case SXML_REGISTER_OPEN_PATH:
                 if (plan->instructions[0].opcode == SXML_REGISTER_BUILD_JOIN_COUNTS ||
-                    op.a >= SXML_REGISTER_CURSOR_COUNT || (op.a != 0 && plan->inner_path.count == 0)) {
+                    instruction.operand >= SXML_REGISTER_CURSOR_COUNT || (instruction.operand != 0 && plan->inner_path.count == 0)) {
                     return false;
                 }
-                if (op.a == 0) {
-                    facts |= PATH;
+                if (instruction.operand == 0) {
+                    facts |= SXML_FACT_PATH;
                 } else {
                     reads = row;
-                    facts |= INNER_PATH;
+                    facts |= SXML_FACT_INNER_PATH;
                 }
                 break;
             case SXML_REGISTER_OPEN_TEXT:
-                if ((facts & BUFFER) != 0) {
+                if ((facts & SXML_FACT_BUFFER) != 0) {
                     return false;
                 }
-                facts |= BUFFER;
+                facts |= SXML_FACT_BUFFER;
                 break;
             case SXML_REGISTER_NEXT:
-                if (op.a >= SXML_REGISTER_CURSOR_COUNT) {
+                if (instruction.operand >= SXML_REGISTER_CURSOR_COUNT) {
                     return false;
                 }
-                reads = op.a == 0 ? PATH : INNER_PATH;
-                facts &= ~(TEXT_MASK | row | PREDICATE);
-                branch = op.b;
+                reads = instruction.operand == 0 ? SXML_FACT_PATH : SXML_FACT_INNER_PATH;
+                facts &= ~(SXML_FACT_TEXT_MASK | row | SXML_FACT_PREDICATE);
+                branch = instruction.target;
                 branch_facts = facts;
                 has_branch = true;
                 facts |= row;
                 break;
             case SXML_REGISTER_OPEN_REDUCTION:
-                facts |= REDUCTION;
+                facts |= SXML_FACT_REDUCTION;
                 break;
             case SXML_REGISTER_ATTRIBUTE_TALLY:
-                reads = row | REDUCTION;
-                branch = op.b;
+                reads = row | SXML_FACT_REDUCTION;
+                branch = instruction.target;
                 branch_facts = facts;
                 has_branch = true;
                 break;
             case SXML_REGISTER_TALLY_JOIN:
-                if (plan->reduction != SXML_REGISTER_COUNT || op.a >= SXML_REGISTER_MAX_TEXT) {
+                if (plan->reduction != SXML_REGISTER_COUNT || instruction.operand >= SXML_REGISTER_MAX_TEXT) {
                     return false;
                 }
-                reads = HASH | REDUCTION | (1U << op.a);
-                target = op.b;
+                reads = SXML_FACT_HASH | SXML_FACT_REDUCTION | (1U << instruction.operand);
+                target = instruction.target;
                 break;
             case SXML_REGISTER_TALLY:
-                reads = row | REDUCTION;
-                target = op.b;
+                reads = row | SXML_FACT_REDUCTION;
+                target = instruction.target;
                 break;
             case SXML_REGISTER_FINISH_REDUCTION:
-                if ((facts & REDUCTION) == 0) {
+                if ((facts & SXML_FACT_REDUCTION) == 0) {
                     return false;
                 }
                 has_finish = true;
                 continue;
             case SXML_REGISTER_OPEN_HASH:
-                if ((facts & HASH) != 0) {
+                if ((facts & SXML_FACT_HASH) != 0) {
                     return false;
                 }
-                facts |= HASH;
+                facts |= SXML_FACT_HASH;
                 break;
             case SXML_REGISTER_HASH_COUNT:
-                if ((facts & SORTED) != 0) {
+                if ((facts & SXML_FACT_SORTED) != 0) {
                     return false;
                 }
-                reads = HASH | row;
+                reads = SXML_FACT_HASH | row;
                 break;
             case SXML_REGISTER_SORT_KEYS:
-                if ((facts & SORTED) != 0) {
+                if ((facts & SXML_FACT_SORTED) != 0) {
                     return false;
                 }
-                reads = HASH;
-                facts |= SORTED;
+                reads = SXML_FACT_HASH;
+                facts |= SXML_FACT_SORTED;
                 break;
             case SXML_REGISTER_NEXT_KEY:
-                reads = SORTED;
-                facts &= ~(unsigned)TEXT_MASK;
-                branch = op.b;
+                reads = SXML_FACT_SORTED;
+                facts &= ~(unsigned)SXML_FACT_TEXT_MASK;
+                branch = instruction.target;
                 branch_facts = facts;
                 has_branch = true;
                 facts |= 3U;
                 break;
             case SXML_REGISTER_LOOKUP_COUNT:
-                if (op.a >= SXML_REGISTER_MAX_TEXT || op.b >= SXML_REGISTER_MAX_TEXT) {
+                if (instruction.operand >= SXML_REGISTER_MAX_TEXT || instruction.target >= SXML_REGISTER_MAX_TEXT) {
                     return false;
                 }
-                reads = HASH | (1U << op.a);
-                facts |= 1U << op.b;
+                reads = SXML_FACT_HASH | (1U << instruction.operand);
+                facts |= 1U << instruction.target;
                 break;
             case SXML_REGISTER_READ_FIELD:
-                if (op.a >= plan->field_count || op.b >= SXML_REGISTER_MAX_TEXT) {
+                if (instruction.operand >= plan->field_count || instruction.target >= SXML_REGISTER_MAX_TEXT) {
                     return false;
                 }
                 reads = row;
-                facts |= 1U << op.b;
+                facts |= 1U << instruction.target;
                 break;
             case SXML_REGISTER_DECIMAL_GE:
-                if (op.a >= SXML_REGISTER_MAX_TEXT) {
-                    return false;
-                }
-                reads = 1U << op.a;
-                facts |= PREDICATE;
-                break;
             case SXML_REGISTER_TEXT_EQUALS:
-                if (op.a >= SXML_REGISTER_MAX_TEXT) {
+                if (instruction.operand >= SXML_REGISTER_MAX_TEXT) {
                     return false;
                 }
-                reads = 1U << op.a;
-                facts |= PREDICATE;
+                reads = 1U << instruction.operand;
+                facts |= SXML_FACT_PREDICATE;
                 break;
             case SXML_REGISTER_JUMP_FALSE:
-                reads = PREDICATE;
-                branch = op.b;
+                reads = SXML_FACT_PREDICATE;
+                branch = instruction.target;
                 branch_facts = facts;
                 has_branch = true;
                 break;
@@ -370,10 +364,10 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
                 reads = output_reads;
                 break;
             case SXML_REGISTER_JUMP:
-                target = op.b;
+                target = instruction.target;
                 break;
             case SXML_REGISTER_FINISH_TEXT:
-                if ((facts & BUFFER) == 0 || plan->continuation.value != 0) {
+                if ((facts & SXML_FACT_BUFFER) == 0 || plan->continuation.value != 0) {
                     return false;
                 }
                 has_finish = true;
@@ -388,7 +382,7 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
             default:
                 return false;
             }
-            if ((incoming[pc].initialized & reads) != reads || target >= plan->instruction_count ||
+            if ((incoming[program_counter].initialized & reads) != reads || target >= plan->instruction_count ||
                 (has_branch && branch >= plan->instruction_count)) {
                 return false;
             }

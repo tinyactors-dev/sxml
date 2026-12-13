@@ -126,7 +126,6 @@ static sxml_status pass_array_reserve(sxml_allocator allocator, pass_array *arra
 }
 
 /* Appends a copy of element; returns the allocator's failures. */
-// ast-grep-ignore: pointer-parameter-without-length
 static sxml_status pass_array_append(sxml_allocator allocator, pass_array *array,
                                      const void *element) {
     const sxml_status status = pass_array_reserve(allocator, array, 1);
@@ -310,7 +309,7 @@ bool sxml_ir_tail_does_not_read_slot(const sxml_ir_unit *unit,
     }
     sxml_ir_expression_index pending[64] = {continuation};
     size_t count = 1;
-    for (unsigned fuel = 256; count != 0 && fuel != 0; --fuel) {
+    for (unsigned remaining_fuel = 256; count != 0 && remaining_fuel != 0; --remaining_fuel) {
         const sxml_ir_expression *expression = sxml_ir_unit_get_expression(unit, pending[--count]);
         if (!kind_is_plain(expression->expression_kind) || expression->deferred_input.value != 0 ||
             (expression->expression_kind == SXML_IR_EXPRESSION_KIND_LET && expression->let.is_deferred)) {
@@ -472,27 +471,31 @@ static bool target_is_plain(const loop_pass *pass, sxml_ir_function_target targe
     return false;
 }
 
+typedef struct plainness_check {
+    bool is_plain;
+} plainness_check;
+
 /* True when every expression of the subtree at root is of a plain kind
    and calls plain targets (with the current function plainness). Uses
    pass->walk. */
 static sxml_status subtree_is_plain(loop_pass *pass, sxml_ir_expression_index root,
-                                    bool *is_plain) {
+                                    plainness_check *check) {
     pass->walk.element_count = 0;
     sxml_status status = pass_array_append(pass->allocator, &pass->walk, &root);
-    *is_plain = true;
-    while (status == SXML_STATUS_OK && *is_plain && pass->walk.element_count > 0) {
+    check->is_plain = true;
+    while (status == SXML_STATUS_OK && check->is_plain && pass->walk.element_count > 0) {
         pass->walk.element_count -= 1;
         const sxml_ir_expression_index index =
             ((const sxml_ir_expression_index *)pass->walk.elements)[pass->walk.element_count];
         if (index.value == 0 || index.value >= pass->unit->expression_count) {
-            *is_plain = false;
+            check->is_plain = false;
             break;
         }
         const sxml_ir_expression expression = expression_at(pass, index);
         if (!kind_is_plain(expression.expression_kind) ||
             (expression.expression_kind == SXML_IR_EXPRESSION_KIND_STATIC_CALL &&
              !target_is_plain(pass, expression.static_call.target))) {
-            *is_plain = false;
+            check->is_plain = false;
             break;
         }
         const expression_children children = children_of(&expression);
@@ -539,9 +542,9 @@ static sxml_status make_function_plainness(loop_pass *pass) {
             }
             const sxml_ir_function *function = sxml_ir_unit_get_function(
                 pass->unit, (sxml_ir_function_index){.value = (uint32_t)function_number});
-            bool is_plain = false;
-            status = subtree_is_plain(pass, function->body, &is_plain);
-            if (status == SXML_STATUS_OK && !is_plain) {
+            plainness_check plainness = {.is_plain = false};
+            status = subtree_is_plain(pass, function->body, &plainness);
+            if (status == SXML_STATUS_OK && !plainness.is_plain) {
                 pass->function_plainness[function_number] =
                     (uint8_t)SXML_FUNCTION_PLAINNESS_NOT_PLAIN;
                 is_changed = true;
@@ -688,12 +691,12 @@ static sxml_status analyse_let(loop_pass *pass, size_t let_index) {
         return SXML_STATUS_OK;
     }
     const sxml_ir_expression_index root = let->bound_expression;
-    bool is_plain = false;
-    sxml_status status = subtree_is_plain(pass, root, &is_plain);
+    plainness_check plainness = {.is_plain = false};
+    sxml_status status = subtree_is_plain(pass, root, &plainness);
     const size_t first_read_slot = pass->read_slots.element_count;
     /* Reads, then the slots bound inside, marked by a second walk. */
     size_t bound_start = 0;
-    if (status == SXML_STATUS_OK && is_plain) {
+    if (status == SXML_STATUS_OK && plainness.is_plain) {
         pass->walk.element_count = 0;
         status = pass_array_append(pass->allocator, &pass->walk, &root);
         while (status == SXML_STATUS_OK && pass->walk.element_count > 0) {
@@ -767,7 +770,7 @@ static sxml_status analyse_let(loop_pass *pass, size_t let_index) {
     pass->read_slots.element_count = first_read_slot + kept_count;
     let = let_at(pass, let_index);
     let->is_analysed = true;
-    let->is_plain = is_plain;
+    let->is_plain = plainness.is_plain;
     let->first_read_slot = first_read_slot;
     let->read_slot_count = kept_count;
     return SXML_STATUS_OK;
@@ -788,16 +791,20 @@ typedef struct closure_request {
     closure_role role;
 } closure_request;
 
+typedef struct closure_check {
+    bool is_valid;
+} closure_check;
+
 /*
  * Marks (is_in_closure) the LETs the operand reads, directly or through
  * other LETs, and writes whether the operand can play its role.
  */
 static sxml_status mark_closure(loop_pass *pass, closure_request request,
-                                bool *is_valid) {
+                                closure_check *check) {
     for (size_t let_index = 0; let_index < pass->lets.element_count; let_index += 1) {
         let_at(pass, let_index)->is_in_closure = false;
     }
-    *is_valid = true;
+    check->is_valid = true;
     bool reads_focus = false;
     pass->closure_slots.element_count = 0;
     sxml_status status = SXML_STATUS_OK;
@@ -805,20 +812,20 @@ static sxml_status mark_closure(loop_pass *pass, closure_request request,
         status = pass_array_append(pass->allocator, &pass->closure_slots,
                                    &request.operand.slot);
     }
-    while (status == SXML_STATUS_OK && *is_valid && pass->closure_slots.element_count > 0) {
+    while (status == SXML_STATUS_OK && check->is_valid && pass->closure_slots.element_count > 0) {
         pass->closure_slots.element_count -= 1;
         const sxml_ir_slot slot =
             ((const sxml_ir_slot *)pass->closure_slots.elements)[pass->closure_slots
                                                                         .element_count];
         if (slot.value == pass->focus_slot.value) {
             reads_focus = true;
-            *is_valid = request.role != SXML_CLOSURE_ROLE_PROBE;
+            check->is_valid = request.role != SXML_CLOSURE_ROLE_PROBE;
             continue;
         }
         conjunct_let *let = find_let(pass, slot);
         if (let == NULL) {
             /* A slot bound outside the predicate: the probe may read it. */
-            *is_valid = request.role != SXML_CLOSURE_ROLE_KEY;
+            check->is_valid = request.role != SXML_CLOSURE_ROLE_KEY;
             continue;
         }
         if (let->is_in_closure) {
@@ -828,7 +835,7 @@ static sxml_status mark_closure(loop_pass *pass, closure_request request,
         status = analyse_let(pass, let_index);
         let = let_at(pass, let_index);
         if (status != SXML_STATUS_OK || let->is_ambiguous || !let->is_plain) {
-            *is_valid = false;
+            check->is_valid = false;
             continue;
         }
         let->is_in_closure = true;
@@ -843,7 +850,7 @@ static sxml_status mark_closure(loop_pass *pass, closure_request request,
     }
     if (status == SXML_STATUS_OK && request.role == SXML_CLOSURE_ROLE_KEY && !reads_focus) {
         /* A key that does not depend on the item is no key. */
-        *is_valid = false;
+        check->is_valid = false;
     }
     return status;
 }
@@ -1072,7 +1079,7 @@ static sxml_status index_filter(loop_pass *pass, sxml_ir_expression_index index)
         };
         for (size_t split_index = 0; status == SXML_STATUS_OK && split_index < 2;
              split_index += 1) {
-            bool is_valid = false;
+            closure_check closure = {.is_valid = false};
             const bool is_constant =
                 splits[split_index].probe.atom_kind == SXML_IR_ATOM_KIND_CONSTANT;
             if (is_constant != takes_constants ||
@@ -1083,8 +1090,8 @@ static sxml_status index_filter(loop_pass *pass, sxml_ir_expression_index index)
             status = mark_closure(pass,
                                   (closure_request){.operand = splits[split_index].probe,
                                                     .role = SXML_CLOSURE_ROLE_PROBE},
-                                  &is_valid);
-            if (status != SXML_STATUS_OK || !is_valid) {
+                                  &closure);
+            if (status != SXML_STATUS_OK || !closure.is_valid) {
                 continue;
             }
             sxml_ir_expression_index probe = {.value = 0};
@@ -1097,9 +1104,9 @@ static sxml_status index_filter(loop_pass *pass, sxml_ir_expression_index index)
                 status = mark_closure(pass,
                                       (closure_request){.operand = splits[split_index].key,
                                                         .role = SXML_CLOSURE_ROLE_KEY},
-                                      &is_valid);
+                                      &closure);
             }
-            if (status != SXML_STATUS_OK || !is_valid) {
+            if (status != SXML_STATUS_OK || !closure.is_valid) {
                 /* The probe copied is dead weight, as replaced
                    expressions are (src/ir_pass_internal.h). */
                 continue;
@@ -1415,21 +1422,37 @@ static owned_function owned_function_of(const owned_expressions *owned,
                             .end_owned_number = owned->starts[function_number + 1U]};
 }
 
-/* The constant of a boolean, added on first need. */
-static sxml_status boolean_constant(loop_pass *pass, bool value,
-                                    sxml_ir_constant_index *constant) {
-    sxml_ir_constant_index *kept = value ? &pass->true_constant : &pass->false_constant;
+/* A constant the pass keeps (0 until first need) and its value. */
+typedef struct kept_constant {
+    sxml_ir_constant_index *kept;
+    sxml_item value;
+} kept_constant;
+
+/* The kept constant, added on first need. */
+static sxml_status keep_constant(loop_pass *pass, kept_constant request,
+                                 sxml_ir_constant_index *constant) {
+    sxml_ir_constant_index *kept = request.kept;
     if (kept->value == 0) {
         const sxml_status status = sxml_ir_unit_add_constant(
-            pass->unit,
-            sxml_sequence_from_item(value ? sxml_atomic_item_true() : sxml_atomic_item_false()),
-            kept);
+            pass->unit, sxml_sequence_from_item(request.value), kept);
         if (status != SXML_STATUS_OK) {
             return status;
         }
     }
     *constant = *kept;
     return SXML_STATUS_OK;
+}
+
+/* The constant true(), added on first need. */
+static sxml_status add_true_constant(loop_pass *pass, sxml_ir_constant_index *constant) {
+    return keep_constant(pass, (kept_constant){.kept = &pass->true_constant, .value = sxml_atomic_item_true()},
+                         constant);
+}
+
+/* The constant false(), added on first need. */
+static sxml_status add_false_constant(loop_pass *pass, sxml_ir_constant_index *constant) {
+    return keep_constant(pass, (kept_constant){.kept = &pass->false_constant, .value = sxml_atomic_item_false()},
+                         constant);
 }
 
 /* An ATOM expression of a constant. */
@@ -1444,9 +1467,19 @@ static sxml_status add_constant_atom(loop_pass *pass, sxml_ir_constant_index con
         expression);
 }
 
-static sxml_status where_body_reads_prefix(loop_pass *pass, uint32_t owner,
-                                           sxml_ir_expression_index prefix,
-                                           sxml_ir_expression_index body, bool *reads_prefix);
+/* A body in the function owner and the LET chain of a prefix before it. */
+typedef struct prefix_read_question {
+    uint32_t owner;
+    sxml_ir_expression_index prefix;
+    sxml_ir_expression_index body;
+} prefix_read_question;
+
+typedef struct prefix_reading {
+    bool reads_prefix;
+} prefix_reading;
+
+static sxml_status where_body_reads_prefix(loop_pass *pass, prefix_read_question question,
+                                           prefix_reading *reading);
 
 /*
  * The where clause of a for clause (XQuery 4.0, 4.13.2, 4.13.7): a MAP
@@ -1499,15 +1532,15 @@ static sxml_status index_where_clause(loop_pass *pass, sxml_ir_expression_index 
     if (status != SXML_STATUS_OK || condition.atom_kind != SXML_IR_ATOM_KIND_SLOT) {
         return status;
     }
-    bool is_valid = false;
+    closure_check closure = {.is_valid = false};
     status = mark_closure(
         pass, (closure_request){.operand = condition, .role = SXML_CLOSURE_ROLE_CONDITION},
-        &is_valid);
-    if (status != SXML_STATUS_OK || !is_valid) {
+        &closure);
+    if (status != SXML_STATUS_OK || !closure.is_valid) {
         return status;
     }
-    for (size_t i = 0; can_drop_prefix && i < pass->lets.element_count; ++i) {
-        can_drop_prefix = let_at(pass, i)->is_in_closure;
+    for (size_t let_index = 0; can_drop_prefix && let_index < pass->lets.element_count; ++let_index) {
+        can_drop_prefix = let_at(pass, let_index)->is_in_closure;
     }
     sxml_ir_constant_index true_constant = {.value = 0};
     sxml_ir_constant_index false_constant = {.value = 0};
@@ -1516,9 +1549,9 @@ static sxml_status index_where_clause(loop_pass *pass, sxml_ir_expression_index 
     sxml_ir_expression_index test = {.value = 0};
     sxml_ir_expression_index predicate = {.value = 0};
     sxml_ir_expression_index filter = {.value = 0};
-    status = boolean_constant(pass, true, &true_constant);
+    status = add_true_constant(pass, &true_constant);
     if (status == SXML_STATUS_OK) {
-        status = boolean_constant(pass, false, &false_constant);
+        status = add_false_constant(pass, &false_constant);
     }
     if (status == SXML_STATUS_OK) {
         status = add_constant_atom(pass, true_constant, &then_branch);
@@ -1574,13 +1607,14 @@ static sxml_status index_where_clause(loop_pass *pass, sxml_ir_expression_index 
     sxml_ir_expression new_map = map;
     new_map.map.input = sxml_ir_slot_atom(filtered);
     if (can_drop_prefix && then_branch_without_test.value != 0) {
-        bool reads_prefix;
-        status = where_body_reads_prefix(pass, owner, map.map.body,
-                                         then_branch_without_test, &reads_prefix);
+        prefix_reading reading = {.reads_prefix = false};
+        status = where_body_reads_prefix(pass,
+            (prefix_read_question){.owner = owner, .prefix = map.map.body, .body = then_branch_without_test},
+            &reading);
         if (status != SXML_STATUS_OK) {
             return status;
         }
-        if (!reads_prefix) {
+        if (!reading.reads_prefix) {
             new_map.map.body = then_branch_without_test;
         }
     }
@@ -1826,7 +1860,7 @@ static sxml_status hoist_marked_lets(loop_pass *pass, const hoisted_loop *loop,
     sxml_ir_expression_index condition = {.value = 0};
     sxml_ir_expression_index exists = {.value = 0};
     if (status == SXML_STATUS_OK) {
-        status = boolean_constant(pass, true, &true_constant);
+        status = add_true_constant(pass, &true_constant);
     }
     if (status == SXML_STATUS_OK) {
         status = add_constant_atom(pass, true_constant, &condition);
@@ -2089,9 +2123,12 @@ static sxml_status start_slot_census(const loop_pass *pass, uint32_t function_nu
     return SXML_STATUS_OK;
 }
 
-static sxml_status where_body_reads_prefix(loop_pass *pass, uint32_t owner,
-                                           sxml_ir_expression_index prefix,
-                                           sxml_ir_expression_index body, bool *reads_prefix) {
+static sxml_status where_body_reads_prefix(loop_pass *pass, prefix_read_question question,
+                                           prefix_reading *reading) {
+    const uint32_t owner = question.owner;
+    sxml_ir_expression_index prefix = question.prefix;
+    const sxml_ir_expression_index body = question.body;
+    bool *reads_prefix = &reading->reads_prefix;
     slot_census census = {0};
     sxml_status status = start_slot_census(pass, owner, &census);
     pass->walk.element_count = 0;
@@ -2166,9 +2203,17 @@ static sxml_ir_expression_index single_let_of(const slot_census *census, sxml_ir
     return use->let_count == 1 && use->other_binding_count == 0 ? use->binding : none;
 }
 
+/* The producer whose items a focus slot receives, and how many it gets. */
+typedef struct item_binding {
+    sxml_ir_atom input;
+    sxml_occurrence occurrence;
+} item_binding;
+
 /* A focus slot receives one item of its producer, or () for allowing empty. */
 static bool describe_item_binding(const sxml_ir_expression *binding, sxml_ir_slot slot,
-                                   sxml_ir_atom *input, sxml_occurrence *occurrence) {
+                                   item_binding *described) {
+    sxml_ir_atom *input = &described->input;
+    sxml_occurrence *occurrence = &described->occurrence;
     *occurrence = SXML_OCCURRENCE_EXACTLY_ONE;
     if (binding->expression_kind == SXML_IR_EXPRESSION_KIND_MAP &&
         binding->map.focus.context_value.value == slot.value &&
@@ -2195,10 +2240,10 @@ static bool describe_item_binding(const sxml_ir_expression *binding, sxml_ir_slo
 /* Follow only value continuations. A successful exit from every branch
    must construct one element. Bound expressions still run as usual. */
 static bool returns_constructed_element(const sxml_ir_unit *unit, sxml_ir_expression_index entry) {
-    enum { MAXIMUM_EXPRESSIONS = 24 };
-    sxml_ir_expression_index pending[MAXIMUM_EXPRESSIONS] = {entry};
+    enum { SXML_MAXIMUM_EXPRESSIONS = 24 };
+    sxml_ir_expression_index pending[SXML_MAXIMUM_EXPRESSIONS] = {entry};
     size_t count = 1;
-    for (size_t remaining = MAXIMUM_EXPRESSIONS; count != 0 && remaining != 0; --remaining) {
+    for (size_t remaining = SXML_MAXIMUM_EXPRESSIONS; count != 0 && remaining != 0; --remaining) {
         const sxml_ir_expression *expression = sxml_ir_unit_get_expression(unit, pending[--count]);
         if (expression->item_demand != 0 || expression->deferred_input.value != 0) {
             return false;
@@ -2210,7 +2255,7 @@ static bool returns_constructed_element(const sxml_ir_unit *unit, sxml_ir_expres
             pending[count++] = expression->let.body;
             break;
         case SXML_IR_EXPRESSION_KIND_CONDITIONAL:
-            if (count > MAXIMUM_EXPRESSIONS - 2) {
+            if (count > SXML_MAXIMUM_EXPRESSIONS - 2) {
                 return false;
             }
             pending[count++] = expression->conditional.then_branch;
@@ -2223,29 +2268,68 @@ static bool returns_constructed_element(const sxml_ir_unit *unit, sxml_ir_expres
     return count == 0;
 }
 
+/* A function and the census of its slots. */
+typedef struct function_census {
+    const sxml_ir_function *function;
+    const slot_census *census;
+} function_census;
+
+/* The atom whose static type is asked, in a function. */
+typedef struct value_type_question {
+    function_census scope;
+    sxml_ir_atom atom;
+} value_type_question;
+
+/* The atoms known_value_type follows before it gives up. */
+enum { SXML_KNOWN_VALUE_TYPE_FUEL = 12 };
+
+/* The type of a value reached through item bindings: each binding gives
+   one item of its producer, so the value has the outermost binding's
+   occurrence, and a producer known to be empty gives nothing to know. */
+typedef struct followed_binding {
+    bool is_followed;
+    /* The occurrence of the outermost item binding followed. */
+    sxml_occurrence occurrence;
+} followed_binding;
+
+static bool finish_known_type(sxml_sequence_type *type, followed_binding followed) {
+    if (!followed.is_followed) {
+        return true;
+    }
+    if (type->occurrence == SXML_OCCURRENCE_ZERO) {
+        return false;
+    }
+    type->occurrence = followed.occurrence;
+    return true;
+}
+
 /* A statically bound value can already have passed the same check. Only
-   trust a uniquely bound slot, or a formal parameter that is never rebound. */
-static bool known_value_type(const loop_pass *pass, const sxml_ir_function *function,
-                             const slot_census *census, sxml_ir_atom atom,
-                             unsigned fuel, sxml_sequence_type *type) {
+   trust a uniquely bound slot, or a formal parameter that is never rebound.
+   An item binding is followed to its producer in the same loop (D71). */
+static bool known_value_type(const loop_pass *pass, const value_type_question *question,
+                             sxml_sequence_type *type) {
+    const sxml_ir_function *function = question->scope.function;
+    const slot_census *census = question->scope.census;
+    sxml_ir_atom atom = question->atom;
+    followed_binding followed = {.is_followed = false, .occurrence = SXML_OCCURRENCE_EXACTLY_ONE};
     const sxml_type_registry *registry = sxml_item_heap_get_type_registry(pass->unit->item_heap);
-    for (; fuel != 0; --fuel) {
+    for (unsigned remaining_fuel = SXML_KNOWN_VALUE_TYPE_FUEL; remaining_fuel != 0; --remaining_fuel) {
         if (atom.atom_kind == SXML_IR_ATOM_KIND_GLOBAL_VARIABLE) {
             *type = sxml_ir_unit_get_global_variable(pass->unit, atom.global_variable)->declared_type;
-            return type->occurrence != 0;
+            return type->occurrence != 0 && finish_known_type(type, followed);
         }
         if (atom.atom_kind == SXML_IR_ATOM_KIND_CONSTANT) {
             const sxml_sequence constant = sxml_ir_unit_get_constant(pass->unit, atom.constant);
             if (sxml_sequence_get_representation(constant) == SXML_SEQUENCE_REPRESENTATION_EMPTY) {
                 *type = (sxml_sequence_type){.occurrence = SXML_OCCURRENCE_ZERO};
-                return true;
+                return finish_known_type(type, followed);
             }
             if (!sxml_item_is_atomic(constant.content)) {
                 return false;
             }
             *type = (sxml_sequence_type){.item_type = sxml_item_get_type_annotation(constant.content),
                                          .occurrence = SXML_OCCURRENCE_EXACTLY_ONE};
-            return true;
+            return finish_known_type(type, followed);
         }
         if (atom.atom_kind != SXML_IR_ATOM_KIND_SLOT || atom.slot.value == 0 ||
             atom.slot.value >= census->use_count) {
@@ -2260,19 +2344,19 @@ static bool known_value_type(const loop_pass *pass, const sxml_ir_function *func
                 return false;
             }
             *type = signature.parameter_types.sequence_types[atom.slot.value - 1];
-            return true;
+            return finish_known_type(type, followed);
         }
         if (use->let_count == 0 && use->other_binding_count == 1) {
             const sxml_ir_expression *binder = sxml_ir_unit_get_expression(pass->unit, use->binding);
-            sxml_ir_atom input;
-            sxml_occurrence occurrence;
-            if (!describe_item_binding(binder, atom.slot, &input, &occurrence) ||
-                !known_value_type(pass, function, census, input, fuel - 1, type) ||
-                type->occurrence == SXML_OCCURRENCE_ZERO) {
+            item_binding binding = {.input = {0}, .occurrence = SXML_OCCURRENCE_EXACTLY_ONE};
+            if (!describe_item_binding(binder, atom.slot, &binding)) {
                 return false;
             }
-            type->occurrence = occurrence;
-            return true;
+            if (!followed.is_followed) {
+                followed = (followed_binding){.is_followed = true, .occurrence = binding.occurrence};
+            }
+            atom = binding.input;
+            continue;
         }
         const sxml_ir_expression_index let = single_let_of(census, atom);
         if (let.value == 0) {
@@ -2295,7 +2379,7 @@ static bool known_value_type(const loop_pass *pass, const sxml_ir_function *func
             continue;
         case SXML_IR_EXPRESSION_KIND_COERCE:
             *type = bound->coercion.sequence_type;
-            return true;
+            return finish_known_type(type, followed);
         case SXML_IR_EXPRESSION_KIND_ELEMENT_CONSTRUCTOR:
         case SXML_IR_EXPRESSION_KIND_LET:
         case SXML_IR_EXPRESSION_KIND_CONDITIONAL:
@@ -2304,10 +2388,10 @@ static bool known_value_type(const loop_pass *pass, const sxml_ir_function *func
             }
             *type = (sxml_sequence_type){.item_type = {.index = SXML_TYPE_ELEMENT_NODE},
                                          .occurrence = SXML_OCCURRENCE_EXACTLY_ONE};
-            return true;
+            return finish_known_type(type, followed);
         case SXML_IR_EXPRESSION_KIND_TREAT:
             *type = bound->type_test.sequence_type;
-            return true;
+            return finish_known_type(type, followed);
         case SXML_IR_EXPRESSION_KIND_CAST: {
             sxml_type_description description;
             if (sxml_type_registry_describe_type(registry, bound->cast.target_type, &description) != SXML_STATUS_OK ||
@@ -2316,7 +2400,7 @@ static bool known_value_type(const loop_pass *pass, const sxml_ir_function *func
             }
             *type = (sxml_sequence_type){.item_type = bound->cast.target_type,
                 .occurrence = bound->cast.allows_empty ? SXML_OCCURRENCE_ZERO_OR_ONE : SXML_OCCURRENCE_EXACTLY_ONE};
-            return true;
+            return finish_known_type(type, followed);
         }
         case SXML_IR_EXPRESSION_KIND_STEP:
             if (!bound->step.is_xnode_type_test) {
@@ -2324,7 +2408,7 @@ static bool known_value_type(const loop_pass *pass, const sxml_ir_function *func
             }
             *type = (sxml_sequence_type){.item_type = bound->step.node_test,
                                         .occurrence = SXML_OCCURRENCE_ZERO_OR_MORE};
-            return true;
+            return finish_known_type(type, followed);
         case SXML_IR_EXPRESSION_KIND_STATIC_CALL: {
             if (bound->static_call.target.target_kind != SXML_IR_FUNCTION_TARGET_KIND_IR_FUNCTION) {
                 return false;
@@ -2336,7 +2420,7 @@ static bool known_value_type(const loop_pass *pass, const sxml_ir_function *func
                 return false;
             }
             *type = signature.result_type;
-            return true;
+            return finish_known_type(type, followed);
         }
         case SXML_IR_EXPRESSION_KIND_ARRAY_CONSTRUCTOR:
         case SXML_IR_EXPRESSION_KIND_MAP_CONSTRUCTOR:
@@ -2344,7 +2428,7 @@ static bool known_value_type(const loop_pass *pass, const sxml_ir_function *func
                 .item_type = sxml_builtin_type_identifier(bound->expression_kind == SXML_IR_EXPRESSION_KIND_ARRAY_CONSTRUCTOR
                                             ? SXML_TYPE_ARRAY : SXML_TYPE_MAP),
                 .occurrence = SXML_OCCURRENCE_EXACTLY_ONE};
-            return true;
+            return finish_known_type(type, followed);
         default:
             return false;
         }
@@ -2352,13 +2436,13 @@ static bool known_value_type(const loop_pass *pass, const sxml_ir_function *func
     return false;
 }
 
-static sxml_status mark_identity_coercion(loop_pass *pass, const sxml_ir_function *function,
-                                          const slot_census *census, sxml_ir_expression_index index) {
+static sxml_status mark_identity_coercion(loop_pass *pass, function_census scope,
+                                          sxml_ir_expression_index index) {
     const sxml_ir_expression *expression = sxml_ir_unit_get_expression(pass->unit, index);
     const sxml_ir_coercion coercion = expression->coercion;
     sxml_sequence_type known;
     if (expression->deferred_input.value != 0 || expression->item_demand != 0 ||
-        !known_value_type(pass, function, census, coercion.value, 12, &known) ||
+        !known_value_type(pass, &(value_type_question){.scope = scope, .atom = coercion.value}, &known) ||
         (known.occurrence & coercion.sequence_type.occurrence) != known.occurrence) {
         return SXML_STATUS_OK;
     }
@@ -3816,8 +3900,8 @@ static sxml_status fuse_filter_condition(loop_pass *pass, const fusion_parts *pa
     const sxml_ir_filter *filter = &parts->producer.filter;
     const sxml_ir_source_span span = parts->quantified.source_span;
     sxml_ir_constant_index decided = {.value = 0};
-    sxml_status status =
-        boolean_constant(pass, quantified->quantifier == SXML_IR_QUANTIFIER_EVERY, &decided);
+    sxml_status status = quantified->quantifier == SXML_IR_QUANTIFIER_EVERY
+        ? add_true_constant(pass, &decided) : add_false_constant(pass, &decided);
     sxml_ir_expression_index otherwise = {.value = 0};
     if (status == SXML_STATUS_OK) {
         status = add_constant_atom(pass, decided, &otherwise);
@@ -4200,8 +4284,10 @@ sxml_status sxml_ir_shorten_descendant_paths(const sxml_ir_pass_request *request
                 status = pull_child_path_links(&pass, &census, index);
             } else if (kind == SXML_IR_EXPRESSION_KIND_COERCE) {
                 status = mark_identity_coercion(&pass,
-                    sxml_ir_unit_get_function(pass.unit, (sxml_ir_function_index){.value = function_number}),
-                    &census, index);
+                    (function_census){.function = sxml_ir_unit_get_function(
+                                          pass.unit, (sxml_ir_function_index){.value = function_number}),
+                                      .census = &census},
+                    index);
             }
         }
         slot_census_finalize(&pass, &census);

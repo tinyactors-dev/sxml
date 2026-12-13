@@ -335,20 +335,22 @@ static bool cursor_take(tzif_cursor *cursor, uint64_t byte_count, const uint8_t 
     return true;
 }
 
-static uint32_t read_unsigned_32(const uint8_t *bytes) {
-    return ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) | ((uint32_t)bytes[2] << 8) |
-           (uint32_t)bytes[3];
+/* The big-endian number at offset in bytes, which holds it whole. */
+static uint32_t read_unsigned_32(sxml_byte_view bytes, size_t offset) {
+    const uint8_t *number = bytes.bytes + offset;
+    return ((uint32_t)number[0] << 24) | ((uint32_t)number[1] << 16) |
+           ((uint32_t)number[2] << 8) | (uint32_t)number[3];
 }
 
-static int64_t read_signed_64(const uint8_t *bytes) {
-    const uint64_t high = read_unsigned_32(bytes);
-    const uint64_t low = read_unsigned_32(bytes + 4);
+static int64_t read_signed_64(sxml_byte_view bytes) {
+    const uint64_t high = read_unsigned_32(bytes, 0);
+    const uint64_t low = read_unsigned_32(bytes, 4);
     const uint64_t value = (high << 32) | low;
     return value > (uint64_t)INT64_MAX ? -(int64_t)(~value) - 1 : (int64_t)value;
 }
 
-static int64_t read_signed_32(const uint8_t *bytes) {
-    const uint32_t value = read_unsigned_32(bytes);
+static int64_t read_signed_32(sxml_byte_view bytes) {
+    const uint32_t value = read_unsigned_32(bytes, 0);
     return value > (uint32_t)INT32_MAX ? -(int64_t)(~value) - 1 : (int64_t)value;
 }
 
@@ -369,12 +371,13 @@ static bool read_header(tzif_cursor *cursor, tzif_header *header) {
         return false;
     }
     header->version = bytes[4];
-    header->utc_indicator_count = read_unsigned_32(bytes + 20);
-    header->standard_indicator_count = read_unsigned_32(bytes + 24);
-    header->leap_second_count = read_unsigned_32(bytes + 28);
-    header->transition_count = read_unsigned_32(bytes + 32);
-    header->type_count = read_unsigned_32(bytes + 36);
-    header->character_count = read_unsigned_32(bytes + 40);
+    const sxml_byte_view fields = {.bytes = bytes, .byte_count = 44};
+    header->utc_indicator_count = read_unsigned_32(fields, 20);
+    header->standard_indicator_count = read_unsigned_32(fields, 24);
+    header->leap_second_count = read_unsigned_32(fields, 28);
+    header->transition_count = read_unsigned_32(fields, 32);
+    header->type_count = read_unsigned_32(fields, 36);
+    header->character_count = read_unsigned_32(fields, 40);
     return (header->version == 0 || (header->version >= '2' && header->version <= '4')) &&
            (header->utc_indicator_count == 0 ||
             header->utc_indicator_count == header->type_count) &&
@@ -457,7 +460,7 @@ static bool fill_zone(const tzif_data *data, const zone_arrays *arrays,
     }
     for (size_t type_index = 0; type_index < header->type_count; type_index += 1) {
         const uint8_t *record = data->types + type_index * 6;
-        const int64_t offset = read_signed_32(record);
+        const int64_t offset = read_signed_32((sxml_byte_view){.bytes = record, .byte_count = 6});
         const uint8_t is_daylight_saving = record[4];
         const uint8_t abbreviation_index = record[5];
         if (offset == INT32_MIN || is_daylight_saving > 1 ||
@@ -476,7 +479,8 @@ static bool fill_zone(const tzif_data *data, const zone_arrays *arrays,
     }
     for (size_t transition_index = 0; transition_index < header->transition_count;
          transition_index += 1) {
-        const uint8_t *time = data->times + transition_index * data->time_size;
+        const sxml_byte_view time = {.bytes = data->times + transition_index * data->time_size,
+                                     .byte_count = (size_t)data->time_size};
         times[transition_index] =
             data->time_size == 8 ? read_signed_64(time) : read_signed_32(time);
         transition_types[transition_index] = data->transition_types[transition_index];

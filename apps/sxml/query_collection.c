@@ -320,11 +320,15 @@ static sxml_status sxml_collection_add_entry(void *state, const sxml_file_entry 
     return SXML_STATUS_OK;
 }
 
+typedef struct sxml_collection_listing {
+    bool was_listed;
+} sxml_collection_listing;
+
 /* Whether the canonical path of directory was listed already; adds it
    when not. */
 static sxml_status sxml_collection_note_listed(sxml_collection_walk *walk,
-                                               sxml_byte_view directory, bool *was_listed) {
-    *was_listed = false;
+                                               sxml_byte_view directory, sxml_collection_listing *listing) {
+    listing->was_listed = false;
     sxml_byte_view canonical_path = {.bytes = NULL, .byte_count = 0};
     if (walk->file_system.operations->canonicalize(walk->file_system.state, directory,
                                                    &canonical_path) != SXML_STATUS_OK) {
@@ -334,7 +338,7 @@ static sxml_status sxml_collection_note_listed(sxml_collection_walk *walk,
     for (size_t path_index = 0; path_index < walk->listed_directories.path_count;
          path_index += 1) {
         if (sxml_byte_view_equals(walk->listed_directories.paths[path_index], canonical_path)) {
-            *was_listed = true;
+            listing->was_listed = true;
             return SXML_STATUS_OK;
         }
     }
@@ -369,12 +373,12 @@ static sxml_status sxml_collection_list(sxml_collection_walk *walk) {
         const sxml_byte_view relative_path =
             walk->pending_directories.paths[walk->pending_directories.path_count];
         status = sxml_collection_absolute_path(walk, relative_path, &absolute_paths);
-        bool was_listed = false;
+        sxml_collection_listing listing = {.was_listed = false};
         if (status == SXML_STATUS_OK) {
             status = sxml_collection_note_listed(
-                walk, absolute_paths.paths[absolute_paths.path_count - 1], &was_listed);
+                walk, absolute_paths.paths[absolute_paths.path_count - 1], &listing);
         }
-        if (status == SXML_STATUS_OK && !was_listed) {
+        if (status == SXML_STATUS_OK && !listing.was_listed) {
             walk->current_directory = relative_path;
             status = walk->file_system.operations->list(
                 walk->file_system.state,

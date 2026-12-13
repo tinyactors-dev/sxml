@@ -177,11 +177,11 @@ typedef struct annotation_test {
 
 static sxml_status annotation_is_updating(const annotation_test *test,
                                           const sxml_xquery_annotation_query *query,
-                                          bool *is_updating) {
-    *is_updating = false;
+                                          sxml_xquery_updating *updating) {
+    updating->is_updating = false;
     const sxml_ast_node *annotation = node_of(test->ast, test->annotation);
     if (annotation->kind == SXML_AST_KIND_COMPATIBILITY_ANNOTATION) {
-        *is_updating = true;
+        updating->is_updating = true;
         return SXML_STATUS_OK;
     }
     const sxml_ast_node_index name = child_of(test->ast, test->annotation, SXML_AST_FIELD_NAME);
@@ -199,29 +199,29 @@ static sxml_status annotation_is_updating(const annotation_test *test,
         return status;
     }
     if (node_of(test->ast, name)->kind == SXML_AST_KIND_NCNAME) {
-        *is_updating = true;
+        updating->is_updating = true;
         return SXML_STATUS_OK;
     }
     sxml_namespace_uri_identifier xquery_namespace = {0};
     status = sxml_name_pool_intern_namespace_uri(
         sxml_item_heap_get_name_pool(test->static_context->item_heap), xquery_namespace_text,
         &xquery_namespace);
-    *is_updating = status == SXML_STATUS_OK && resolved.namespace_uri.index == xquery_namespace.index;
+    updating->is_updating = status == SXML_STATUS_OK && resolved.namespace_uri.index == xquery_namespace.index;
     return status;
 }
 
 sxml_status sxml_xquery_declaration_is_updating(const sxml_xquery_annotation_query *query,
-                                                bool *is_updating) {
-    *is_updating = false;
+                                                sxml_xquery_updating *updating) {
+    updating->is_updating = false;
     sxml_status status = SXML_STATUS_OK;
     for (sxml_ast_node_index annotation =
              child_of(query->ast, query->declaration, SXML_AST_FIELD_ANNOTATION);
-         status == SXML_STATUS_OK && annotation.value != 0 && !*is_updating;
+         status == SXML_STATUS_OK && annotation.value != 0 && !updating->is_updating;
          annotation = next_of(query->ast, annotation)) {
         status = annotation_is_updating(&(annotation_test){.ast = query->ast,
                                                            .annotation = annotation,
                                                            .static_context = query->static_context},
-                                        query, is_updating);
+                                        query, updating);
     }
     return status;
 }
@@ -236,8 +236,14 @@ typedef struct declared_function_search {
     sxml_error_record *error_record;
 } declared_function_search;
 
+/* Whether the search found the function, and whether it is updating. */
+typedef struct declared_function_found {
+    bool is_found;
+    sxml_xquery_updating updating;
+} declared_function_found;
+
 static sxml_status search_declared_functions(const declared_function_search *search,
-                                             bool *is_found, bool *is_updating) {
+                                             declared_function_found *found) {
     const sxml_xquery_static_context *context = search->context;
     /* Registration appends a declaration's arities before the next
        declaration. The last start at or before the target owns its range. */
@@ -260,26 +266,26 @@ static sxml_status search_declared_functions(const declared_function_search *sea
             function->parameter_count - function->required_count) {
         return SXML_STATUS_OK;
     }
-    *is_found = true;
+    found->is_found = true;
     return sxml_xquery_declaration_is_updating(
         &(sxml_xquery_annotation_query){.ast = context->ast,
                                         .declaration = function->declaration,
                                         .static_context = &context->xpath,
                                         .error_record = search->error_record},
-        is_updating);
+        &found->updating);
 }
 
 static sxml_status function_number_is_updating(const rules_walk *walk, uint32_t function_number,
-                                               bool *is_updating) {
+                                               sxml_xquery_updating *updating) {
     const sxml_xquery_static_context *context = walk->request->context;
-    bool is_found = false;
+    declared_function_found found = {.is_found = false, .updating = *updating};
     sxml_status status = search_declared_functions(
         &(declared_function_search){.context = context,
                                     .function_number = function_number,
                                     .error_record = walk->request->error_record},
-        &is_found, is_updating);
+        &found);
     for (size_t import_index = 0;
-         status == SXML_STATUS_OK && !is_found &&
+         status == SXML_STATUS_OK && !found.is_found &&
          import_index < context->imported_modules.static_context_count;
          import_index += 1) {
         status = search_declared_functions(
@@ -287,8 +293,9 @@ static sxml_status function_number_is_updating(const rules_walk *walk, uint32_t 
                 .context = context->imported_modules.static_contexts[import_index],
                 .function_number = function_number,
                 .error_record = walk->request->error_record},
-            &is_found, is_updating);
+            &found);
     }
+    *updating = found.updating;
     return status;
 }
 
@@ -351,9 +358,9 @@ static sxml_status classify_function_call(const rules_walk *walk, sxml_ast_node_
     if (entry.entry_kind != SXML_FUNCTION_ENTRY_KIND_IR_FUNCTION) {
         return SXML_STATUS_OK;
     }
-    bool is_updating = false;
-    status = function_number_is_updating(walk, entry.ir_function_number, &is_updating);
-    if (status == SXML_STATUS_OK && is_updating) {
+    sxml_xquery_updating updating = {.is_updating = false};
+    status = function_number_is_updating(walk, entry.ir_function_number, &updating);
+    if (status == SXML_STATUS_OK && updating.is_updating) {
         walk->categories[call.value] = SXML_UPDATE_CATEGORY_UPDATING;
     }
     return status;
@@ -366,18 +373,18 @@ static sxml_status classify_function_call(const rules_walk *walk, sxml_ast_node_
    (XUST0001); an updating function declares no result type (XUST0028;
    5.4, 5.3). */
 static sxml_status check_function_body(const rules_walk *walk, sxml_ast_node_index function) {
-    bool is_updating = false;
+    sxml_xquery_updating updating = {.is_updating = false};
     sxml_status status = sxml_xquery_declaration_is_updating(
         &(sxml_xquery_annotation_query){.ast = walk->ast,
                                         .declaration = function,
                                         .static_context = &walk->request->context->xpath,
                                         .error_record = walk->request->error_record},
-        &is_updating);
+        &updating);
     if (status != SXML_STATUS_OK) {
         return status;
     }
     const sxml_ast_node_index body = child_of(walk->ast, function, SXML_AST_FIELD_BODY);
-    if (!is_updating) {
+    if (!updating.is_updating) {
         return body.value != 0 && category_of(walk, body) == SXML_UPDATE_CATEGORY_UPDATING
                    ? report_updating_operand(walk, body)
                    : SXML_STATUS_OK;
@@ -412,12 +419,17 @@ static sxml_status require_updating_field(const rules_walk *walk, sxml_ast_node_
 
 /* ---------------------------------------------------------- One node */
 
+/* Whether classify_composite classified the node. */
+typedef struct composite_classification {
+    bool is_handled;
+} composite_classification;
+
 /* The extensions of the existing expressions (2.2.2, 5.1, 5.2): their
    operands, and the categories of the expressions that pass a branch's
    on. */
 static sxml_status classify_composite(const rules_walk *walk, sxml_ast_node_index node,
-                                      bool *is_handled) {
-    *is_handled = true;
+                                      composite_classification *classification) {
+    classification->is_handled = true;
     branch_merge merge = {.has_updating = false, .has_simple = false};
     sxml_status status = SXML_STATUS_OK;
     switch ((uint32_t)node_of(walk->ast, node)->kind) {
@@ -469,16 +481,16 @@ static sxml_status classify_composite(const rules_walk *walk, sxml_ast_node_inde
         merge_field(walk, (field_children){.node = node, .field = SXML_AST_FIELD_CATCH}, &merge);
         return status == SXML_STATUS_OK ? finish_merge(walk, node, merge) : status;
     default:
-        *is_handled = false;
+        classification->is_handled = false;
         return SXML_STATUS_OK;
     }
 }
 
 /* The update expressions themselves and the declarations (5.3, 5.4). */
 static sxml_status classify_node(const rules_walk *walk, sxml_ast_node_index node) {
-    bool is_handled = false;
-    sxml_status status = classify_composite(walk, node, &is_handled);
-    if (is_handled) {
+    composite_classification classification = {.is_handled = false};
+    sxml_status status = classify_composite(walk, node, &classification);
+    if (classification.is_handled) {
         return status;
     }
     switch ((uint32_t)node_of(walk->ast, node)->kind) {
@@ -531,8 +543,8 @@ static sxml_ast_node_index first_leaf(const sxml_ast *ast, sxml_ast_node_index n
 }
 
 sxml_status sxml_xquery_check_update_rules(const sxml_xquery_update_rules_request *request,
-                                           bool *body_is_updating) {
-    *body_is_updating = false;
+                                           sxml_xquery_update_rules_outcome *outcome) {
+    outcome->body_is_updating = false;
     const sxml_ast *ast = request->context->ast;
     const sxml_allocator allocator = request->context->xpath.allocator;
     void *memory = NULL;
@@ -557,7 +569,7 @@ sxml_status sxml_xquery_check_update_rules(const sxml_xquery_update_rules_reques
     if (status == SXML_STATUS_OK) {
         const sxml_ast_node_index module = child_of(ast, ast->root, SXML_AST_FIELD_MODULE);
         const sxml_ast_node_index body = child_of(ast, module, SXML_AST_FIELD_BODY);
-        *body_is_updating = body.value != 0 && category_of(&walk, body) == SXML_UPDATE_CATEGORY_UPDATING;
+        outcome->body_is_updating = body.value != 0 && category_of(&walk, body) == SXML_UPDATE_CATEGORY_UPDATING;
     }
     sxml_allocator_release(allocator, memory);
     return status;
@@ -1105,8 +1117,12 @@ typedef struct conflict_test {
     name_binding binding;
 } conflict_test;
 
-static sxml_status test_conflict(const conflict_test *test, bool *is_conflict) {
-    *is_conflict = false;
+typedef struct conflict_outcome {
+    bool is_conflict;
+} conflict_outcome;
+
+static sxml_status test_conflict(const conflict_test *test, conflict_outcome *outcome) {
+    outcome->is_conflict = false;
     if (!test->binding.has_binding) {
         return SXML_STATUS_OK;
     }
@@ -1121,7 +1137,7 @@ static sxml_status test_conflict(const conflict_test *test, bool *is_conflict) {
             existing.namespace_uri.index != test->binding.binding.namespace_uri.index &&
             (test->binding.binding.namespace_prefix.index != 0 ||
              test->binding.binding.namespace_uri.index != SXML_NAMESPACE_NONE)) {
-            *is_conflict = true;
+            outcome->is_conflict = true;
         }
     }
     return status;
@@ -1159,12 +1175,12 @@ static sxml_status check_attribute_conflicts(const attribute_conflict_check *che
                                    .namespace_prefix = description.namespace_prefix},
                 &binding);
         }
-        bool is_conflict = false;
+        conflict_outcome outcome = {.is_conflict = false};
         if (status == SXML_STATUS_OK) {
             status = test_conflict(
-                &(conflict_test){.element = check->element, .binding = binding}, &is_conflict);
+                &(conflict_test){.element = check->element, .binding = binding}, &outcome);
         }
-        if (status == SXML_STATUS_OK && is_conflict) {
+        if (status == SXML_STATUS_OK && outcome.is_conflict) {
             return sxml_function_library_report(check->call, &namespace_conflict_error);
         }
     }
@@ -1692,7 +1708,7 @@ static sxml_status check_rename_conflict(const sxml_function_call *call, const t
     name_binding binding = {.has_binding = false};
     sxml_status status =
         binding_of_name(sxml_item_heap_get_name_pool(call->item_heap), name, &binding);
-    bool is_conflict = false;
+    conflict_outcome conflict = {.is_conflict = false};
     if (status == SXML_STATUS_OK) {
         status = test_conflict(
             &(conflict_test){.element = is_element ? target->node
@@ -1701,9 +1717,9 @@ static sxml_status check_rename_conflict(const sxml_function_call *call, const t
                                                          .node_index = target->description.parent,
                                                          .namespace_number = 0},
                              .binding = binding},
-            &is_conflict);
+            &conflict);
     }
-    if (status == SXML_STATUS_OK && is_conflict) {
+    if (status == SXML_STATUS_OK && conflict.is_conflict) {
         status = sxml_function_library_report(call, &namespace_conflict_error);
     }
     return status;

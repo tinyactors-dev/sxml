@@ -113,10 +113,12 @@ static sxml_status sxml_platform_read_stream(FILE *file,
             bytes = grown;
             capacity = grown_capacity;
         }
-        const size_t read_count =
-            fread(bytes + byte_count, 1, capacity - byte_count, file);
+        const size_t requested_count = capacity - byte_count;
+        const size_t read_count = fread(bytes + byte_count, 1, requested_count, file);
         byte_count += read_count;
-        if (read_count == 0) {
+        /* A short read is the end of the file or an error (ferror below):
+           fread reads no more after either. */
+        if (read_count < requested_count) {
             break;
         }
     }
@@ -254,7 +256,7 @@ sxml_cli_file_reader sxml_platform_file_reader(void) {
 
 void sxml_platform_read_working_directory(sxml_memory_view memory, sxml_byte_view *path) {
     *path = (sxml_byte_view){.bytes = NULL, .byte_count = 0};
-    if (memory.byte_count < 2 || memory.byte_count > (size_t)INT32_MAX) {
+    if (memory.bytes == NULL || memory.byte_count < 2 || memory.byte_count > (size_t)INT32_MAX) {
         return;
     }
     char *text = (char *)memory.bytes;
@@ -394,7 +396,8 @@ static void sxml_platform_op_executable_directory(void *state, sxml_memory_view 
     size_t length = 0U;
 #if defined(__linux__)
     const ssize_t resolved = readlink("/proc/self/exe", (char *)memory.bytes, memory.byte_count - 1U);
-    if (resolved <= 0) {
+    /* readlink writes at most the size it is given. */
+    if (resolved <= 0 || (size_t)resolved >= memory.byte_count) {
         return;
     }
     length = (size_t)resolved;
@@ -408,9 +411,14 @@ static void sxml_platform_op_executable_directory(void *state, sxml_memory_view 
     (void)memory;
     return;
 #endif
-    while (length > 0U && memory.bytes[length - 1U] != '/') {
-        length -= 1U;
+    /* The directory: up to the last '/'. */
+    size_t directory_length = 0U;
+    for (size_t byte_index = 0U; byte_index < length; byte_index += 1U) {
+        if (memory.bytes[byte_index] == '/') {
+            directory_length = byte_index + 1U;
+        }
     }
+    length = directory_length;
     if (length > 1U) {
         length -= 1U;
     }

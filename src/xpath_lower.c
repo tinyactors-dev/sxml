@@ -4748,7 +4748,7 @@ sxml_status sxml_xpath_lowerer_push_typed_variable(
     sxml_name_identifier name = {0};
     sxml_status status = sxml_xpath_lowerer_resolve_variable_name(
         state, child_of(state, request.variable, SXML_AST_FIELD_NAME), &name);
-    sxml_sequence_type declared_type = {0};
+    sxml_sequence_type declared_type = {.item_type = {0}, .occurrence = SXML_OCCURRENCE_EXACTLY_ONE};
     if (status == SXML_STATUS_OK) {
         status = resolve_declared_type(
             state, child_of(state, request.variable, SXML_AST_FIELD_TYPE),
@@ -9743,7 +9743,7 @@ static sxml_status continue_typed_expression(sxml_xpath_lowering_machine *machin
     switch ((uint32_t)node_of(state, node)->kind) {
     case SXML_AST_KIND_INSTANCE_OF_EXPRESSION:
     case SXML_AST_KIND_TREAT_EXPRESSION: {
-        sxml_sequence_type sequence_type = {0};
+        sxml_sequence_type sequence_type = {.item_type = {0}, .occurrence = SXML_OCCURRENCE_EXACTLY_ONE};
         status = sxml_xpath_lowerer_resolve_sequence_type(state, type_node,
                                                           &sequence_type);
         expression = (sxml_ir_expression){

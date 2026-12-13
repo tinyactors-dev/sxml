@@ -204,11 +204,18 @@ static bool sxml_target_is_integer(sxml_atomic_target target) {
            target.builtin_type <= SXML_TYPE_XS_POSITIVE_INTEGER;
 }
 
-static bool read_signed_integer(sxml_byte_view digits, bool negative, int64_t *value) {
+/* The lexical parts of an integer: its sign and its digits. */
+typedef struct signed_digits {
+    sxml_byte_view digits;
+    bool is_negative;
+} signed_digits;
+
+static bool read_signed_integer(signed_digits number, int64_t *value) {
+    const bool negative = number.is_negative;
     const uint64_t maximum = (uint64_t)INT64_MAX + (negative ? 1U : 0U);
     uint64_t magnitude;
     if (!sxml_lexical_read_digits(
-            (sxml_digit_value_request){.digits = digits, .maximum = maximum}, &magnitude)) {
+            (sxml_digit_value_request){.digits = number.digits, .maximum = maximum}, &magnitude)) {
         return false;
     }
     *value = negative ? (magnitude == maximum ? INT64_MIN : -(int64_t)magnitude)
@@ -243,7 +250,7 @@ bool sxml_lexical_read_inline_integer(sxml_byte_view text, int64_t *value) {
     }
     const sxml_byte_view digits = sxml_cursor_read_digits(&cursor);
     return digits.byte_count != 0 && sxml_cursor_is_at_end(&cursor) &&
-           read_signed_integer(digits, negative, value);
+           read_signed_integer((signed_digits){.digits = digits, .is_negative = negative}, value);
 }
 
 /*
@@ -267,7 +274,9 @@ static sxml_status sxml_parse_decimal(sxml_item_heap *item_heap,
         /* The common case without libmpdec: the magnitude fits int64_t
            (INT64_MIN included). */
         int64_t integer;
-        if (read_signed_integer(integer_digits, is_negative, &integer)) {
+        if (read_signed_integer(
+                (signed_digits){.digits = integer_digits, .is_negative = is_negative},
+                &integer)) {
             sxml_atomic_datum datum = {.datum_kind = SXML_DATUM_KIND_INTEGER,
                                        .datum_details = {.integer = integer}};
             return sxml_lexical_make(

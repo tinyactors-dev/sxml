@@ -16,13 +16,20 @@ typedef struct affine_comparison {
     sxml_ir_binary_operator operator;
 } affine_comparison;
 
-static bool calculate_endpoints(sxml_arithmetic_operator operator, affine_value left,
-                                affine_value right, affine_value *result) {
+typedef struct affine_operands {
+    affine_value left;
+    affine_value right;
+} affine_operands;
+
+static bool calculate_endpoints(sxml_arithmetic_operator operator, affine_operands operands,
+                                affine_value *result) {
+    const affine_value left = operands.left;
+    const affine_value right = operands.right;
     if (left.first == left.last && right.first == right.last) {
-        const int64_t l = left.modulus == 0 ? left.first : left.first % left.modulus;
-        const int64_t r = right.modulus == 0 ? right.first : right.first % right.modulus;
+        const int64_t left_value = left.modulus == 0 ? left.first : left.first % left.modulus;
+        const int64_t right_value = right.modulus == 0 ? right.first : right.first % right.modulus;
         int64_t value;
-        if (!sxml_operator_inline_integer_value(operator, l, r, &value)) {
+        if (!sxml_operator_inline_integer_value(operator, (sxml_integer_operands){.left_operand = left_value, .right_operand = right_value}, &value)) {
             return false;
         }
         *result = (affine_value){.first = value, .last = value};
@@ -56,8 +63,8 @@ static bool calculate_endpoints(sxml_arithmetic_operator operator, affine_value 
         return false;
     }
     result->modulus = 0;
-    return sxml_operator_inline_integer_value(operator, left.first, right.first, &result->first) &&
-           sxml_operator_inline_integer_value(operator, left.last, right.last, &result->last);
+    return sxml_operator_inline_integer_value(operator, (sxml_integer_operands){.left_operand = left.first, .right_operand = right.first}, &result->first) &&
+           sxml_operator_inline_integer_value(operator, (sxml_integer_operands){.left_operand = left.last, .right_operand = right.last}, &result->last);
 }
 
 typedef struct affine_search {
@@ -69,9 +76,17 @@ typedef struct affine_search {
     bool reversed;
 } affine_search;
 
-/* Find the first position with left >= right (or left > right), in the
-   direction in which their difference increases. */
-static uint64_t comparison_boundary(const affine_search *search, bool strict) {
+/* Which boundary a search finds: the first position where left reaches
+   right (left >= right) or exceeds it (left > right). */
+typedef enum affine_boundary {
+    SXML_AFFINE_BOUNDARY_REACHES,
+    SXML_AFFINE_BOUNDARY_EXCEEDS,
+} affine_boundary;
+
+/* Find the first position at the boundary, in the direction in which the
+   difference of left and right increases. */
+static uint64_t comparison_boundary(const affine_search *search, affine_boundary boundary) {
+    const bool strict = boundary == SXML_AFFINE_BOUNDARY_EXCEEDS;
     uint64_t low = 0;
     uint64_t high = search->count;
     while (low < high) {
@@ -90,17 +105,33 @@ static uint64_t comparison_boundary(const affine_search *search, bool strict) {
     return low;
 }
 
+/* Positions start to end, end excluded, in the search's direction. */
+typedef struct search_interval {
+    uint64_t start;
+    uint64_t end;
+} search_interval;
+
 static void append_span(sxml_scalar_range_selection *selection, const affine_search *search,
-                         uint64_t start, uint64_t end) {
-    if (start < end) {
+                         search_interval interval) {
+    if (interval.start < interval.end) {
         selection->spans[selection->count++] = (sxml_scalar_range_span){
-            .start = search->reversed ? search->count - end : start,
-            .count = end - start, .stride = 1};
+            .start = search->reversed ? search->count - interval.end : interval.start,
+            .count = interval.end - interval.start, .stride = 1};
     }
 }
 
-static bool select_residue(affine_value numerator, affine_value target, uint64_t count,
-                            sxml_scalar_range_selection *selection) {
+/* The positions of count inputs where a reduced affine numerator equals
+   a constant target. */
+typedef struct residue_search {
+    affine_value numerator;
+    affine_value target;
+    uint64_t count;
+} residue_search;
+
+static bool select_residue(residue_search search, sxml_scalar_range_selection *selection) {
+    const affine_value numerator = search.numerator;
+    const affine_value target = search.target;
+    const uint64_t count = search.count;
     int64_t difference;
     if (target.modulus != 0 || target.first != target.last ||
         !sxml_integer_subtract_fits(numerator.last, numerator.first, &difference)) {
@@ -126,8 +157,11 @@ static bool select_comparison(affine_comparison comparison, uint64_t count,
         if (comparison.operator != SXML_IR_BINARY_OPERATOR_VALUE_EQUAL) {
             return false;
         }
-        return comparison.left.modulus != 0 ? select_residue(comparison.left, comparison.right, count, selection)
-                                           : select_residue(comparison.right, comparison.left, count, selection);
+        return comparison.left.modulus != 0
+            ? select_residue((residue_search){.numerator = comparison.left, .target = comparison.right,
+                                              .count = count}, selection)
+            : select_residue((residue_search){.numerator = comparison.right, .target = comparison.left,
+                                              .count = count}, selection);
     }
     int64_t left_difference, right_difference;
     if (!sxml_integer_subtract_fits(comparison.left.last, comparison.left.first, &left_difference) ||
@@ -141,34 +175,39 @@ static bool select_comparison(affine_comparison comparison, uint64_t count,
     };
     switch ((unsigned)comparison.operator) {
     case SXML_IR_BINARY_OPERATOR_VALUE_EQUAL:
-        append_span(selection, &search, comparison_boundary(&search, false),
-                                         comparison_boundary(&search, true));
+        append_span(selection, &search,
+                    (search_interval){.start = comparison_boundary(&search, SXML_AFFINE_BOUNDARY_REACHES),
+                                      .end = comparison_boundary(&search, SXML_AFFINE_BOUNDARY_EXCEEDS)});
         break;
     case SXML_IR_BINARY_OPERATOR_VALUE_NOT_EQUAL: {
-        const uint64_t lower = comparison_boundary(&search, false);
-        const uint64_t upper = comparison_boundary(&search, true);
+        const uint64_t lower = comparison_boundary(&search, SXML_AFFINE_BOUNDARY_REACHES);
+        const uint64_t upper = comparison_boundary(&search, SXML_AFFINE_BOUNDARY_EXCEEDS);
         if (lower == upper) {
-            append_span(selection, &search, 0, count);
+            append_span(selection, &search, (search_interval){.start = 0, .end = count});
         } else if (search.reversed) {
-            append_span(selection, &search, upper, count);
-            append_span(selection, &search, 0, lower);
+            append_span(selection, &search, (search_interval){.start = upper, .end = count});
+            append_span(selection, &search, (search_interval){.start = 0, .end = lower});
         } else {
-            append_span(selection, &search, 0, lower);
-            append_span(selection, &search, upper, count);
+            append_span(selection, &search, (search_interval){.start = 0, .end = lower});
+            append_span(selection, &search, (search_interval){.start = upper, .end = count});
         }
         break;
     }
     case SXML_IR_BINARY_OPERATOR_VALUE_LESS:
-        append_span(selection, &search, 0, comparison_boundary(&search, false));
+        append_span(selection, &search, (search_interval){
+            .start = 0, .end = comparison_boundary(&search, SXML_AFFINE_BOUNDARY_REACHES)});
         break;
     case SXML_IR_BINARY_OPERATOR_VALUE_LESS_OR_EQUAL:
-        append_span(selection, &search, 0, comparison_boundary(&search, true));
+        append_span(selection, &search, (search_interval){
+            .start = 0, .end = comparison_boundary(&search, SXML_AFFINE_BOUNDARY_EXCEEDS)});
         break;
     case SXML_IR_BINARY_OPERATOR_VALUE_GREATER:
-        append_span(selection, &search, comparison_boundary(&search, true), count);
+        append_span(selection, &search, (search_interval){
+            .start = comparison_boundary(&search, SXML_AFFINE_BOUNDARY_EXCEEDS), .end = count});
         break;
     case SXML_IR_BINARY_OPERATOR_VALUE_GREATER_OR_EQUAL:
-        append_span(selection, &search, comparison_boundary(&search, false), count);
+        append_span(selection, &search, (search_interval){
+            .start = comparison_boundary(&search, SXML_AFFINE_BOUNDARY_REACHES), .end = count});
         break;
     default:
         return false;
@@ -188,10 +227,10 @@ static bool analyze_range(const sxml_scalar_plan *plan, const sxml_scalar_range_
         return false;
     }
     affine_value values[SXML_SCALAR_MAX_SLOTS] = {0};
-    for (uint8_t slot = 1; slot < SXML_SCALAR_MAX_SLOTS; ++slot) {
-        if ((request->fixed_slots & (UINT32_C(1) << slot)) != 0) {
-            const int64_t literal = request->fixed_values[slot];
-            values[slot] = (affine_value){.first = literal, .last = literal};
+    for (size_t register_index = 1; register_index < SXML_SCALAR_MAX_SLOTS; ++register_index) {
+        if ((request->fixed_slots & (UINT32_C(1) << register_index)) != 0) {
+            const int64_t literal = request->fixed_values[register_index];
+            values[register_index] = (affine_value){.first = literal, .last = literal};
         }
     }
     values[1] = (affine_value){.first = request->first, .last = request->last,
@@ -202,8 +241,8 @@ static bool analyze_range(const sxml_scalar_plan *plan, const sxml_scalar_range_
     affine_comparison comparison = {0};
     bool has_comparison = false;
     uint32_t comparison_slots = 0;
-    for (uint8_t pc = 0; pc < plan->instruction_count; ++pc) {
-        const sxml_scalar_instruction instruction = plan->instructions[pc];
+    for (size_t instruction_index = 0; instruction_index < plan->instruction_count; ++instruction_index) {
+        const sxml_scalar_instruction instruction = plan->instructions[instruction_index];
         const uint32_t output = UINT32_C(1) << instruction.output;
         const bool left_is_comparison = (comparison_slots & (UINT32_C(1) << instruction.left)) != 0;
         switch ((unsigned)instruction.opcode) {
@@ -215,7 +254,8 @@ static bool analyze_range(const sxml_scalar_plan *plan, const sxml_scalar_range_
             break;
         case SXML_SCALAR_ARITHMETIC:
             if (!calculate_endpoints((sxml_arithmetic_operator)instruction.operation,
-                   values[instruction.left], values[instruction.right], &values[instruction.output])) {
+                   (affine_operands){.left = values[instruction.left], .right = values[instruction.right]},
+                   &values[instruction.output])) {
                 return false;
             }
             comparison_slots &= ~output;
@@ -258,16 +298,17 @@ bool sxml_scalar_select_range(const sxml_scalar_plan *plan, const sxml_scalar_ra
 }
 
 bool sxml_scalar_project_range(const sxml_scalar_plan *plan, const sxml_scalar_range_request *request,
-                               int64_t *first, int64_t *step, int64_t *modulus) {
+                               sxml_integer_formula *projection) {
     affine_result proof;
     int64_t difference;
     if (!analyze_range(plan, request, &proof) || proof.is_comparison ||
         !sxml_integer_subtract_fits(proof.value.last, proof.value.first, &difference)) {
         return false;
     }
-    *first = proof.value.first;
-    *step = difference / (int64_t)(request->count - 1);
-    *modulus = proof.value.modulus;
+    *projection = (sxml_integer_formula){
+        .numerator = {.first = proof.value.first, .step = difference / (int64_t)(request->count - 1),
+                      .count = request->count},
+        .modulus = proof.value.modulus};
     return true;
 }
 
@@ -336,10 +377,10 @@ uint64_t sxml_scalar_prove_inline_arithmetic(const sxml_scalar_plan *plan,
         return 0;
     }
     scalar_interval values[SXML_SCALAR_MAX_SLOTS];
-    for (uint8_t slot = 1; slot < SXML_SCALAR_MAX_SLOTS; ++slot) {
-        if ((request->fixed_slots & (UINT32_C(1) << slot)) != 0) {
-            const int64_t literal = request->fixed_values[slot];
-            values[slot] = (scalar_interval){.minimum = literal, .maximum = literal};
+    for (size_t register_index = 1; register_index < SXML_SCALAR_MAX_SLOTS; ++register_index) {
+        if ((request->fixed_slots & (UINT32_C(1) << register_index)) != 0) {
+            const int64_t literal = request->fixed_values[register_index];
+            values[register_index] = (scalar_interval){.minimum = literal, .maximum = literal};
         }
     }
     const bool is_ascending = request->first <= request->last;
@@ -354,8 +395,8 @@ uint64_t sxml_scalar_prove_inline_arithmetic(const sxml_scalar_plan *plan,
         known |= UINT32_C(1) << 2;
     }
     uint64_t proven = 0;
-    for (uint8_t pc = 0; pc < plan->instruction_count; ++pc) {
-        const sxml_scalar_instruction instruction = plan->instructions[pc];
+    for (size_t instruction_index = 0; instruction_index < plan->instruction_count; ++instruction_index) {
+        const sxml_scalar_instruction instruction = plan->instructions[instruction_index];
         const uint32_t output = UINT32_C(1) << instruction.output;
         const uint32_t left = UINT32_C(1) << instruction.left;
         const uint32_t right = UINT32_C(1) << instruction.right;
@@ -364,7 +405,7 @@ uint64_t sxml_scalar_prove_inline_arithmetic(const sxml_scalar_plan *plan,
                 (scalar_interval_operands){.left = values[instruction.left], .right = values[instruction.right]},
                 &values[instruction.output])) {
             known |= output;
-            proven |= UINT64_C(1) << pc;
+            proven |= UINT64_C(1) << instruction_index;
         } else if ((instruction.opcode == SXML_SCALAR_COPY || instruction.opcode == SXML_SCALAR_CHECK_INTEGER ||
                     instruction.opcode == SXML_SCALAR_CHECK_BOOLEAN) && (known & left) != 0) {
             values[instruction.output] = values[instruction.left];
@@ -451,10 +492,10 @@ bool sxml_scalar_sum_polynomial(const sxml_scalar_plan *plan, const sxml_scalar_
     const int64_t count = (int64_t)request->count;
     const int64_t step = distance / (count - 1);
     scalar_polynomial_samples registers[SXML_SCALAR_MAX_SLOTS];
-    for (uint8_t slot = 1; slot < SXML_SCALAR_MAX_SLOTS; ++slot) {
-        if ((request->fixed_slots & (UINT32_C(1) << slot)) != 0) {
-            const int64_t literal = request->fixed_values[slot];
-            registers[slot] = (scalar_polynomial_samples){.values = {literal, literal, literal, literal}};
+    for (size_t register_index = 1; register_index < SXML_SCALAR_MAX_SLOTS; ++register_index) {
+        if ((request->fixed_slots & (UINT32_C(1) << register_index)) != 0) {
+            const int64_t literal = request->fixed_values[register_index];
+            registers[register_index] = (scalar_polynomial_samples){.values = {literal, literal, literal, literal}};
         }
     }
     registers[1].degree = step == 0 ? 0 : 1;
@@ -465,8 +506,8 @@ bool sxml_scalar_sum_polynomial(const sxml_scalar_plan *plan, const sxml_scalar_
     if (request->passes_position) {
         registers[2] = (scalar_polynomial_samples){.values = {1, 2, 3, 4}, .degree = 1};
     }
-    for (uint8_t pc = 0; pc < plan->instruction_count; ++pc) {
-        const sxml_scalar_instruction instruction = plan->instructions[pc];
+    for (size_t instruction_index = 0; instruction_index < plan->instruction_count; ++instruction_index) {
+        const sxml_scalar_instruction instruction = plan->instructions[instruction_index];
         scalar_polynomial_samples *output = &registers[instruction.output];
         switch ((unsigned)instruction.opcode) {
         case SXML_SCALAR_COPY:
@@ -475,7 +516,7 @@ bool sxml_scalar_sum_polynomial(const sxml_scalar_plan *plan, const sxml_scalar_
             break;
         case SXML_SCALAR_ARITHMETIC: {
             const sxml_arithmetic_operator operator = (sxml_arithmetic_operator)instruction.operation;
-            if ((safe & (UINT64_C(1) << pc)) == 0 ||
+            if ((safe & (UINT64_C(1) << instruction_index)) == 0 ||
                 (operator != SXML_ARITHMETIC_OPERATOR_ADD && operator != SXML_ARITHMETIC_OPERATOR_SUBTRACT &&
                  operator != SXML_ARITHMETIC_OPERATOR_MULTIPLY)) {
                 return false;
@@ -489,8 +530,8 @@ bool sxml_scalar_sum_polynomial(const sxml_scalar_plan *plan, const sxml_scalar_
             }
             output->degree = degree;
             for (size_t sample = 0; sample < SXML_POLYNOMIAL_SAMPLE_COUNT; ++sample) {
-                if (!sxml_operator_inline_integer_value(operator, left->values[sample],
-                                                         right->values[sample], &output->values[sample])) {
+                if (!sxml_operator_inline_integer_value(operator,
+                        (sxml_integer_operands){.left_operand = left->values[sample], .right_operand = right->values[sample]}, &output->values[sample])) {
                     return false;
                 }
             }

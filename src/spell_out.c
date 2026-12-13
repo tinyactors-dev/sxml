@@ -127,10 +127,6 @@ struct sxml_spell_out_rules {
     size_t text_byte_count;
 };
 
-static bool view_is(sxml_byte_view view, const char *text) {
-    return sxml_byte_view_equals(view, sxml_byte_view_from_c_string(text));
-}
-
 static bool starts_with(sxml_byte_view text, sxml_byte_view prefix) {
     return text.byte_count >= prefix.byte_count &&
            (prefix.byte_count == 0 || memcmp(text.bytes, prefix.bytes, prefix.byte_count) == 0);
@@ -474,7 +470,7 @@ static rule_place read_rule_place(const sxml_cldr_entry *entry) {
             &(sxml_cldr_attribute_query){.path = grouping_path,
                                          .attribute_name = SXML_BYTE_VIEW_FROM_LITERAL("type")},
             &grouping) &&
-        (view_is(grouping, "SpelloutRules") || view_is(grouping, "OrdinalRules")) &&
+        (sxml_byte_view_equals(grouping, SXML_BYTE_VIEW_FROM_LITERAL("SpelloutRules")) || sxml_byte_view_equals(grouping, SXML_BYTE_VIEW_FROM_LITERAL("OrdinalRules"))) &&
         sxml_cldr_find_attribute(
             &(sxml_cldr_attribute_query){.path = place.rule_set_path,
                                          .attribute_name = SXML_BYTE_VIEW_FROM_LITERAL("type")},
@@ -484,7 +480,7 @@ static rule_place read_rule_place(const sxml_cldr_entry *entry) {
             &(sxml_cldr_attribute_query){.path = place.rule_set_path,
                                          .attribute_name = SXML_BYTE_VIEW_FROM_LITERAL("access")},
             &access) &&
-        view_is(access, "private");
+        sxml_byte_view_equals(access, SXML_BYTE_VIEW_FROM_LITERAL("private"));
     return place;
 }
 
@@ -746,9 +742,8 @@ static void skip_spaces(condition_scanner *scanner) {
     }
 }
 
-static bool scan_word(condition_scanner *scanner, const char *word) {
+static bool scan_word(condition_scanner *scanner, sxml_byte_view expected) {
     skip_spaces(scanner);
-    const sxml_byte_view expected = sxml_byte_view_from_c_string(word);
     if (!starts_with(after(scanner->text, scanner->position), expected)) {
         return false;
     }
@@ -787,7 +782,7 @@ static relation_result scan_relation(condition_scanner *scanner, uint64_t value)
     const uint8_t operand = scanner->text.bytes[scanner->position];
     scanner->position += 1;
     uint64_t operand_value = operand == 'n' || operand == 'i' ? value : 0U;
-    if (scan_word(scanner, "%")) {
+    if (scan_word(scanner, SXML_BYTE_VIEW_FROM_LITERAL("%"))) {
         uint64_t modulus = 0;
         if (!scan_number(scanner, &modulus) || modulus == 0) {
             return result;
@@ -795,9 +790,9 @@ static relation_result scan_relation(condition_scanner *scanner, uint64_t value)
         operand_value %= modulus;
     }
     bool is_negated = false;
-    if (scan_word(scanner, "!=")) {
+    if (scan_word(scanner, SXML_BYTE_VIEW_FROM_LITERAL("!="))) {
         is_negated = true;
-    } else if (!scan_word(scanner, "=")) {
+    } else if (!scan_word(scanner, SXML_BYTE_VIEW_FROM_LITERAL("="))) {
         return result;
     }
     bool is_in_list = false;
@@ -807,11 +802,11 @@ static relation_result scan_relation(condition_scanner *scanner, uint64_t value)
             return result;
         }
         uint64_t high = low;
-        if (scan_word(scanner, "..") && !scan_number(scanner, &high)) {
+        if (scan_word(scanner, SXML_BYTE_VIEW_FROM_LITERAL("..")) && !scan_number(scanner, &high)) {
             return result;
         }
         is_in_list = is_in_list || (operand_value >= low && operand_value <= high);
-    } while (scan_word(scanner, ","));
+    } while (scan_word(scanner, SXML_BYTE_VIEW_FROM_LITERAL(",")));
     result.is_valid = true;
     result.is_true = is_negated ? !is_in_list : is_in_list;
     return result;
@@ -832,10 +827,10 @@ static bool condition_holds(sxml_byte_view condition, uint64_t value) {
             return false;
         }
         is_all_true = is_all_true && relation.is_true;
-        if (scan_word(&scanner, "and")) {
+        if (scan_word(&scanner, SXML_BYTE_VIEW_FROM_LITERAL("and"))) {
             continue;
         }
-        if (scan_word(&scanner, "or")) {
+        if (scan_word(&scanner, SXML_BYTE_VIEW_FROM_LITERAL("or"))) {
             is_any_true = is_any_true || is_all_true;
             is_all_true = true;
             continue;
@@ -853,7 +848,7 @@ static bool condition_holds(sxml_byte_view condition, uint64_t value) {
 static sxml_byte_view plural_keyword(const sxml_spell_out_rules *rules, uint64_t value) {
     for (size_t rule_index = 0; rule_index < rules->plural_rule_count; rule_index += 1) {
         const plural_rule *rule = &rules->plural_rules[rule_index];
-        if (!view_is(rule->keyword, "other") && condition_holds(rule->condition, value)) {
+        if (!sxml_byte_view_equals(rule->keyword, SXML_BYTE_VIEW_FROM_LITERAL("other")) && condition_holds(rule->condition, value)) {
             return rule->keyword;
         }
     }
@@ -871,7 +866,7 @@ static sxml_byte_view plural_text(const sxml_spell_out_rules *rules, rule_part p
         return (sxml_byte_view){.bytes = NULL, .byte_count = 0};
     }
     const sxml_byte_view kind = {.bytes = inside.bytes, .byte_count = (size_t)(comma - inside.bytes)};
-    const sxml_byte_view wanted = view_is(kind, "ordinal") ? plural_keyword(rules, value)
+    const sxml_byte_view wanted = sxml_byte_view_equals(kind, SXML_BYTE_VIEW_FROM_LITERAL("ordinal")) ? plural_keyword(rules, value)
                                                            : SXML_BYTE_VIEW_FROM_LITERAL("other");
     sxml_byte_view other = {.bytes = NULL, .byte_count = 0};
     size_t position = (size_t)(comma - inside.bytes) + 1;
@@ -891,7 +886,7 @@ static sxml_byte_view plural_text(const sxml_spell_out_rules *rules, rule_part p
         if (sxml_byte_view_equals(keyword, wanted)) {
             return text;
         }
-        if (view_is(keyword, "other")) {
+        if (sxml_byte_view_equals(keyword, SXML_BYTE_VIEW_FROM_LITERAL("other"))) {
             other = text;
         }
         position = (size_t)(close - inside.bytes) + 1;
@@ -969,10 +964,11 @@ static sxml_status append_decimal(sxml_format_text *text, decimal_writing writin
     return status;
 }
 
-/* Runs the rules into text; *is_written false when they cannot format
-   the value (no rule, too deep, too long). */
-static sxml_status run_rules(rules_run run, sxml_format_text *text, bool *is_written) {
-    *is_written = false;
+/* Runs the rules into text; written->is_written false when they cannot
+   format the value (no rule, too deep, too long). */
+static sxml_status run_rules(rules_run run, sxml_format_text *text,
+                             sxml_number_words_outcome *written) {
+    written->is_written = false;
     const sxml_spell_out_rules *rules = run.rules;
     run_frame frames[SXML_SPELL_OUT_MAXIMUM_DEPTH];
     size_t frame_count = 0;
@@ -1035,7 +1031,7 @@ static sxml_status run_rules(rules_run run, sxml_format_text *text, bool *is_wri
             .rule_set_index = set_index, .value = value, .rule = rule, .next_part = 0};
         frame_count += 1;
     }
-    *is_written = status == SXML_STATUS_OK;
+    written->is_written = status == SXML_STATUS_OK;
     return status;
 }
 
@@ -1058,7 +1054,7 @@ static bool is_of_family(sxml_byte_view name, sxml_byte_view family) {
 /* The default rule set of a family (the module comment). */
 static size_t default_rule_set(const sxml_spell_out_rules *rules, sxml_byte_view family) {
     size_t found = find_public(rules, family);
-    if (found == SXML_SPELL_OUT_SAME_RULE_SET && view_is(family, "spellout-cardinal")) {
+    if (found == SXML_SPELL_OUT_SAME_RULE_SET && sxml_byte_view_equals(family, SXML_BYTE_VIEW_FROM_LITERAL("spellout-cardinal"))) {
         found = find_public(rules, SXML_BYTE_VIEW_FROM_LITERAL("spellout-numbering"));
     }
     for (size_t set_index = 0; found == SXML_SPELL_OUT_SAME_RULE_SET && set_index < rules->rule_set_count;
@@ -1125,13 +1121,13 @@ typedef struct candidate_run {
 } candidate_run;
 
 static sxml_status run_candidate(candidate_run candidate, sxml_format_text *scratch,
-                                 bool *is_written) {
+                                 sxml_number_words_outcome *written) {
     scratch->byte_count = 0;
     return run_rules((rules_run){.rules = candidate.rules,
                                  .rule_set_index = candidate.rule_set_index,
                                  .value = candidate.value,
                                  .is_suffix_only = candidate.is_suffix_only},
-                     scratch, is_written);
+                     scratch, written);
 }
 
 static sxml_status append_spell_out_words(const void *state,
@@ -1177,7 +1173,7 @@ static sxml_status append_spell_out_words(const void *state,
     }
     sxml_format_text scratch = {.allocator = request->text->allocator};
     sxml_status status = SXML_STATUS_OK;
-    bool is_written = false;
+    sxml_number_words_outcome written = {.is_written = false};
     if (chosen == SXML_SPELL_OUT_SAME_RULE_SET && ending.byte_count > 0) {
         /* The first rule set of the family, the default first, whose
            words end with the ending. */
@@ -1197,8 +1193,8 @@ static sxml_status append_spell_out_words(const void *state,
                                                    .rule_set_index = set_index,
                                                    .value = value,
                                                    .is_suffix_only = is_digits},
-                                   &scratch, &is_written);
-            if (status == SXML_STATUS_OK && is_written &&
+                                   &scratch, &written);
+            if (status == SXML_STATUS_OK && written.is_written &&
                 ends_with(sxml_format_text_view(&scratch), ending)) {
                 chosen = set_index;
             }
@@ -1219,8 +1215,8 @@ static sxml_status append_spell_out_words(const void *state,
                                                .rule_set_index = chosen,
                                                .value = value,
                                                .is_suffix_only = is_digits},
-                               &scratch, &is_written);
-        if (status == SXML_STATUS_OK && is_written) {
+                               &scratch, &written);
+        if (status == SXML_STATUS_OK && written.is_written) {
             status = append_cased((cased_words){.words = sxml_format_text_view(&scratch),
                                                 .numbering_kind = request->numbering_kind},
                                   request->text);

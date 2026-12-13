@@ -12,6 +12,8 @@
 #include "sxml/status.h"
 #include "sxml/xdm.h"
 
+#include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #define TEXT(value) ((sxml_byte_view)SXML_BYTE_VIEW_INITIALIZER(value))
@@ -35,24 +37,52 @@ typedef struct bench_configuration {
 } bench_configuration;
 
 /* Creates run's allocator, processor and output buffer; exits on failure. */
-void bench_create(bench *run, bench_configuration configuration);
+void sxml_bench_create(bench *run, bench_configuration configuration);
 
 /* Destroys them; returns the allocations still live. */
-uint64_t bench_destroy(bench *run);
+uint64_t sxml_bench_destroy(bench *run);
 
 /* Prints description and run's last error (run may be NULL), and exits. */
-_Noreturn void bench_fail(const bench *run, const char *description);
+_Noreturn void sxml_bench_fail(const bench *run, const char *description);
 
-/* Exits through bench_fail unless status is SXML_STATUS_OK. */
-void bench_check(const bench *run, sxml_status status, const char *description);
+/* Exits through sxml_bench_fail unless status is SXML_STATUS_OK. */
+void sxml_bench_check(const bench *run, sxml_status status, const char *description);
 
 /* The name local_name (no namespace) in run's name pool. */
-sxml_name_identifier bench_name(bench *run, sxml_byte_view local_name);
+sxml_name_identifier sxml_bench_name(bench *run, sxml_byte_view local_name);
 
 /* An xs:string item holding text, owned; exits on failure. */
-sxml_sequence bench_string(bench *run, sxml_byte_view text);
+sxml_sequence sxml_bench_string(bench *run, sxml_byte_view text);
 
 /* Serializes value with parameters into run's output buffer and returns
    its bytes, valid until the next serialization; exits on failure. */
-sxml_byte_view bench_serialize(bench *run, sxml_sequence value,
-                               sxml_serialization_parameters parameters);
+sxml_byte_view sxml_bench_serialize(bench *run, sxml_sequence value,
+                                    sxml_serialization_parameters parameters);
+
+/* byte_count bytes from allocator, aligned for any object; exits on
+   failure. Release them with sxml_allocator_release on allocator. */
+void *sxml_bench_allocate(sxml_allocator allocator, size_t byte_count);
+
+/* A graph control workload over an adjacency array: the workload name
+   that picks the control, the measured repeats, and the checksum each
+   must give. */
+typedef struct bench_graph_workload {
+    sxml_sequence edges;
+    const char *mode;
+    unsigned repeats;
+    uint64_t expected_checksum;
+} bench_graph_workload;
+
+/* Measures the graph control workload with host's processor. */
+void sxml_bench_measure_graph_control(bench *host, const bench_graph_workload *workload);
+
+/* An XML control workload over a document: whether the audit reads
+   attribute values as text, and the measured repeats. */
+typedef struct bench_xml_workload {
+    sxml_sequence document;
+    bool uses_attribute_text;
+    unsigned repeats;
+} bench_xml_workload;
+
+/* Measures the XML control workload with host's processor. */
+void sxml_bench_measure_xml_control(bench *host, const bench_xml_workload *workload);

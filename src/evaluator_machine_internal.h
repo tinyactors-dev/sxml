@@ -317,15 +317,15 @@ sxml_evaluator_part_step_function sxml_evaluator_find_kind_handler(
 sxml_evaluator_task *sxml_evaluator_machine_top(
     sxml_dynamic_context *dynamic_context);
 
-/* Pushes a bytecode task starting at pc of the top task's function, in
+/* Pushes a bytecode task starting at program_counter of the top task's function, in
    its frame. Returns the allocator's failures. */
 SXML_NODISCARD sxml_status sxml_evaluator_machine_push_bytecode(
-    sxml_dynamic_context *dynamic_context, uint32_t pc);
+    sxml_dynamic_context *dynamic_context, uint32_t program_counter);
 
 /* As sxml_evaluator_machine_push_bytecode, as a delivering task: the
    top task must be a receiving task or a delivering one. */
 SXML_NODISCARD sxml_status sxml_evaluator_machine_push_bytecode_content(
-    sxml_dynamic_context *dynamic_context, uint32_t pc);
+    sxml_dynamic_context *dynamic_context, uint32_t program_counter);
 
 /* The part state of the receiving task the top task delivers into, or
    NULL when the top task is not a delivering task. */
@@ -396,12 +396,18 @@ typedef struct sxml_predicate_value {
     uint64_t position;
 } sxml_predicate_value;
 
-/* Writes to *selects whether the value of a predicate selects the item at
-   position (XPath 4.0, 4.4.1): a numeric value by equality with the
+typedef struct sxml_predicate_outcome {
+    bool selects;
+} sxml_predicate_outcome;
+
+/* Writes to selection->selects whether the value of a predicate selects the
+   item at position (XPath 4.0, 4.4.1): a numeric value by equality with the
    position, anything else by its effective boolean value. Raises FORG0006
-   as a FILTER does. For STREAM (src/evaluator_stream.c). */
+   as a FILTER does; *selection is untouched on failure. For STREAM
+   (src/evaluator_stream.c). */
 SXML_NODISCARD sxml_status sxml_evaluator_machine_test_predicate(
-    sxml_dynamic_context *dynamic_context, const sxml_predicate_value *predicate, bool *selects);
+    sxml_dynamic_context *dynamic_context, const sxml_predicate_value *predicate,
+    sxml_predicate_outcome *selection);
 
 /* ------------------------------------------------------ Filter indexes */
 

@@ -920,28 +920,61 @@ typedef struct sxml_numeric_key_sort_request {
     uint64_t descending_columns;
 } sxml_numeric_key_sort_request;
 
+typedef struct sxml_numeric_key_sort_outcome {
+    /* False when a column is unsupported: sort the indices another way. */
+    bool is_sorted;
+} sxml_numeric_key_sort_outcome;
+
 /* Attempts a stable lexicographic sort of singleton numeric keys on
    indices initialized to 0..item_count-1. A column may contain inline
    integers, binary floating-point items, or decimals with exact keys.
    Unsupported columns leave indices in their original order. */
 SXML_NODISCARD sxml_status sxml_evaluator_sort_numeric_keys(
-    sxml_dynamic_context *context, const sxml_numeric_key_sort_request *request, bool *handled);
+    sxml_dynamic_context *context, const sxml_numeric_key_sort_request *request,
+    sxml_numeric_key_sort_outcome *outcome);
+
+/* The result of a fast path that may decline: when it handles the work it
+   writes *sequence and sets is_handled; otherwise is_handled stays false
+   and the caller takes the general path. */
+typedef struct sxml_fast_path_result {
+    sxml_sequence *sequence;
+    bool is_handled;
+} sxml_fast_path_result;
 
 /* One axis step (src/evaluator_path.c). */
 struct sxml_arena_attribute_matches;
 struct sxml_arena_attribute_lookup;
 
+/* The child elements of scan's parent whose attribute equals one of the
+   probe strings. */
+typedef struct sxml_attribute_string_match {
+    const struct sxml_arena_attribute_lookup *scan;
+    sxml_sequence probes;
+} sxml_attribute_string_match;
+
 SXML_NODISCARD sxml_status sxml_evaluator_match_attribute_strings(
-    sxml_dynamic_context *context, const struct sxml_arena_attribute_lookup *scan,
-    sxml_sequence probes, bool *handled, sxml_sequence *result);
+    sxml_dynamic_context *context, const sxml_attribute_string_match *match,
+    sxml_fast_path_result *result);
 
 SXML_NODISCARD sxml_status sxml_evaluator_read_index_matches(
     sxml_dynamic_context *context, struct sxml_arena_attribute_matches *matches,
     sxml_sequence *result);
 
+/* A forward path from one root. */
+typedef struct sxml_forward_path_run {
+    const sxml_forward_path *path;
+    sxml_node_reference root;
+} sxml_forward_path_run;
+
+/* The path's value (owned by the caller) and the steps it cost. */
+typedef struct sxml_forward_path_outcome {
+    sxml_sequence sequence;
+    uint64_t step_count;
+} sxml_forward_path_outcome;
+
 SXML_NODISCARD sxml_status sxml_evaluator_run_forward_path(
-    sxml_dynamic_context *context, const sxml_forward_path *path,
-    sxml_node_reference root, sxml_sequence *result, uint64_t *step_count);
+    sxml_dynamic_context *context, const sxml_forward_path_run *run,
+    sxml_forward_path_outcome *outcome);
 
 struct sxml_axis_span_count_request;
 uint32_t sxml_evaluator_count_axis_span(const struct sxml_axis_span_count_request *request,

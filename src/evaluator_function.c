@@ -3259,10 +3259,13 @@ bool sxml_evaluator_convert_numeric_nodes(sxml_dynamic_context *context,
     int64_t *integers = NULL;
     sxml_packed_double_output doubles;
     if (is_integer) {
-        if (sxml_sequence_allocate_packed_integers(context->item_heap, nodes.count, &packed, &integers) !=
+        sxml_packed_integer_output allocated;
+        if (sxml_sequence_allocate_packed_integers(context->item_heap, nodes.count, &allocated) !=
             SXML_STATUS_OK) {
             return false;
         }
+        packed = allocated.sequence;
+        integers = allocated.values;
     } else {
         if (sxml_sequence_allocate_packed_doubles(context->item_heap, nodes.count, &doubles) != SXML_STATUS_OK) {
             return false;

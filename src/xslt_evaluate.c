@@ -104,7 +104,7 @@ typedef enum evaluate_argument {
 
 /* The xs:boolean argument at argument_index. */
 static sxml_status read_flag(const sxml_function_call *call, evaluate_argument argument_index,
-                             bool *flag) {
+                             sxml_boolean_result *flag) {
     sxml_optional_item item = {.has_item = false};
     sxml_status status = sxml_function_library_read_optional_item(call, argument_index, &item);
     sxml_atomic_datum datum;
@@ -112,7 +112,7 @@ static sxml_status read_flag(const sxml_function_call *call, evaluate_argument a
     if (status == SXML_STATUS_OK && item.has_item) {
         status = sxml_atomic_item_get_datum(item.item, &datum);
     }
-    *flag = status == SXML_STATUS_OK && item.has_item &&
+    flag->is_true = status == SXML_STATUS_OK && item.has_item &&
             datum.datum_kind == SXML_DATUM_KIND_BOOLEAN && datum.datum_details.boolean;
     return status;
 }
@@ -120,11 +120,11 @@ static sxml_status read_flag(const sxml_function_call *call, evaluate_argument a
 /* The effective value of a boolean attribute given as its string (3.3:
    yes, true or 1; no, false or 0; whitespace trimmed); "" is no. */
 static sxml_status read_boolean_word(const sxml_function_call *call,
-                                     evaluate_argument argument_index, bool *is_yes) {
+                                     evaluate_argument argument_index, sxml_boolean_result *value) {
     sxml_string text = {.utf8 = {.bytes = NULL, .byte_count = 0}};
     const sxml_status status =
         sxml_function_library_read_string_argument(call, argument_index, &text);
-    *is_yes = false;
+    value->is_true = false;
     if (status != SXML_STATUS_OK || text.utf8.byte_count == 0) {
         return status;
     }
@@ -132,7 +132,7 @@ static sxml_status read_boolean_word(const sxml_function_call *call,
     if (!answer.is_valid) {
         return sxml_function_library_report(call, &boolean_error);
     }
-    *is_yes = answer.is_yes;
+    value->is_true = answer.is_yes;
     return SXML_STATUS_OK;
 }
 
@@ -276,13 +276,13 @@ static sxml_status collect_parameters(evaluate_build *build) {
     const sxml_function_call *call = build->call;
     map_argument static_parameters = {.is_map = false};
     map_argument dynamic_parameters = {.is_map = false};
-    bool has_with_params = false;
+    sxml_boolean_result has_with_params = {.is_true = false};
     sxml_status status =
         read_map_argument(call, SXML_EVALUATE_ARGUMENT_PARAMETERS, &static_parameters);
     if (status == SXML_STATUS_OK) {
         status = read_flag(call, SXML_EVALUATE_ARGUMENT_HAS_WITH_PARAMS, &has_with_params);
     }
-    if (status == SXML_STATUS_OK && has_with_params) {
+    if (status == SXML_STATUS_OK && has_with_params.is_true) {
         status = read_map_argument(call, SXML_EVALUATE_ARGUMENT_WITH_PARAMS, &dynamic_parameters);
         if (status == SXML_STATUS_OK && !dynamic_parameters.is_map) {
             status = sxml_function_library_report(call, &with_params_error);
@@ -355,12 +355,12 @@ static bool is_usable_binding(const evaluate_build *build, sxml_namespace_bindin
    the namespace-context node, or the instruction's own. */
 static sxml_status collect_namespaces(evaluate_build *build) {
     const sxml_function_call *call = build->call;
-    bool has_namespace_context = false;
+    sxml_boolean_result has_namespace_context = {.is_true = false};
     sxml_status status =
         read_flag(call, SXML_EVALUATE_ARGUMENT_HAS_NAMESPACE_CONTEXT, &has_namespace_context);
     sxml_namespace_binding_view bindings =
         sxml_dynamic_context_get_static_namespaces(call->dynamic_context);
-    if (status == SXML_STATUS_OK && has_namespace_context) {
+    if (status == SXML_STATUS_OK && has_namespace_context.is_true) {
         const sxml_sequence value = call->arguments.sequences[SXML_EVALUATE_ARGUMENT_NAMESPACE_CONTEXT];
         uint64_t item_count = 0;
         sxml_item item = {.representation = 0};
@@ -530,8 +530,8 @@ static sxml_status compile_target(evaluate_build *build, evaluate_state *state) 
         return sxml_function_library_report(call, &no_processor_error);
     }
     sxml_string xpath = {.utf8 = {.bytes = NULL, .byte_count = 0}};
-    bool is_schema_aware = false;
-    bool is_trusted = false;
+    sxml_boolean_result is_schema_aware = {.is_true = false};
+    sxml_boolean_result is_trusted = {.is_true = false};
     sxml_status status =
         sxml_function_library_read_string_argument(call, SXML_EVALUATE_ARGUMENT_XPATH, &xpath);
     if (status == SXML_STATUS_OK) {
@@ -595,7 +595,7 @@ static sxml_status compile_target(evaluate_build *build, evaluate_state *state) 
         &function_table.current_name);
     static_context.function_table = (sxml_function_table){
         .state = &function_table, .operations = &evaluate_function_table_operations};
-    if (!is_schema_aware) {
+    if (!is_schema_aware.is_true) {
         static_context.unit_static_context.in_scope_schemas =
             (sxml_schema_view){.schemas = NULL, .schema_count = 0};
     }
@@ -618,7 +618,7 @@ static sxml_status compile_target(evaluate_build *build, evaluate_state *state) 
         return SXML_STATUS_DYNAMIC_ERROR;
     }
     if (status == SXML_STATUS_OK &&
-        (!is_trusted || sxml_dynamic_context_check_trust(call->dynamic_context, NULL) !=
+        (!is_trusted.is_true || sxml_dynamic_context_check_trust(call->dynamic_context, NULL) !=
                             SXML_STATUS_OK)) {
         /* 10.5.1: trusted="no", the default, gives the target expression no
            access to external resources; an untrusted caller's is untrusted
@@ -686,13 +686,13 @@ static sxml_status start_evaluation(const sxml_native_step_request *request,
        size 1; without it, or when it is empty, there is no context. More
        than one item is XTTE3210, as in XSLT 3.0 (the 4.0 draft makes it the
        context value; D196). */
-    bool has_context = false;
+    sxml_boolean_result has_context = {.is_true = false};
     uint64_t item_count = 0;
     if (status == SXML_STATUS_OK) {
         status = read_flag(call, SXML_EVALUATE_ARGUMENT_HAS_CONTEXT, &has_context);
     }
     const sxml_sequence context = call->arguments.sequences[SXML_EVALUATE_ARGUMENT_CONTEXT];
-    if (status == SXML_STATUS_OK && has_context) {
+    if (status == SXML_STATUS_OK && has_context.is_true) {
         status = sxml_sequence_count(context, call->error_record, &item_count);
     }
     if (status != SXML_STATUS_OK) {

@@ -1,4 +1,5 @@
-#define _POSIX_C_SOURCE 200809L
+/* POSIX fixes the name of its feature-test macro. */
+#define _POSIX_C_SOURCE 200809L /* NOLINT(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp,readability-identifier-naming) */
 #include "native.h"
 
 #include <fcntl.h>
@@ -27,22 +28,26 @@ static sxml_status allocate(void *state, sxml_allocation_request request, void *
     if (size < 0 || (size_t)size >= sizeof path) {
         return SXML_STATUS_OUT_OF_MEMORY;
     }
-    mapped_allocation *entry = malloc(sizeof(*entry));
-    if (entry == NULL) {
+    void *entry_memory = NULL;
+    if (sxml_allocator_allocate(sxml_default_allocator(),
+                                (sxml_allocation_request){.byte_count = sizeof(mapped_allocation),
+                                                          .alignment = _Alignof(mapped_allocation)},
+                                &entry_memory) != SXML_STATUS_OK) {
         return SXML_STATUS_OUT_OF_MEMORY;
     }
-    const int fd = mkstemp(path);
-    if (fd < 0) {
-        free(entry);
+    mapped_allocation *entry = entry_memory;
+    const int descriptor = mkstemp(path);
+    if (descriptor < 0) {
+        sxml_allocator_release(sxml_default_allocator(), entry);
         return SXML_STATUS_OUT_OF_MEMORY;
     }
     void *mapping = MAP_FAILED;
-    if (unlink(path) == 0 && posix_fallocate(fd, 0, (off_t)request.byte_count) == 0) {
-        mapping = mmap(NULL, request.byte_count, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (unlink(path) == 0 && posix_fallocate(descriptor, 0, (off_t)request.byte_count) == 0) {
+        mapping = mmap(NULL, request.byte_count, PROT_READ | PROT_WRITE, MAP_SHARED, descriptor, 0);
     }
-    (void)close(fd);
+    (void)close(descriptor);
     if (mapping == MAP_FAILED) {
-        free(entry);
+        sxml_allocator_release(sxml_default_allocator(), entry);
         return SXML_STATUS_OUT_OF_MEMORY;
     }
     *entry = (mapped_allocation){.bytes = mapping, .byte_count = request.byte_count,
@@ -70,7 +75,7 @@ static void release(void *state, void *memory) {
     *link = entry->next;
     (void)munmap(entry->bytes, entry->byte_count);
     store->byte_count -= entry->byte_count;
-    free(entry);
+    sxml_allocator_release(sxml_default_allocator(), entry);
 }
 
 sxml_allocator native_document_allocator(native_document_store *store) {

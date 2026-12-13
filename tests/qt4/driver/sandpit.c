@@ -127,11 +127,14 @@ typedef struct sxml_qt4_path_join {
 static bool sxml_qt4_join(sxml_qt4_path_join join, sxml_qt4_path_buffer *path) {
     const bool needs_separator = join.first.byte_count > 0 && join.second.byte_count > 0 &&
                                  join.first.bytes[join.first.byte_count - 1] != '/';
-    const size_t byte_count =
-        join.first.byte_count + (needs_separator ? 1U : 0U) + join.second.byte_count;
-    if (byte_count >= SXML_QT4_SANDPIT_PATH_CAPACITY) {
+    const size_t separator_count = needs_separator ? 1U : 0U;
+    /* Each part is checked on its own, so no sum can wrap. */
+    if (join.first.byte_count >= SXML_QT4_SANDPIT_PATH_CAPACITY ||
+        join.second.byte_count >=
+            SXML_QT4_SANDPIT_PATH_CAPACITY - join.first.byte_count - separator_count) {
         return false;
     }
+    const size_t byte_count = join.first.byte_count + separator_count + join.second.byte_count;
     size_t written = 0;
     if (join.first.byte_count > 0 && join.first.bytes != NULL) {
         memmove(path->bytes, join.first.bytes, join.first.byte_count);

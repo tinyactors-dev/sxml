@@ -419,17 +419,18 @@ static bool sxml_xquery_is_whitespace(uint8_t byte) {
     return byte == 0x20U || byte == 0x09U || byte == 0x0DU || byte == 0x0AU;
 }
 
-/* XML 1.0 [2] Char: what a character reference may produce (XQST0090);
-   with XML 1.1 query text, XML 1.1 [2] Char, which adds the C0 controls
-   but U+0000 (D275). */
-static bool sxml_xquery_is_xml_character(uint32_t codepoint, bool reads_xml_1_1) {
-    if (reads_xml_1_1 && codepoint >= 0x01U && codepoint < 0x20U) {
-        return true;
-    }
+/* XML 1.0 [2] Char: what a character reference may produce (XQST0090). */
+static bool sxml_xquery_is_xml_1_0_character(uint32_t codepoint) {
     return codepoint == 0x09U || codepoint == 0x0AU || codepoint == 0x0DU ||
            (codepoint >= 0x20U && codepoint <= 0xD7FFU) ||
            (codepoint >= 0xE000U && codepoint <= 0xFFFDU) ||
            (codepoint >= 0x10000U && codepoint <= 0x10FFFFU);
+}
+
+/* With XML 1.1 query text, XML 1.1 [2] Char, which adds the C0 controls
+   but U+0000 (D275). */
+static bool sxml_xquery_is_xml_1_1_character(uint32_t codepoint) {
+    return (codepoint >= 0x01U && codepoint < 0x20U) || sxml_xquery_is_xml_1_0_character(codepoint);
 }
 
 /* The text of an AST node's source span, borrowed from the expression. */
@@ -796,8 +797,9 @@ sxml_xquery_replace_reference(sxml_xquery_decoder *decoder,
                                     sxml_xquery_syntax_error_description},
             error_offset);
     }
-    if (!sxml_xquery_is_xml_character(reference.codepoint,
-                                      sxml_ast_front_end_reads_xml_1_1(site.front_end))) {
+    if (!(sxml_ast_front_end_reads_xml_1_1(site.front_end)
+              ? sxml_xquery_is_xml_1_1_character(reference.codepoint)
+              : sxml_xquery_is_xml_1_0_character(reference.codepoint))) {
         return sxml_xquery_raise_at(
             site.front_end,
             (sxml_xquery_error){.code = sxml_xquery_reference_code,

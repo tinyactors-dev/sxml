@@ -2086,7 +2086,12 @@ typedef struct round_turn {
     size_t module_index;
 } round_turn;
 
-static sxml_status take_round_turn(round_turn turn, bool *found_more) {
+/* Whether a turn of the round found more to do. */
+typedef struct round_turn_outcome {
+    bool found_more;
+} round_turn_outcome;
+
+static sxml_status take_round_turn(round_turn turn, round_turn_outcome *outcome) {
     const sxml_xpath_static_context *host = turn.reading->request->static_context;
     const sxml_xquery_module_set *set = turn.reading->set;
     sxml_xpath_named_item_type_view seeds = {.named_item_types = NULL, .named_item_type_count = 0};
@@ -2146,7 +2151,7 @@ static sxml_status take_round_turn(round_turn turn, bool *found_more) {
             }
             turn.round->found[turn.module_index] = types;
             turn.round->found_counts[turn.module_index] = public_count;
-            *found_more = true;
+            outcome->found_more = true;
         }
     }
     if (read.ast != NULL) {
@@ -2175,16 +2180,16 @@ static sxml_status run_item_type_round(const context_reading *reading, item_type
     }
     /* Each pass finds at least one more type or ends: bounded by their
        number. */
-    bool found_more = true;
-    while (status == SXML_STATUS_OK && found_more) {
-        found_more = false;
+    round_turn_outcome outcome = {.found_more = true};
+    while (status == SXML_STATUS_OK && outcome.found_more) {
+        outcome.found_more = false;
         for (size_t order_index = 0; status == SXML_STATUS_OK && order_index < set->module_count;
              order_index += 1) {
             status = take_round_turn(
                 (round_turn){.reading = reading,
                              .round = round,
                              .module_index = set->reading_order[order_index]},
-                &found_more);
+                &outcome);
         }
     }
     return status;
@@ -2297,7 +2302,7 @@ static sxml_status read_module_contexts(const context_reading *reading,
 }
 
 /* The XQuery Update Facility's rules on updating expressions in every
-   module (src/xquery_update_internal.h, D187); *body_is_updating for the
+   module (src/xquery_update_internal.h, D187); outcome->body_is_updating for the
    main module's body. */
 typedef struct update_rules_check {
     const sxml_xquery_lowering_request *request;
@@ -2321,17 +2326,17 @@ static sxml_status check_full_text_rules(update_rules_check check) {
     return status;
 }
 
-static sxml_status check_update_rules(update_rules_check check, bool *body_is_updating) {
+static sxml_status check_update_rules(update_rules_check check, sxml_xquery_update_rules_outcome *outcome) {
     sxml_status status = SXML_STATUS_OK;
     for (size_t module_index = 0; status == SXML_STATUS_OK && module_index < check.module_count;
          module_index += 1) {
-        bool is_updating = false;
+        sxml_xquery_update_rules_outcome rules = {.body_is_updating = false};
         status = sxml_xquery_check_update_rules(
             &(sxml_xquery_update_rules_request){.context = &check.contexts->contexts[module_index],
                                                 .error_record = check.request->error_record},
-            &is_updating);
+            &rules);
         if (module_index == 0) {
-            *body_is_updating = is_updating;
+            outcome->body_is_updating = rules.body_is_updating;
         }
     }
     return status;
@@ -2382,7 +2387,7 @@ sxml_status sxml_xquery_lower(const sxml_xquery_lowering_request *request, sxml_
         status = read_module_contexts(
             &(context_reading){.request = request, .set = &set, .unit = new_unit}, &contexts);
     }
-    bool body_is_updating = false;
+    sxml_xquery_update_rules_outcome rules = {.body_is_updating = false};
     if (status == SXML_STATUS_OK) {
         status = check_full_text_rules((update_rules_check){
             .request = request, .contexts = &contexts, .module_count = set.module_count});
@@ -2391,7 +2396,7 @@ sxml_status sxml_xquery_lower(const sxml_xquery_lowering_request *request, sxml_
         status = check_update_rules(
             (update_rules_check){
                 .request = request, .contexts = &contexts, .module_count = set.module_count},
-            &body_is_updating);
+            &rules);
     }
     if (status == SXML_STATUS_OK) {
         status = run_lowering(&(lowering_run){.request = request,
@@ -2400,7 +2405,7 @@ sxml_status sxml_xquery_lower(const sxml_xquery_lowering_request *request, sxml_
                                               .body = body},
                               new_unit);
     }
-    if (status == SXML_STATUS_OK && body_is_updating) {
+    if (status == SXML_STATUS_OK && rules.body_is_updating) {
         /* An updating query (D187): its value is a pending update list. */
         status = sxml_xquery_mark_updating_function(&(sxml_xquery_updating_mark){
             .unit = new_unit, .function_index = {.value = 1}});

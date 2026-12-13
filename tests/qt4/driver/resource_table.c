@@ -271,13 +271,22 @@ static sxml_byte_view sxml_qt4_last_segment(sxml_byte_view reference) {
    with as a list (the suite has two). */
 #define SXML_QT4_LISTED_MODULE_LIMIT 8
 
+typedef struct sxml_qt4_module_listing {
+    /* The resource that receives the list. */
+    sxml_resource *resource;
+    /* True when the resource was filled with the list. */
+    bool is_listed;
+} sxml_qt4_module_listing;
+
 /* XQUERY_MODULE without a hint, when the test case has several modules of
    the namespace: their file URIs, as a SEQUENCE of xs:anyURI items
    (include/sxml/processor.h), which sxml asks for one by one; false in
-   *is_listed when there are fewer than two. */
+   listing->is_listed when there are fewer than two. */
 static sxml_status
 sxml_qt4_list_modules(const sxml_qt4_table_request *table_request,
-                      sxml_resource *resource, bool *is_listed) {
+                      sxml_qt4_module_listing *listing) {
+    sxml_resource *resource = listing->resource;
+    bool *is_listed = &listing->is_listed;
     const sxml_resource_request *request = table_request->request;
     const sxml_qt4_served_module_view modules =
         table_request->table->served_modules;
@@ -356,10 +365,11 @@ sxml_qt4_serve_module(const sxml_qt4_table_request *table_request,
         table_request->table->served_modules;
     const sxml_byte_view hint = request->uri_reference;
     if (hint.byte_count == 0) {
-        bool is_listed = false;
+        sxml_qt4_module_listing listing = {.resource = resource,
+                                           .is_listed = false};
         const sxml_status status =
-            sxml_qt4_list_modules(table_request, resource, &is_listed);
-        if (status != SXML_STATUS_OK || is_listed) {
+            sxml_qt4_list_modules(table_request, &listing);
+        if (status != SXML_STATUS_OK || listing.is_listed) {
             return status;
         }
     }

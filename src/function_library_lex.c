@@ -1128,7 +1128,7 @@ static sxml_status lex_kind_cache_build(const sxml_compiled_lexer *lexer,
          mode_index += 1U) {
         cache->mode_offsets[mode_index] = cursor;
         const sxml_lex_compiled_mode *mode = &lexer->modes[mode_index];
-        for (size_t rule_index = 0; rule_index < mode->rule_count;
+        for (size_t rule_index = 0; rule_index < mode->rule_count && cursor < total_rules;
              rule_index += 1U) {
             const sxml_lex_compiled_rule *rule = &mode->rules[rule_index];
             status = lex_make_string_item(
@@ -1537,9 +1537,9 @@ static sxml_status lex_execute_next(const sxml_function_call *call,
 /* ------------------------------------------- scan-until implementation */
 
 typedef enum lex_trigger_kind {
-    LEX_TRIGGER_NONE = 0,
-    LEX_TRIGGER_ALWAYS,
-    LEX_TRIGGER_MAP,
+    SXML_LEX_TRIGGER_NONE = 0,
+    SXML_LEX_TRIGGER_ALWAYS,
+    SXML_LEX_TRIGGER_MAP,
 } lex_trigger_kind;
 
 typedef struct lex_rule_trigger {
@@ -1599,10 +1599,10 @@ static sxml_status lex_trigger_table_build(const sxml_function_call *call,
          mode_index += 1U) {
         table->mode_offsets[mode_index] = cursor;
         const sxml_lex_compiled_mode *mode = &lexer->modes[mode_index];
-        for (size_t rule_index = 0; rule_index < mode->rule_count;
+        for (size_t rule_index = 0; rule_index < mode->rule_count && cursor < total_rules;
              rule_index += 1U) {
             const sxml_lex_compiled_rule *rule = &mode->rules[rule_index];
-            table->entries[cursor] = (lex_rule_trigger){.kind = LEX_TRIGGER_NONE};
+            table->entries[cursor] = (lex_rule_trigger){.kind = SXML_LEX_TRIGGER_NONE};
             sxml_item key_item = {0};
             status = lex_make_string_item(
                 call->item_heap,
@@ -1638,11 +1638,11 @@ static sxml_status lex_trigger_table_build(const sxml_function_call *call,
                 lex_boolean_value boolean_flag = {0};
                 if (lex_item_as_boolean(value_item.item, &boolean_flag)) {
                     if (boolean_flag.flag) {
-                        table->entries[cursor].kind = LEX_TRIGGER_ALWAYS;
+                        table->entries[cursor].kind = SXML_LEX_TRIGGER_ALWAYS;
                     }
                 } else if (sxml_item_get_kind(value_item.item) ==
                            SXML_ITEM_KIND_MAP) {
-                    table->entries[cursor].kind = LEX_TRIGGER_MAP;
+                    table->entries[cursor].kind = SXML_LEX_TRIGGER_MAP;
                     table->entries[cursor].value_map = value_item.item;
                 } else {
                     return lex_report_error(
@@ -1774,9 +1774,9 @@ static sxml_status lex_execute_scan_until(const sxml_function_call *call,
             triggers.entries[triggers.mode_offsets[token.mode_index] +
                              token.rule_index];
         bool is_triggered = false;
-        if (rule_trigger.kind == LEX_TRIGGER_ALWAYS) {
+        if (rule_trigger.kind == SXML_LEX_TRIGGER_ALWAYS) {
             is_triggered = true;
-        } else if (rule_trigger.kind == LEX_TRIGGER_MAP) {
+        } else if (rule_trigger.kind == SXML_LEX_TRIGGER_MAP) {
             const sxml_byte_view probe_bytes =
                 rule->has_emit
                     ? (sxml_byte_view){.bytes = rule->emit_bytes,

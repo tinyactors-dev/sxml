@@ -2,6 +2,7 @@
 
 #include "ir_internal.h"
 #include "text_form_internal.h"
+#include "xdm_internal.h"
 
 enum {
     SXML_SCALAR_MAX_SLOTS = 24,
@@ -84,10 +85,12 @@ bool sxml_scalar_select_range(const sxml_scalar_plan *plan,
                               const sxml_scalar_range_request *request,
                               sxml_scalar_range_selection *selection);
 
-/* Returns the affine numerator of an integer projection and its optional modulus. */
+/* Writes an integer projection over the request's count inputs as an
+   affine numerator with its optional modulus. On false, projection is
+   untouched. */
 bool sxml_scalar_project_range(const sxml_scalar_plan *plan,
                                const sxml_scalar_range_request *request,
-                               int64_t *first, int64_t *step, int64_t *modulus);
+                               sxml_integer_formula *projection);
 
 /* One bit per straight-line arithmetic instruction whose operands and
    result are safe for the machine operation throughout the input range. */
@@ -108,12 +111,23 @@ typedef enum sxml_scalar_loop_operation {
     SXML_SCALAR_LOOP_EVERY,
 } sxml_scalar_loop_operation;
 
+typedef struct sxml_dynamic_context sxml_dynamic_context;
+
+/* Borrows an already evaluated atom without forcing deferred values. */
+typedef bool (*sxml_scalar_capture_reader)(sxml_dynamic_context *context, sxml_ir_atom source,
+                                          sxml_sequence *value);
+
 typedef struct sxml_scalar_loop_request {
+    /* The function whose IR holds the body. */
+    const sxml_ir_function *owner;
     sxml_scalar_loop_operation operation;
     sxml_sequence input;
     sxml_ir_focus focus;
     sxml_ir_expression_index body;
     bool maps_doubles;
+    /* Reads the values the body captures when the loop runs; compiling a
+       loop ignores it. */
+    sxml_scalar_capture_reader read_capture;
 } sxml_scalar_loop_request;
 
 typedef struct sxml_scalar_loop_capture {
@@ -126,22 +140,22 @@ typedef struct sxml_scalar_loop_captures {
     uint8_t count;
 } sxml_scalar_loop_captures;
 
+/* A compiled loop body: its plan, owned and released through the
+   allocator that compiled it (NULL when the body has no scalar plan),
+   and the values it captures. */
+typedef struct sxml_scalar_loop_plan {
+    sxml_scalar_plan *plan;
+    sxml_scalar_loop_captures captures;
+} sxml_scalar_loop_plan;
+
 SXML_NODISCARD sxml_status sxml_compile_scalar_loop(sxml_allocator allocator,
-                                                    const sxml_ir_function *owner,
                                                     const sxml_scalar_loop_request *loop,
-                                                    sxml_scalar_loop_captures *captures,
-                                                    sxml_scalar_plan **plan);
-bool sxml_describe_attribute_string_projection(const sxml_ir_function *owner,
-                                                const sxml_scalar_loop_request *loop,
+                                                    sxml_scalar_loop_plan *compiled);
+bool sxml_describe_attribute_string_projection(const sxml_scalar_loop_request *loop,
                                                 sxml_name_identifier *name);
 bool sxml_write_scalar_functions(const sxml_ir_unit *unit, sxml_text_form_writer *out);
 
-typedef struct sxml_dynamic_context sxml_dynamic_context;
 void sxml_scalar_loop_cache_release(sxml_dynamic_context *context);
-
-/* Borrows an already evaluated atom without forcing deferred values. */
-typedef bool (*sxml_scalar_capture_reader)(sxml_dynamic_context *context, sxml_ir_atom source,
-                                          sxml_sequence *value);
 
 typedef struct sxml_scalar_position_request {
     const sxml_ir_function *owner;
@@ -168,30 +182,45 @@ typedef struct sxml_scalar_call {
 bool sxml_evaluate_scalar_function(sxml_dynamic_context *context, const sxml_scalar_call *call,
                                     sxml_sequence *result);
 
+/* What a scalar fast path produced: when handled, result, owned by the
+   caller. When handled is false it declined, result holds nothing to
+   release, and the caller runs the ordinary evaluator. */
+typedef struct sxml_scalar_outcome {
+    bool handled;
+    sxml_sequence result;
+} sxml_scalar_outcome;
+
 /* Tries a pure scalar callback on a stored sequence. On a miss, the
  * ordinary fold can start with the original input and accumulator. */
 bool sxml_evaluate_scalar_fold_left(const sxml_function_call *call,
                                     sxml_sequence *result);
 SXML_NODISCARD sxml_status sxml_evaluate_scalar_for_each(const sxml_function_call *call,
-                                                        bool *handled, sxml_sequence *result);
+                                                        sxml_scalar_outcome *outcome);
 SXML_NODISCARD sxml_status sxml_evaluate_scalar_filter(const sxml_function_call *call,
-                                                       bool *handled, sxml_sequence *result);
-SXML_NODISCARD sxml_status sxml_evaluate_scalar_quantifier(const sxml_function_call *call, bool every,
-                                                           bool *handled, sxml_sequence *result);
+                                                       sxml_scalar_outcome *outcome);
+/* quantifier is SXML_SCALAR_LOOP_SOME or SXML_SCALAR_LOOP_EVERY. */
+SXML_NODISCARD sxml_status sxml_evaluate_scalar_quantifier(const sxml_function_call *call,
+                                                           sxml_scalar_loop_operation quantifier,
+                                                           sxml_scalar_outcome *outcome);
 SXML_NODISCARD sxml_status sxml_evaluate_scalar_loop(
-    sxml_dynamic_context *context, const sxml_ir_function *owner, const sxml_scalar_loop_request *loop,
-    sxml_scalar_capture_reader read_capture, sxml_sequence *result, bool *handled);
+    sxml_dynamic_context *context, const sxml_scalar_loop_request *loop, sxml_scalar_outcome *outcome);
 SXML_NODISCARD sxml_status sxml_evaluate_attribute_string_projection(
-    sxml_dynamic_context *context, const sxml_ir_function *owner, const sxml_scalar_loop_request *loop,
-    sxml_sequence *result, bool *handled);
+    sxml_dynamic_context *context, const sxml_scalar_loop_request *loop, sxml_scalar_outcome *outcome);
 
 typedef struct sxml_scalar_projection {
     sxml_sequence value;
     uint64_t steps;
 } sxml_scalar_projection;
 
+/* Stored integers and the pure callback (or none, for the identity) that
+   projects them. */
+typedef struct sxml_scalar_integer_mapping {
+    sxml_sequence input;
+    sxml_sequence action;
+} sxml_scalar_integer_mapping;
+
 /* Projects stored integers with a pure callback (or the default identity).
    An empty value means no plan ran. The caller charges steps when it commits. */
 SXML_NODISCARD sxml_status sxml_try_scalar_integer_projection(
-    sxml_dynamic_context *context, sxml_sequence input, sxml_sequence action,
+    sxml_dynamic_context *context, const sxml_scalar_integer_mapping *mapping,
     sxml_scalar_projection *projection);

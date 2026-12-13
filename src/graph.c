@@ -191,6 +191,10 @@ static sxml_status graph_ensure_offset_capacity(sxml_graph *graph,
     if (status != SXML_STATUS_OK) {
         return status;
     }
+    if (memory == NULL) {
+        /* The new capacity is above the required count, so not 0. */
+        return SXML_STATUS_OUT_OF_MEMORY;
+    }
     uint32_t *new_offsets = memory;
     if (graph->offset_capacity > 0) {
         memcpy(new_offsets, graph->offsets,
@@ -223,6 +227,10 @@ static sxml_status graph_ensure_edge_capacity(sxml_graph *graph,
         &memory);
     if (status != SXML_STATUS_OK) {
         return status;
+    }
+    if (memory == NULL) {
+        /* The new capacity is above the required count, so not 0. */
+        return SXML_STATUS_OUT_OF_MEMORY;
     }
     uint32_t *new_targets = memory;
     if (graph->edge_count > 0) {
@@ -351,6 +359,10 @@ static sxml_status graph_dedup_ensure(sxml_allocator allocator,
     if (status != SXML_STATUS_OK) {
         return status;
     }
+    if (memory == NULL) {
+        /* The new capacity is above the required count, so not 0. */
+        return SXML_STATUS_OUT_OF_MEMORY;
+    }
     uint32_t *new_stamps = memory;
     if (dedup->capacity > 0) {
         memcpy(new_stamps, dedup->stamps, dedup->capacity * sizeof(uint32_t));
@@ -391,6 +403,10 @@ static sxml_status graph_append_target_item(sxml_graph *graph,
                                 graph->vertex_count);
     if (status != SXML_STATUS_OK) {
         return status;
+    }
+    if (target_vertex >= append->dedup->capacity) {
+        /* The table holds every vertex interned: not reached. */
+        return SXML_STATUS_OUT_OF_MEMORY;
     }
     if (append->dedup->stamps[target_vertex] == append->dedup->current_source) {
         return SXML_STATUS_OK;
@@ -590,6 +606,11 @@ sxml_status sxml_graph_build(const sxml_graph_build_request *request,
         return status;
     }
 
+    if (explicit_count >= (size_t)UINT32_MAX - 1U) {
+        /* More vertices than graph_intern_vertex_raw admits. */
+        sxml_graph_release(graph);
+        return SXML_STATUS_OUT_OF_MEMORY;
+    }
     status = graph_ensure_offset_capacity(graph, explicit_count + 1U);
     if (status != SXML_STATUS_OK) {
         sxml_graph_release(graph);

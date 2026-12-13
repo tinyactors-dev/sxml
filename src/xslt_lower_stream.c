@@ -382,10 +382,8 @@ static sxml_byte_view called_name(const sxml_ast *ast, sxml_ast_node_index index
     return sxml_ast_get_text(ast, sxml_ast_get_node(ast, name)->payload.name.local_name);
 }
 
-static bool is_named(sxml_byte_view local_name, const char *name) {
-    const size_t length = strlen(name);
-    return local_name.byte_count == length &&
-           (length == 0 || memcmp(local_name.bytes, name, length) == 0);
+static bool is_named(sxml_byte_view local_name, sxml_byte_view name) {
+    return sxml_byte_view_equals(local_name, name);
 }
 
 /* Some names of functions, by local name. */
@@ -401,7 +399,7 @@ static bool calls_named_function(const sxml_ast *ast, function_names names) {
         const sxml_byte_view local_name = called_name(ast, (sxml_ast_node_index){.value = index});
         for (size_t name_index = 0; local_name.byte_count > 0 && name_index < names.name_count;
              name_index += 1) {
-            if (is_named(local_name, names.names[name_index])) {
+            if (is_named(local_name, sxml_byte_view_from_c_string(names.names[name_index]))) {
                 return true;
             }
         }
@@ -431,12 +429,17 @@ typedef struct subtree_search {
     bool includes_calls;
 } subtree_search;
 
+/* Whether a subtree has a call searched for. */
+typedef struct call_search {
+    bool calls;
+} call_search;
+
 /* Whether the subtree of search has such a call. A walk with an explicit
    stack (D71). */
 static sxml_status subtree_calls(const sxml_xslt_lowering *lowering, subtree_search search,
-                                 bool *calls) {
+                                 call_search *finding) {
     const sxml_xslt_ast_node_index root = search.root;
-    *calls = false;
+    finding->calls = false;
     sxml_xpath_lowerer *lowerer = lowering->lowerer;
     size_t capacity = 64;
     void *memory = NULL;
@@ -454,21 +457,21 @@ static sxml_status subtree_calls(const sxml_xslt_lowering *lowering, subtree_sea
     size_t count = 0;
     stack[count] = root;
     count += 1;
-    while (count > 0 && !*calls) {
+    while (count > 0 && !finding->calls) {
         count -= 1;
         const sxml_xslt_ast_node_index node = stack[count];
         const sxml_xslt_ast_node *entry = node_of(lowering, node);
         const sxml_xslt_ast_expression *content = expression_of_value(lowering, entry->content);
-        *calls = (search.includes_calls && entry->kind == SXML_XSLT_AST_KIND_CALL_TEMPLATE) ||
+        finding->calls = (search.includes_calls && entry->kind == SXML_XSLT_AST_KIND_CALL_TEMPLATE) ||
                  (content != NULL && calls_named_function(content->ast, search.names));
-        for (uint32_t offset = 0; !*calls && offset < entry->attributes.attribute_count;
+        for (uint32_t offset = 0; !finding->calls && offset < entry->attributes.attribute_count;
              offset += 1) {
             const sxml_xslt_ast_attribute *attribute = sxml_xslt_ast_get_attribute(
                 lowering->ast, (sxml_xslt_ast_attribute_index){
                                    .value = entry->attributes.first_attribute_index + offset});
             const sxml_xslt_ast_expression *expression =
                 expression_of_value(lowering, attribute->value);
-            *calls = (search.includes_calls &&
+            finding->calls = (search.includes_calls &&
                       attribute->kind == SXML_XSLT_AST_ATTRIBUTE_USE_ATTRIBUTE_SETS) ||
                      (expression != NULL && calls_named_function(expression->ast, search.names));
         }
@@ -503,7 +506,7 @@ static sxml_status subtree_calls(const sxml_xslt_lowering *lowering, subtree_sea
 /* Whether the subtree of root calls a function a window cannot answer,
    a template or an attribute set. */
 static sxml_status subtree_calls_window_function(const sxml_xslt_lowering *lowering,
-                                                 sxml_xslt_ast_node_index root, bool *calls) {
+                                                 sxml_xslt_ast_node_index root, call_search *search) {
     return subtree_calls(
         lowering,
         (subtree_search){.root = root,
@@ -511,7 +514,7 @@ static sxml_status subtree_calls_window_function(const sxml_xslt_lowering *lower
                                    .name_count = sizeof(window_function_names) /
                                                  sizeof(window_function_names[0])},
                          .includes_calls = true},
-        calls);
+        search);
 }
 
 /* --------------------------------------------------------------- Sweeps */
@@ -552,11 +555,16 @@ static sxml_status sweep_of(const sxml_xslt_lowering *lowering, sweep_question q
         sweep);
 }
 
+/* Whether a construct reads nothing of the streamed node's content. */
+typedef struct motion_check {
+    bool motionless;
+} motion_check;
+
 static sxml_status is_motionless(const sxml_xslt_lowering *lowering, sweep_question question,
-                                 bool *motionless) {
+                                 motion_check *check) {
     sxml_xslt_stream_sweep sweep = SXML_XSLT_STREAM_SWEEP_UNCERTAIN;
     const sxml_status status = sweep_of(lowering, question, &sweep);
-    *motionless = status == SXML_STATUS_OK && sweep == SXML_XSLT_STREAM_SWEEP_MOTIONLESS;
+    check->motionless = status == SXML_STATUS_OK && sweep == SXML_XSLT_STREAM_SWEEP_MOTIONLESS;
     return status;
 }
 
@@ -782,9 +790,13 @@ typedef struct point_question {
     bool follows_point;
 } point_question;
 
+typedef struct eligibility_check {
+    bool is_eligible;
+} eligibility_check;
+
 static sxml_status is_eligible_point(const sxml_xslt_lowering *lowering, point_question question,
-                                     bool *is_eligible) {
-    *is_eligible = false;
+                                     eligibility_check *eligibility) {
+    eligibility->is_eligible = false;
     const sxml_xslt_ast_node_index node = question.node;
     if (node_of(lowering, node)->kind != SXML_XSLT_AST_KIND_FOR_EACH ||
         sxml_xslt_lowering_has_sort(lowering, node) ||
@@ -804,7 +816,7 @@ static sxml_status is_eligible_point(const sxml_xslt_lowering *lowering, point_q
         if (path.steps[index].predicate.value == 0) {
             continue;
         }
-        bool motionless = false;
+        motion_check check = {.motionless = false};
         const sxml_status status =
             is_motionless(lowering,
                           (sweep_question){.instruction = {0},
@@ -813,8 +825,8 @@ static sxml_status is_eligible_point(const sxml_xslt_lowering *lowering, point_q
                                            .expression_node = path.steps[index].predicate,
                                            .is_document_focus = false,
                                            .requires_grounded = false},
-                          &motionless);
-        if (status != SXML_STATUS_OK || !motionless) {
+                          &check);
+        if (status != SXML_STATUS_OK || !check.motionless) {
             return status;
         }
     }
@@ -834,24 +846,24 @@ static sxml_status is_eligible_point(const sxml_xslt_lowering *lowering, point_q
         (body != SXML_XSLT_STREAM_SWEEP_MOTIONLESS && body != SXML_XSLT_STREAM_SWEEP_CONSUMING)) {
         return status;
     }
-    bool calls = false;
-    status = subtree_calls_window_function(lowering, node, &calls);
+    call_search search = {.calls = false};
+    status = subtree_calls_window_function(lowering, node, &search);
     /* fn:last is free-ranging (19.8.9.14); fn:path and fn:has-children
        read siblings and children a window may lack. */
-    *is_eligible = status == SXML_STATUS_OK && !calls;
+    eligibility->is_eligible = status == SXML_STATUS_OK && !search.calls;
     return status;
 }
 
 /* Whether one instruction of a streamed body reads nothing of the
    streamed node's content. */
 static sxml_status is_motionless_instruction(const sxml_xslt_lowering *lowering,
-                                             point_question question, bool *motionless) {
+                                             point_question question, motion_check *check) {
     const sxml_xslt_ast_node *entry = node_of(lowering, question.node);
-    *motionless = false;
+    check->motionless = false;
     if (entry->kind == SXML_XSLT_AST_KIND_TEXT_NODE) {
         const sxml_xslt_ast_expression *text = expression_of_value(lowering, entry->content);
         if (text == NULL) {
-            *motionless = true;
+            check->motionless = true;
             return SXML_STATUS_OK;
         }
         if (calls_window_function(text->ast)) {
@@ -865,7 +877,7 @@ static sxml_status is_motionless_instruction(const sxml_xslt_lowering *lowering,
                                               .is_document_focus = question.is_document_focus,
                                               .requires_grounded = true,
                                               .follows_consuming = question.follows_point},
-                             motionless);
+                             check);
     }
     sxml_status status =
         is_motionless(lowering,
@@ -876,29 +888,33 @@ static sxml_status is_motionless_instruction(const sxml_xslt_lowering *lowering,
                                        .is_document_focus = question.is_document_focus,
                                        .requires_grounded = true,
                                        .follows_consuming = question.follows_point},
-                      motionless);
-    if (status != SXML_STATUS_OK || !*motionless) {
+                      check);
+    if (status != SXML_STATUS_OK || !check->motionless) {
         return status;
     }
-    bool calls = false;
-    status = subtree_calls_window_function(lowering, question.node, &calls);
-    *motionless = !calls;
+    call_search search = {.calls = false};
+    status = subtree_calls_window_function(lowering, question.node, &search);
+    check->motionless = !search.calls;
     return status;
 }
+
+typedef struct wrapping_check {
+    bool is_wrapping;
+} wrapping_check;
 
 /* Whether the attributes of a literal result element read nothing of the
    streamed node's content: then it only wraps its content. */
 static sxml_status is_wrapping_element(const sxml_xslt_lowering *lowering, point_question question,
-                                       bool *is_wrapping) {
+                                       wrapping_check *wrapping) {
     const sxml_xslt_ast_node *entry = node_of(lowering, question.node);
-    *is_wrapping = entry->kind == SXML_XSLT_AST_KIND_LITERAL_RESULT_ELEMENT;
-    for (uint32_t offset = 0; *is_wrapping && offset < entry->attributes.attribute_count;
+    wrapping->is_wrapping = entry->kind == SXML_XSLT_AST_KIND_LITERAL_RESULT_ELEMENT;
+    for (uint32_t offset = 0; wrapping->is_wrapping && offset < entry->attributes.attribute_count;
          offset += 1) {
         const sxml_xslt_ast_attribute *attribute = sxml_xslt_ast_get_attribute(
             lowering->ast, (sxml_xslt_ast_attribute_index){
                                .value = entry->attributes.first_attribute_index + offset});
         if (attribute->kind == SXML_XSLT_AST_ATTRIBUTE_USE_ATTRIBUTE_SETS) {
-            *is_wrapping = false;
+            wrapping->is_wrapping = false;
             break;
         }
         const sxml_xslt_ast_expression *expression =
@@ -906,6 +922,7 @@ static sxml_status is_wrapping_element(const sxml_xslt_lowering *lowering, point
         if (expression == NULL) {
             continue;
         }
+        motion_check motion = {.motionless = false};
         const sxml_status status =
             is_motionless(lowering,
                           (sweep_question){.instruction = {0},
@@ -914,12 +931,13 @@ static sxml_status is_wrapping_element(const sxml_xslt_lowering *lowering, point
                                            .expression_node = expression->ast->root,
                                            .is_document_focus = question.is_document_focus,
                                            .requires_grounded = true},
-                          is_wrapping);
+                          &motion);
+        wrapping->is_wrapping = motion.motionless;
         if (status != SXML_STATUS_OK) {
             return status;
         }
-        if (*is_wrapping && calls_window_function(expression->ast)) {
-            *is_wrapping = false;
+        if (wrapping->is_wrapping && calls_window_function(expression->ast)) {
+            wrapping->is_wrapping = false;
         }
     }
     return SXML_STATUS_OK;
@@ -1017,7 +1035,7 @@ static bool is_standard_call(const sxml_ast *ast, sxml_ast_node_index call,
     }
     const sxml_byte_view local_name = called_name(ast, call);
     for (size_t name_index = 0; name_index < names.name_count; name_index += 1) {
-        if (is_named(local_name, names.names[name_index])) {
+        if (is_named(local_name, sxml_byte_view_from_c_string(names.names[name_index]))) {
             return true;
         }
     }
@@ -1043,10 +1061,17 @@ static sxml_ast_node_index counting_call_of(const sxml_ast *ast, sxml_ast_node_i
     return sxml_ast_get_node(ast, call)->kind == SXML_AST_KIND_FUNCTION_CALL ? call : no_ast_node;
 }
 
+/* A streamed path's node and whether it ends in an attribute step. */
+typedef struct streamed_path_node {
+    sxml_ast_node_index path;
+    bool has_attribute_step;
+} streamed_path_node;
+
 /* The grounding of a streamed path at path: by the function it is the
    first argument of. */
-static stream_grounding grounding_of(const sxml_ast *ast, sxml_ast_node_index path,
-                                     bool has_attribute_step) {
+static stream_grounding grounding_of(const sxml_ast *ast, streamed_path_node streamed) {
+    const sxml_ast_node_index path = streamed.path;
+    const bool has_attribute_step = streamed.has_attribute_step;
     sxml_ast_node_index operand = path;
     sxml_ast_node_index parent = sxml_ast_get_node(ast, operand)->parent;
     while (parent.value != 0 &&
@@ -1112,19 +1137,24 @@ typedef struct path_finding {
     bool is_found;
 } path_finding;
 
+typedef struct path_check {
+    bool is_path;
+} path_check;
+
 /* Whether node, a path kind, is a streamed path: its steps (with a last
    attribute step that is motionless). */
 static sxml_status is_streamed_path(const sxml_xslt_lowering *lowering, path_finding *finding,
-                                    bool *is_path) {
+                                    path_check *path_verdict) {
     const sxml_xslt_ast_expression *expression = finding->expression;
     stream_path path;
-    *is_path = read_path((path_reading){.ast = expression->ast,
+    path_verdict->is_path = read_path((path_reading){.ast = expression->ast,
                                         .node = finding->candidate,
                                         .is_document_focus = finding->is_document_focus,
                                         .allows_attribute = true},
                          &path);
     sxml_status status = SXML_STATUS_OK;
-    for (uint32_t index = 0; *is_path && status == SXML_STATUS_OK && index < path.step_count;
+    motion_check motion = {.motionless = false};
+    for (uint32_t index = 0; path_verdict->is_path && status == SXML_STATUS_OK && index < path.step_count;
          index += 1U) {
         if (path.steps[index].predicate.value != 0) {
             status = is_motionless(lowering,
@@ -1134,10 +1164,11 @@ static sxml_status is_streamed_path(const sxml_xslt_lowering *lowering, path_fin
                                                     .expression_node = path.steps[index].predicate,
                                                     .is_document_focus = false,
                                                     .requires_grounded = false},
-                                   is_path);
+                                   &motion);
+            path_verdict->is_path = motion.motionless;
         }
     }
-    if (*is_path && status == SXML_STATUS_OK && path.attribute_step.value != 0) {
+    if (path_verdict->is_path && status == SXML_STATUS_OK && path.attribute_step.value != 0) {
         status = is_motionless(lowering,
                                (sweep_question){.instruction = {0},
                                                 .assesses_content = false,
@@ -1145,7 +1176,8 @@ static sxml_status is_streamed_path(const sxml_xslt_lowering *lowering, path_fin
                                                 .expression_node = path.attribute_step,
                                                 .is_document_focus = false,
                                                 .requires_grounded = false},
-                               is_path);
+                               &motion);
+        path_verdict->is_path = motion.motionless;
     }
     finding->has_attribute_step = path.attribute_step.value != 0;
     return status;
@@ -1165,14 +1197,14 @@ static sxml_status find_streamed_path(const sxml_xslt_lowering *lowering, path_f
     pending[pending_count] = sxml_ast_find_child(
         ast, (sxml_ast_child_query){.parent = ast->root, .field = SXML_AST_FIELD_BODY});
     pending_count += 1;
-    bool is_valid = true;
+    motion_check motion = {.motionless = true};
     sxml_status status = SXML_STATUS_OK;
-    while (status == SXML_STATUS_OK && is_valid && pending_count > 0) {
+    while (status == SXML_STATUS_OK && motion.motionless && pending_count > 0) {
         pending_count -= 1;
         const sxml_ast_node_index node = pending[pending_count];
         const sxml_ast_node *entry = sxml_ast_get_node(ast, node);
         if (entry->kind == SXML_AST_KIND_ARGUMENT_PLACEHOLDER) {
-            is_valid = false;
+            motion.motionless = false;
             break;
         }
         sxml_ast_node_index candidate = node;
@@ -1180,16 +1212,16 @@ static sxml_status find_streamed_path(const sxml_xslt_lowering *lowering, path_f
             entry->kind == SXML_AST_KIND_FILTER_EXPRESSION) {
             candidate = unwrap_parentheses(ast, entry->first_child);
         }
-        bool is_path = false;
+        path_check path_verdict = {.is_path = false};
         if (is_path_kind(sxml_ast_get_node(ast, candidate)->kind)) {
             finding->candidate = candidate;
-            status = is_streamed_path(lowering, finding, &is_path);
+            status = is_streamed_path(lowering, finding, &path_verdict);
         }
         if (status != SXML_STATUS_OK) {
             break;
         }
-        if (is_path) {
-            is_valid = finding->path.value == 0;
+        if (path_verdict.is_path) {
+            motion.motionless = finding->path.value == 0;
             finding->path = candidate;
             continue;
         }
@@ -1200,7 +1232,7 @@ static sxml_status find_streamed_path(const sxml_xslt_lowering *lowering, path_f
                     continue;
                 }
                 if (pending_count == sizeof(pending) / sizeof(pending[0])) {
-                    is_valid = false;
+                    motion.motionless = false;
                     break;
                 }
                 pending[pending_count] = child;
@@ -1215,9 +1247,9 @@ static sxml_status find_streamed_path(const sxml_xslt_lowering *lowering, path_f
                                                 .expression_node = node,
                                                 .is_document_focus = finding->is_document_focus,
                                                 .requires_grounded = false},
-                               &is_valid);
+                               &motion);
     }
-    finding->is_found = status == SXML_STATUS_OK && is_valid && finding->path.value != 0;
+    finding->is_found = status == SXML_STATUS_OK && motion.motionless && finding->path.value != 0;
     return status;
 }
 
@@ -1231,21 +1263,28 @@ static const char *const accumulator_function_names[] = {"accumulator-before",
    (fn:path), or a function, template or attribute set sxml does not
    follow. For xsl:apply-templates, every template rule of its mode must
    be guaranteed-streamable (6.6.4). */
+typedef struct window_reading {
+    bool reads_beyond;
+} window_reading;
+
 static sxml_status reads_beyond_windows(const sxml_xslt_lowering *lowering,
-                                        sxml_xslt_ast_node_index node, bool *reads_beyond) {
-    sxml_status status = subtree_calls_window_function(lowering, node, reads_beyond);
+                                        sxml_xslt_ast_node_index node, window_reading *reading) {
+    bool *reads_beyond = &reading->reads_beyond;
+    call_search search = {.calls = false};
+    sxml_status status = subtree_calls_window_function(lowering, node, &search);
+    *reads_beyond = search.calls;
     if (status != SXML_STATUS_OK || *reads_beyond ||
         node_of(lowering, node)->kind != SXML_XSLT_AST_KIND_APPLY_TEMPLATES) {
         return status;
     }
     const sxml_xpath_lowerer *lowerer = lowering->lowerer;
-    bool is_guaranteed = false;
+    sxml_xslt_streamability_guarantee guarantee = {.is_guaranteed = false};
     status = sxml_xslt_assess_mode(&(sxml_xslt_mode_query){.ast = lowering->ast,
                                                            .allocator = lowerer->allocator,
                                                            .name_pool = lowerer->name_pool,
                                                            .instruction = node},
-                                   &is_guaranteed);
-    *reads_beyond = !is_guaranteed;
+                                   &guarantee);
+    *reads_beyond = !guarantee.is_guaranteed;
     for (uint32_t index = 1; status == SXML_STATUS_OK && !*reads_beyond &&
                              index < lowering->ast->node_count;
          index += 1U) {
@@ -1253,7 +1292,8 @@ static sxml_status reads_beyond_windows(const sxml_xslt_lowering *lowering,
         if (sxml_xslt_applies_in_mode(
                 lowering->ast,
                 (sxml_xslt_mode_pair){.instruction = node, .template_rule = template_rule})) {
-            status = subtree_calls_window_function(lowering, template_rule, reads_beyond);
+            status = subtree_calls_window_function(lowering, template_rule, &search);
+            *reads_beyond = search.calls;
         }
     }
     return status;
@@ -1350,8 +1390,8 @@ static sxml_status is_path_point(const sxml_xslt_lowering *lowering, point_quest
     if (status != SXML_STATUS_OK || sweep != SXML_XSLT_STREAM_SWEEP_CONSUMING) {
         return status;
     }
-    bool is_motionless_attribute = true;
-    for (uint32_t offset = 0; is_motionless_attribute && offset < entry->attributes.attribute_count;
+    motion_check attribute_motion = {.motionless = true};
+    for (uint32_t offset = 0; attribute_motion.motionless && offset < entry->attributes.attribute_count;
          offset += 1) {
         const sxml_xslt_ast_attribute *attribute = sxml_xslt_ast_get_attribute(
             lowering->ast, (sxml_xslt_ast_attribute_index){
@@ -1369,18 +1409,18 @@ static sxml_status is_path_point(const sxml_xslt_lowering *lowering, point_quest
                                                 .expression_node = expression->ast->root,
                                                 .is_document_focus = question.is_document_focus,
                                                 .requires_grounded = true},
-                               &is_motionless_attribute);
+                               &attribute_motion);
         if (status != SXML_STATUS_OK) {
             return status;
         }
     }
-    if (!is_motionless_attribute) {
+    if (!attribute_motion.motionless) {
         return SXML_STATUS_OK;
     }
     if (runs_on_items) {
-        bool reads_beyond = true;
-        status = reads_beyond_windows(lowering, node, &reads_beyond);
-        if (status != SXML_STATUS_OK || reads_beyond) {
+        window_reading reading = {.reads_beyond = true};
+        status = reads_beyond_windows(lowering, node, &reading);
+        if (status != SXML_STATUS_OK || reading.reads_beyond) {
             return status;
         }
     }
@@ -1395,7 +1435,8 @@ static sxml_status is_path_point(const sxml_xslt_lowering *lowering, point_quest
         return status;
     }
     const stream_grounding grounding =
-        grounding_of(select->ast, finding.path, finding.has_attribute_step);
+        grounding_of(select->ast, (streamed_path_node){.path = finding.path,
+                                                       .has_attribute_step = finding.has_attribute_step});
     /* xsl:for-each-group whose groups form as the nodes pass: adjacent
        keys or patterns, no xsl:sort (XSLT Streaming 4.0, 12.6.19). */
     const bool groups_as_they_pass =
@@ -1501,9 +1542,9 @@ static sxml_status is_apply_point(const sxml_xslt_lowering *lowering, point_ques
                           &path)) {
         return SXML_STATUS_OK;
     }
-    bool is_valid = true;
+    motion_check motion = {.motionless = true};
     sxml_status status = SXML_STATUS_OK;
-    for (uint32_t index = 0; is_valid && status == SXML_STATUS_OK && index < path.step_count;
+    for (uint32_t index = 0; motion.motionless && status == SXML_STATUS_OK && index < path.step_count;
          index += 1U) {
         if (path.steps[index].predicate.value != 0) {
             status = is_motionless(lowering,
@@ -1513,11 +1554,11 @@ static sxml_status is_apply_point(const sxml_xslt_lowering *lowering, point_ques
                                                     .expression_node = path.steps[index].predicate,
                                                     .is_document_focus = false,
                                                     .requires_grounded = false},
-                                   &is_valid);
+                                   &motion);
         }
     }
     for (sxml_xslt_ast_node_index child = node_of(lowering, node)->first_child;
-         is_valid && status == SXML_STATUS_OK && child.value != 0;
+         motion.motionless && status == SXML_STATUS_OK && child.value != 0;
          child = node_of(lowering, child)->next_sibling) {
         /* xsl:with-param is evaluated in the instruction's focus. */
         status = is_motionless(lowering,
@@ -1527,10 +1568,10 @@ static sxml_status is_apply_point(const sxml_xslt_lowering *lowering, point_ques
                                                 .expression_node = no_ast_node,
                                                 .is_document_focus = question.is_document_focus,
                                                 .requires_grounded = true},
-                               &is_valid);
+                               &motion);
     }
     sxml_xslt_stream_sweep sweep = SXML_XSLT_STREAM_SWEEP_UNCERTAIN;
-    if (is_valid && status == SXML_STATUS_OK) {
+    if (motion.motionless && status == SXML_STATUS_OK) {
         status = sweep_of(lowering,
                           (sweep_question){.instruction = node,
                                            .assesses_content = false,
@@ -1540,12 +1581,17 @@ static sxml_status is_apply_point(const sxml_xslt_lowering *lowering, point_ques
                                            .requires_grounded = true},
                           &sweep);
     }
-    if (!is_valid || status != SXML_STATUS_OK || sweep != SXML_XSLT_STREAM_SWEEP_CONSUMING) {
+    if (!motion.motionless || status != SXML_STATUS_OK || sweep != SXML_XSLT_STREAM_SWEEP_CONSUMING) {
         return status;
     }
-    bool reads_beyond = true;
-    status = reads_beyond_windows(lowering, node, &reads_beyond);
-    *is_point = status == SXML_STATUS_OK && !reads_beyond;
+    window_reading reading = {.reads_beyond = true};
+    status = reads_beyond_windows(lowering, node, &reading);
+    *is_point = status == SXML_STATUS_OK && !reading.reads_beyond;
+    if (path.step_count == 0) {
+        /* Never: a path read has its first step. */
+        *is_point = false;
+        return status;
+    }
     /* A descendant step's nodes inside a selected node are found in its
        full window. */
     found->is_shallow = path.steps[path.step_count - 1U].axis == SXML_AXIS_CHILD;
@@ -1596,25 +1642,29 @@ typedef struct body_planning {
     size_t body_index;
 } body_planning;
 
+typedef struct prong_search {
+    bool has_prongs;
+} prong_search;
+
 /* The prongs of an xsl:fork in a body whose document can be read again
    (D231; XSLT 4.0, 16.1 and 18.3): when every child is an xsl:sequence,
    each becomes a PRONG point and a body of its own, a pass over the
-   document; *has_prongs is false otherwise. */
+   document; prongs->has_prongs is false otherwise. */
 static sxml_status add_prongs(const body_planning *planning, sxml_xslt_ast_node_index fork,
-                              bool *has_prongs) {
+                              prong_search *prongs) {
     const sxml_xslt_lowering *lowering = planning->lowering;
-    *has_prongs = node_of(lowering, fork)->first_child.value != 0;
+    prongs->has_prongs = node_of(lowering, fork)->first_child.value != 0;
     size_t prong_count = 0;
     for (sxml_xslt_ast_node_index child = node_of(lowering, fork)->first_child;
-         *has_prongs && child.value != 0; child = node_of(lowering, child)->next_sibling) {
+         prongs->has_prongs && child.value != 0; child = node_of(lowering, child)->next_sibling) {
         const sxml_xslt_ast_kind kind = node_of(lowering, child)->kind;
         prong_count += kind == SXML_XSLT_AST_KIND_SEQUENCE ? 1U : 0U;
-        *has_prongs = (kind == SXML_XSLT_AST_KIND_SEQUENCE || kind == SXML_XSLT_AST_KIND_FALLBACK) &&
+        prongs->has_prongs = (kind == SXML_XSLT_AST_KIND_SEQUENCE || kind == SXML_XSLT_AST_KIND_FALLBACK) &&
                       prong_count <= STREAM_MAXIMUM_PRONG_COUNT;
     }
     sxml_status status = SXML_STATUS_OK;
     for (sxml_xslt_ast_node_index child = node_of(lowering, fork)->first_child;
-         *has_prongs && status == SXML_STATUS_OK && child.value != 0;
+         prongs->has_prongs && status == SXML_STATUS_OK && child.value != 0;
          child = node_of(lowering, child)->next_sibling) {
         if (node_of(lowering, child)->kind != SXML_XSLT_AST_KIND_SEQUENCE) {
             continue;
@@ -1641,11 +1691,11 @@ static sxml_status add_prongs(const body_planning *planning, sxml_xslt_ast_node_
     return status;
 }
 
-static sxml_status plan_one_body(const body_planning *planning, bool *is_streamed) {
+static sxml_status plan_one_body(const body_planning *planning, sxml_xslt_body_streaming_verdict *verdict) {
     const sxml_xslt_lowering *lowering = planning->lowering;
     const stream_body body = planning->list->bodies[planning->body_index];
     const bool is_document_focus = body.is_document_focus;
-    *is_streamed = true;
+    verdict->is_streamed = true;
     size_t point_count = 0;
     /* The siblings still to visit, one chain per open wrapping element. */
     sxml_xslt_ast_node_index pending[64];
@@ -1655,7 +1705,7 @@ static sxml_status plan_one_body(const body_planning *planning, bool *is_streame
                             : sxml_xslt_lowering_first_constructor_child(lowering->ast, body.node);
     pending_count += 1;
     sxml_status status = SXML_STATUS_OK;
-    while (status == SXML_STATUS_OK && *is_streamed && pending_count > 0) {
+    while (status == SXML_STATUS_OK && verdict->is_streamed && pending_count > 0) {
         const sxml_xslt_ast_node_index node = pending[pending_count - 1U];
         if (node.value == 0) {
             pending_count -= 1;
@@ -1669,17 +1719,17 @@ static sxml_status plan_one_body(const body_planning *planning, bool *is_streame
             node_of(lowering, node)->kind == SXML_XSLT_AST_KIND_FORK) {
             /* D231: each prong in a pass of its own, unless none reads
                the document's content. */
-            bool motionless = false;
+            motion_check check = {.motionless = false};
             status = is_motionless_instruction(
                 lowering,
                 (point_question){.node = node,
                                  .is_document_focus = true,
                                  .follows_point = point_count > 0},
-                &motionless);
-            if (status == SXML_STATUS_OK && !motionless) {
-                bool has_prongs = false;
-                status = add_prongs(planning, node, &has_prongs);
-                *is_streamed = has_prongs;
+                &check);
+            if (status == SXML_STATUS_OK && !check.motionless) {
+                prong_search prongs = {.has_prongs = false};
+                status = add_prongs(planning, node, &prongs);
+                verdict->is_streamed = prongs.has_prongs;
             }
             continue;
         }
@@ -1687,7 +1737,7 @@ static sxml_status plan_one_body(const body_planning *planning, bool *is_streame
             !has_attribute(lowering, node, SXML_XSLT_AST_ATTRIBUTE_SELECT)) {
             /* Its content is the body's (10.4.1). */
             if (pending_count == sizeof(pending) / sizeof(pending[0])) {
-                *is_streamed = false;
+                verdict->is_streamed = false;
                 break;
             }
             pending[pending_count] = node_of(lowering, node)->first_child;
@@ -1696,12 +1746,12 @@ static sxml_status plan_one_body(const body_planning *planning, bool *is_streame
         }
         const point_question question = {
             .node = node, .is_document_focus = is_document_focus, .follows_point = point_count > 0};
-        bool is_point = false;
-        status = is_eligible_point(lowering, question, &is_point);
+        eligibility_check eligibility = {.is_eligible = false};
+        status = is_eligible_point(lowering, question, &eligibility);
         if (status != SXML_STATUS_OK) {
             break;
         }
-        if (is_point) {
+        if (eligibility.is_eligible) {
             point_count += 1;
             status = add_point(lowering->stream_plan,
                                (stream_point){.kind = SXML_STREAM_POINT_FOR_EACH,
@@ -1753,24 +1803,24 @@ static sxml_status plan_one_body(const body_planning *planning, bool *is_streame
                          : add_point(lowering->stream_plan, path_point.point);
             continue;
         }
-        bool is_wrapping = false;
-        status = is_wrapping_element(lowering, question, &is_wrapping);
-        if (status == SXML_STATUS_OK && is_wrapping) {
+        wrapping_check wrapping = {.is_wrapping = false};
+        status = is_wrapping_element(lowering, question, &wrapping);
+        if (status == SXML_STATUS_OK && wrapping.is_wrapping) {
             if (pending_count == sizeof(pending) / sizeof(pending[0])) {
-                *is_streamed = false;
+                verdict->is_streamed = false;
                 break;
             }
             pending[pending_count] = node_of(lowering, node)->first_child;
             pending_count += 1;
             continue;
         }
-        bool motionless = false;
+        motion_check check = {.motionless = false};
         if (status == SXML_STATUS_OK) {
-            status = is_motionless_instruction(lowering, question, &motionless);
+            status = is_motionless_instruction(lowering, question, &check);
         }
-        *is_streamed = motionless;
+        verdict->is_streamed = check.motionless;
     }
-    *is_streamed = *is_streamed && point_count <= 1;
+    verdict->is_streamed = verdict->is_streamed && point_count <= 1;
     return status;
 }
 
@@ -1805,47 +1855,47 @@ static bool calls_accumulator_functions(const sxml_xslt_ast *ast) {
    rule) and the bodies of its stream points; *is_streamed is the verdict
    of node's own body. Points of a body not streamed are dropped. */
 static sxml_status plan_streamed_body(const sxml_xslt_lowering *lowering, stream_body first,
-                                      bool *is_streamed) {
-    *is_streamed = false;
+                                      sxml_xslt_body_streaming_verdict *verdict) {
+    verdict->is_streamed = false;
     sxml_xslt_stream_plan *plan = lowering->stream_plan;
     const size_t first_point = plan->point_count;
     body_list list = {.bodies = NULL, .count = 0, .capacity = 0};
     sxml_status status = push_body(lowering, &list, first);
     for (size_t body_index = 0; status == SXML_STATUS_OK && body_index < list.count;
          body_index += 1) {
-        bool is_body_streamed = false;
+        sxml_xslt_body_streaming_verdict body_verdict = {.is_streamed = false};
         status = plan_one_body(
             &(body_planning){.lowering = lowering, .list = &list, .body_index = body_index},
-            &is_body_streamed);
+            &body_verdict);
         const size_t point_number = list.bodies[body_index].point_number;
         if (point_number == 0 ||
-            (!is_body_streamed &&
+            (!body_verdict.is_streamed &&
              plan->points[point_number - 1U].kind == SXML_STREAM_POINT_PRONG)) {
             /* A prong that does not stream leaves the fork to the whole
                document (D231). */
-            *is_streamed = is_body_streamed;
-            if (!is_body_streamed) {
+            verdict->is_streamed = body_verdict.is_streamed;
+            if (!body_verdict.is_streamed) {
                 break;
             }
         } else {
-            plan->points[point_number - 1U].is_shallow = is_body_streamed;
+            plan->points[point_number - 1U].is_shallow = body_verdict.is_streamed;
         }
     }
     sxml_xpath_lowerer_release_scratch(lowering->lowerer, list.bodies);
     for (size_t point_index = first_point; point_index < plan->point_count; point_index += 1) {
         plan->points[point_index].document = first.node;
     }
-    if (status != SXML_STATUS_OK || !*is_streamed) {
+    if (status != SXML_STATUS_OK || !verdict->is_streamed) {
         /* Not streamed: its points are lowered as before. */
         drop_points(lowering, first_point);
-        *is_streamed = false;
+        verdict->is_streamed = false;
     }
     return status;
 }
 
 sxml_status sxml_xslt_plan_source_document(const sxml_xslt_lowering *lowering,
-                                           sxml_xslt_ast_node_index node, bool *is_streamed) {
-    *is_streamed = false;
+                                           sxml_xslt_ast_node_index node, sxml_xslt_body_streaming_verdict *verdict) {
+    verdict->is_streamed = false;
     sxml_xslt_stream_plan *plan = lowering->stream_plan;
     const sxml_xslt_ast_attribute *streamable =
         attribute_of(lowering, node, SXML_XSLT_AST_ATTRIBUTE_STREAMABLE);
@@ -1856,13 +1906,13 @@ sxml_status sxml_xslt_plan_source_document(const sxml_xslt_lowering *lowering,
         sxml_xslt_lowering_has_xslt_1_behaviour(lowering, node)) {
         return SXML_STATUS_OK;
     }
-    bool reads_accumulators = false;
+    sxml_xslt_accumulator_use accumulator_use = {.reads = false};
     const sxml_status status = sxml_xslt_reads_accumulators(
         &(sxml_xslt_accumulator_reading){.ast = lowering->ast,
                                          .allocator = lowering->lowerer->allocator,
                                          .name_pool = lowering->lowerer->name_pool},
-        &reads_accumulators);
-    if (status != SXML_STATUS_OK || reads_accumulators) {
+        &accumulator_use);
+    if (status != SXML_STATUS_OK || accumulator_use.reads) {
         return status;
     }
     return plan_streamed_body(
@@ -1871,23 +1921,23 @@ sxml_status sxml_xslt_plan_source_document(const sxml_xslt_lowering *lowering,
                                 .is_document_focus = true,
                                 .is_instruction = false,
                                 .allows_passes = true},
-        is_streamed);
+        verdict);
 }
 
 sxml_status sxml_xslt_reads_accumulators(const sxml_xslt_accumulator_reading *reading,
-                                         bool *reads) {
-    *reads = false;
+                                         sxml_xslt_accumulator_use *usage) {
+    usage->reads = false;
     if (!calls_accumulator_functions(reading->ast)) {
         return SXML_STATUS_OK;
     }
-    *reads = true;
-    bool is_guaranteed = false;
+    usage->reads = true;
+    sxml_xslt_streamability_guarantee guarantee = {.is_guaranteed = false};
     const sxml_status status = sxml_xslt_assess_accumulators(
         &(sxml_xslt_accumulator_query){.ast = reading->ast,
                                        .allocator = reading->allocator,
                                        .name_pool = reading->name_pool},
-        &is_guaranteed);
-    *reads = !is_guaranteed;
+        &guarantee);
+    usage->reads = !guarantee.is_guaranteed;
     return status;
 }
 
@@ -1906,11 +1956,11 @@ sxml_status sxml_xslt_stream_accumulators(const sxml_xslt_streamed_accumulator_r
    content: none has a default that is not motionless. */
 static sxml_status has_motionless_parameters(const sxml_xslt_lowering *lowering,
                                              sxml_xslt_template_rule_plan rule,
-                                             bool *motionless) {
-    *motionless = true;
+                                             motion_check *check) {
+    check->motionless = true;
     sxml_status status = SXML_STATUS_OK;
     for (sxml_xslt_ast_node_index child = node_of(lowering, rule.node)->first_child;
-         *motionless && status == SXML_STATUS_OK && child.value != 0;
+         check->motionless && status == SXML_STATUS_OK && child.value != 0;
          child = node_of(lowering, child)->next_sibling) {
         if (node_of(lowering, child)->kind == SXML_XSLT_AST_KIND_PARAM &&
             (has_attribute(lowering, child, SXML_XSLT_AST_ATTRIBUTE_SELECT) ||
@@ -1918,28 +1968,28 @@ static sxml_status has_motionless_parameters(const sxml_xslt_lowering *lowering,
             status = is_motionless_instruction(
                 lowering,
                 (point_question){.node = child, .is_document_focus = rule.is_document_focus},
-                motionless);
+                check);
         }
     }
     return status;
 }
 
 sxml_status sxml_xslt_plan_template_rule(const sxml_xslt_lowering *lowering,
-                                         sxml_xslt_template_rule_plan rule, bool *is_streamed) {
-    *is_streamed = false;
+                                         sxml_xslt_template_rule_plan rule, sxml_xslt_body_streaming_verdict *verdict) {
+    verdict->is_streamed = false;
     if (lowering->stream_plan == NULL || sxml_xslt_lowering_has_xslt_1_behaviour(lowering, rule.node)) {
         return SXML_STATUS_OK;
     }
-    bool motionless = false;
-    sxml_status status = has_motionless_parameters(lowering, rule, &motionless);
-    if (status != SXML_STATUS_OK || !motionless) {
+    motion_check check = {.motionless = false};
+    sxml_status status = has_motionless_parameters(lowering, rule, &check);
+    if (status != SXML_STATUS_OK || !check.motionless) {
         return status;
     }
     return plan_streamed_body(lowering,
                               (stream_body){.node = rule.node,
                                             .point_number = 0,
                                             .is_document_focus = rule.is_document_focus},
-                              is_streamed);
+                              verdict);
 }
 
 sxml_status sxml_xslt_check_streamed_body(const sxml_xslt_lowering *lowering,
@@ -2003,6 +2053,11 @@ typedef struct chain_start {
 } chain_start;
 
 static sxml_status start_chain(chain_start start, stream_chain *chain) {
+    const uint32_t step_count = chain->path.step_count;
+    if (step_count == 0) {
+        /* Never: a streamed path has its first step. */
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
     sxml_xpath_lowerer *lowerer = start.lowerer;
     const sxml_xpath_static_context *static_context =
         chain->static_context != NULL ? chain->static_context : lowerer->static_context;
@@ -2085,7 +2140,7 @@ static sxml_status start_chain(chain_start start, stream_chain *chain) {
         }
         chain->fold = fold.slot;
     }
-    const step_lowering *last = &chain->steps[chain->path.step_count - 1U];
+    const step_lowering *last = &chain->steps[step_count - 1U];
     chain->item_focus =
         (sxml_xpath_lowering_focus){.kind = SXML_XPATH_LOWERING_FOCUS_KIND_SLOTS,
                                     .slots = {.context_value = last->value,
@@ -2095,17 +2150,22 @@ static sxml_status start_chain(chain_start start, stream_chain *chain) {
     return status;
 }
 
+/* Whether the chain had a next predicate to lower. */
+typedef struct predicate_call {
+    bool has_called;
+} predicate_call;
+
 /* Lowers the chain's next predicate as a body in its step's focus. */
 static sxml_status call_next_predicate(sxml_xpath_lowering_machine *machine, stream_chain *chain,
-                                       bool *has_called) {
-    *has_called = false;
+                                       predicate_call *next_call) {
+    next_call->has_called = false;
     while (chain->next_predicate < chain->path.step_count) {
         const uint32_t index = chain->next_predicate;
         chain->next_predicate += 1U;
         if (chain->path.steps[index].predicate.value == 0) {
             continue;
         }
-        *has_called = true;
+        next_call->has_called = true;
         return sxml_xpath_lowering_call_embedded(
             machine, &(sxml_xpath_lowering_embedded_call){
                          .embedding = {.ast = chain->ast,
@@ -2242,9 +2302,9 @@ static sxml_status continue_stream_point(sxml_xpath_lowering_machine *machine,
         }
     }
     if (frame->step == SXML_STREAM_CHAIN_STEP_PREDICATES) {
-        bool has_called = false;
-        status = call_next_predicate(machine, chain, &has_called);
-        if (status != SXML_STATUS_OK || has_called) {
+        predicate_call next_call = {.has_called = false};
+        status = call_next_predicate(machine, chain, &next_call);
+        if (status != SXML_STATUS_OK || next_call.has_called) {
             return status;
         }
         frame->step = SXML_STREAM_CHAIN_STEP_BODY;
@@ -2382,9 +2442,9 @@ static sxml_status continue_streamed_iteration(sxml_xpath_lowering_machine *mach
         }
     }
     if (frame->step == SXML_STREAM_CHAIN_STEP_PREDICATES) {
-        bool has_called = false;
-        status = call_next_predicate(machine, chain, &has_called);
-        if (status != SXML_STATUS_OK || has_called) {
+        predicate_call next_call = {.has_called = false};
+        status = call_next_predicate(machine, chain, &next_call);
+        if (status != SXML_STATUS_OK || next_call.has_called) {
             return status;
         }
         frame->step = SXML_STREAM_CHAIN_STEP_FINISH;
@@ -2556,14 +2616,14 @@ static sxml_status finish_aggregate_path(sxml_xpath_lowering_machine *machine,
                                       .local_name = local_name,
                                       .arguments = {.atoms = &count, .atom_count = 1}},
             &result);
-    } else if (status == SXML_STATUS_OK && !is_named(local_name, "count")) {
+    } else if (status == SXML_STATUS_OK && !is_named(local_name, SXML_BYTE_VIEW_FROM_LITERAL("count"))) {
         /* XPath 4.0, F&O 4.0, 14.2.3 and 14.2.4: exists is a count above
            zero, empty a count of zero. */
         status = sxml_xslt_lowering_bind_library_call(
             lowerer,
             &(sxml_xslt_library_call){.block = frame->block,
                                       .function_namespace = SXML_NAMESPACE_FUNCTIONS,
-                                      .local_name = is_named(local_name, "exists")
+                                      .local_name = is_named(local_name, SXML_BYTE_VIEW_FROM_LITERAL("exists"))
                                                         ? SXML_BYTE_VIEW_FROM_LITERAL("boolean")
                                                         : SXML_BYTE_VIEW_FROM_LITERAL("not"),
                                       .arguments = {.atoms = &count, .atom_count = 1}},
@@ -2625,9 +2685,9 @@ static sxml_status continue_streamed_path(sxml_xpath_lowering_machine *machine,
         }
     }
     if (frame->step == SXML_STREAM_CHAIN_STEP_PREDICATES) {
-        bool has_called = false;
-        status = call_next_predicate(machine, chain, &has_called);
-        if (status != SXML_STATUS_OK || has_called) {
+        predicate_call next_call = {.has_called = false};
+        status = call_next_predicate(machine, chain, &next_call);
+        if (status != SXML_STATUS_OK || next_call.has_called) {
             return status;
         }
         frame->step = SXML_STREAM_CHAIN_STEP_BODY;
@@ -2993,8 +3053,8 @@ bool sxml_xslt_streams_merge_source(const sxml_xslt_lowering *lowering,
     if (!read_merge_path(select_of(lowering, source), &path)) {
         return false;
     }
-    bool calls = false;
-    return subtree_calls_window_function(lowering, source, &calls) == SXML_STATUS_OK && !calls;
+    call_search search = {.calls = false};
+    return subtree_calls_window_function(lowering, source, &search) == SXML_STATUS_OK && !search.calls;
 }
 
 bool sxml_xslt_streams_merge(const sxml_xslt_lowering *lowering, sxml_xslt_ast_node_index merge) {
@@ -3014,8 +3074,8 @@ bool sxml_xslt_streams_merge(const sxml_xslt_lowering *lowering, sxml_xslt_ast_n
         action.value == 0) {
         return false;
     }
-    bool calls = false;
-    return subtree_calls_window_function(lowering, action, &calls) == SXML_STATUS_OK && !calls;
+    call_search search = {.calls = false};
+    return subtree_calls_window_function(lowering, action, &search) == SXML_STATUS_OK && !search.calls;
 }
 
 sxml_status sxml_xslt_lowering_add_merge_chain(sxml_xpath_lowerer *lowerer,

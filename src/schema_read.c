@@ -2751,19 +2751,23 @@ static sxml_status read_schema_defaults(schema_reader *reader) {
     return status;
 }
 
+typedef struct component_children {
+    bool has_components;
+} component_children;
+
 /* Whether the element has a child element other than xs:annotation
    (the components of an xs:redefine, 4.2.4 clause 1). */
-static sxml_status has_component_children(schema_reader *reader, bool *has_components) {
-    *has_components = false;
+static sxml_status has_component_children(schema_reader *reader, component_children *children) {
+    children->has_components = false;
     sxml_status status = SXML_STATUS_OK;
     bool has_child = reader->element.description.has_children;
     uint32_t child = reader->element.description.first_child.index;
-    while (status == SXML_STATUS_OK && has_child && !*has_components) {
+    while (status == SXML_STATUS_OK && has_child && !children->has_components) {
         sxml_node_description description;
         status = describe_node(reader, child, &description);
         if (status == SXML_STATUS_OK && description.node_kind == SXML_NODE_KIND_ELEMENT) {
             const sxml_name_parts parts = name_parts_of(reader, description.node_name);
-            *has_components = !is_schema_namespace(parts.namespace_uri) ||
+            children->has_components = !is_schema_namespace(parts.namespace_uri) ||
                               !sxml_byte_view_equals(parts.local_name, SXML_TEXT("annotation"));
         }
         has_child = description.has_next_sibling;
@@ -2817,7 +2821,9 @@ static sxml_status read_document_reference(schema_reader *reader,
         reader->element.skips_subtree = true;
     }
     if (relation == SXML_SCHEMA_DOCUMENT_RELATION_REDEFINE) {
-        status = has_component_children(reader, &reference.needs_document);
+        component_children children = {.has_components = false};
+        status = has_component_children(reader, &children);
+        reference.needs_document = children.has_components;
     }
     if (status == SXML_STATUS_OK) {
         status = current_base_uri(reader, &reference.base_uri);

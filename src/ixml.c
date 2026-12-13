@@ -463,9 +463,16 @@ static sxml_status push_element(sxml_xml_array *array, const void *value, uint32
     return status;
 }
 
+/* A mark: its text, and whether "@" may be it (a nonterminal's, not a
+   terminal's). */
+typedef struct mark_request {
+    sxml_byte_view text;
+    bool allows_attribute;
+} mark_request;
+
 /* A mark attribute's value; FORM for any other text. */
-static sxml_ixml_mark read_mark(grammar_compiler *compiler, sxml_byte_view text,
-                                bool allows_attribute) {
+static sxml_ixml_mark read_mark(grammar_compiler *compiler, mark_request request) {
+    const sxml_byte_view text = request.text;
     if (text.byte_count == 1) {
         switch (text.bytes[0]) {
         case '^':
@@ -473,7 +480,7 @@ static sxml_ixml_mark read_mark(grammar_compiler *compiler, sxml_byte_view text,
         case '-':
             return SXML_IXML_MARK_HIDDEN;
         case '@':
-            if (allows_attribute) {
+            if (request.allows_attribute) {
                 return SXML_IXML_MARK_ATTRIBUTE;
             }
             break;
@@ -488,17 +495,13 @@ static sxml_ixml_mark read_mark(grammar_compiler *compiler, sxml_byte_view text,
 }
 
 /* A nonterminal's mark: "@", "^" or "-". */
-typedef struct mark_request {
-    sxml_byte_view text;
-} mark_request;
-
 static sxml_ixml_mark read_nonterminal_mark(grammar_compiler *compiler, mark_request request) {
-    return read_mark(compiler, request.text, true);
+    return read_mark(compiler, (mark_request){.text = request.text, .allows_attribute = true});
 }
 
 /* A terminal's mark: "^" or "-". */
 static sxml_ixml_mark read_terminal_mark(grammar_compiler *compiler, mark_request request) {
-    return read_mark(compiler, request.text, false);
+    return read_mark(compiler, (mark_request){.text = request.text, .allows_attribute = false});
 }
 
 static bool is_hex_digit(uint8_t byte) {
@@ -1233,7 +1236,7 @@ static void write_out_single_rules(grammar_compiler *compiler, const production_
    parents, so the counts are found from the last nonterminal back. A
    production may become at most SXML_IXML_MAXIMUM_WRITTEN_OUT. */
 static void choose_written_out(grammar_compiler *compiler, production_runs *runs,
-                               const uint8_t *kinds) {
+                               sxml_byte_view kinds) {
     const size_t nonterminal_count = compiler->grammar->nonterminals.element_count;
     for (size_t nonterminal_index = nonterminal_count; nonterminal_index > 0;
          nonterminal_index -= 1) {
@@ -1264,8 +1267,8 @@ static void choose_written_out(grammar_compiler *compiler, production_runs *runs
         }
         const bool is_candidate =
             definition->is_generated &&
-            (kinds[nonterminal] == SXML_IXML_CONSTRUCT_KIND_ALTERNATIVES ||
-             kinds[nonterminal] == SXML_IXML_CONSTRUCT_KIND_OPTION);
+            (kinds.bytes[nonterminal] == SXML_IXML_CONSTRUCT_KIND_ALTERNATIVES ||
+             kinds.bytes[nonterminal] == SXML_IXML_CONSTRUCT_KIND_OPTION);
         runs->written_counts[nonterminal] =
             is_candidate && total > 0 && total <= SXML_IXML_MAXIMUM_WRITTEN_OUT ? (uint32_t)total : 0;
     }
@@ -1404,7 +1407,8 @@ static sxml_status simplify_productions(grammar_compiler *compiler) {
             runs.production_counts[nonterminal] += 1;
         }
         write_out_single_rules(compiler, &runs);
-        choose_written_out(compiler, &runs, kinds);
+        choose_written_out(compiler, &runs,
+                           (sxml_byte_view){.bytes = kinds, .byte_count = nonterminal_count});
     }
     for (uint32_t production_index = 0;
          status == SXML_STATUS_OK && production_index < compiler->productions.element_count;
@@ -1859,9 +1863,19 @@ static sxml_status send_ixml_attribute(xml_emitter *emitter, ixml_attribute attr
                                                        .local_name = attribute.local_name});
 }
 
+/* An element to start. */
+typedef struct element_output {
+    sxml_byte_view local_name;
+    /* The node whose exposed attributes the element has, or
+       SXML_IXML_NONE. */
+    uint32_t attribute_owner;
+    bool has_failed;
+} element_output;
+
 /* The ixml:state and ixml:version of the document element (the
    Specification, "Parsing" and "Prolog"). */
-static sxml_status emit_state(xml_emitter *emitter, bool has_failed) {
+static sxml_status emit_state(xml_emitter *emitter, const element_output *output) {
+    const bool has_failed = output->has_failed;
     const bool is_ambiguous = !has_failed && emitter->request->parse->is_ambiguous;
     const bool is_mismatch = emitter->grammar->has_version_mismatch;
     if (!has_failed && !is_ambiguous && !is_mismatch) {
@@ -1917,13 +1931,6 @@ static sxml_status flush_text(xml_emitter *emitter) {
 
 /* Starts an element named local_name; the document element gets the
    state attributes after the element's own. */
-typedef struct element_output {
-    sxml_byte_view local_name;
-    /* The node whose exposed attributes the element has, or
-       SXML_IXML_NONE. */
-    uint32_t attribute_owner;
-    bool has_failed;
-} element_output;
 
 static sxml_status start_element(xml_emitter *emitter, const element_output *output) {
     sxml_status status = flush_text(emitter);
@@ -1957,7 +1964,7 @@ static sxml_status start_element(xml_emitter *emitter, const element_output *out
         status = emit_exposed_attributes(emitter, output->attribute_owner);
     }
     if (status == SXML_STATUS_OK && emitter->element_depth == 0) {
-        status = emit_state(emitter, output->has_failed);
+        status = emit_state(emitter, output);
     }
     emitter->element_depth += 1;
     return status;
@@ -1972,22 +1979,23 @@ static sxml_status end_element(xml_emitter *emitter) {
     return emitter->builder.operations->end_element(emitter->builder.state);
 }
 
-/* Handles node as a walk enters it; *descends says whether to go into
-   its children. */
-static sxml_status enter_node(xml_emitter *emitter, uint32_t node_index, bool *descends) {
+/* Handles step->node as a walk enters it; step->descends says whether to
+   go into its children. */
+static sxml_status enter_node(xml_emitter *emitter, walk_step *step) {
+    const uint32_t node_index = step->node;
     const sxml_ixml_tree_node *node = tree_node(emitter, node_index);
-    *descends = false;
+    step->descends = false;
     if (node->node_kind != SXML_IXML_NODE_KIND_NONTERMINAL) {
         return append_leaf(emitter, node, &emitter->text);
     }
     switch (node_mark(emitter, node)) {
     case SXML_IXML_MARK_ELEMENT:
-        *descends = true;
+        step->descends = true;
         return start_element(emitter, &(element_output){.local_name = node_name(emitter, node),
                                                         .attribute_owner = node_index,
                                                         .has_failed = false});
     case SXML_IXML_MARK_HIDDEN:
-        *descends = true;
+        step->descends = true;
         if (node_index == 0) {
             /* Attributes a deleted root exposes have no element (D05). */
             for (uint32_t current = next_in_walk(
@@ -2036,10 +2044,10 @@ static sxml_status emit_sentence(xml_emitter *emitter) {
     sxml_status status = SXML_STATUS_OK;
     while (status == SXML_STATUS_OK && emitter->error == SXML_IXML_CONSTRUCTION_ERROR_NONE) {
         if (is_entering) {
-            bool descends = false;
-            status = enter_node(emitter, node, &descends);
+            walk_step step = {.node = node, .top = 0, .descends = false};
+            status = enter_node(emitter, &step);
             const uint32_t first_child = tree_node(emitter, node)->first_child;
-            if (descends && first_child != SXML_IXML_NONE) {
+            if (step.descends && first_child != SXML_IXML_NONE) {
                 node = first_child;
             } else {
                 is_entering = false;

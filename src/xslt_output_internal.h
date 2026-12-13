@@ -263,24 +263,29 @@ SXML_NODISCARD sxml_status sxml_xslt_result_writer_deliver_principal_result(
     sxml_xslt_result_writer *writer, const sxml_xslt_principal_result_request *request,
     sxml_sequence *principal_result);
 
+/* Whether the principal result is delivered as a stream. */
+typedef struct sxml_xslt_principal_stream_start {
+    bool streams;
+} sxml_xslt_principal_stream_start;
+
 /*
  * The principal result delivered as it is made (glossary
  * `principal_stream`, D231), for a SERIALIZED request whose definition
  * builds a tree (build-tree yes, or a method given that builds one, or
  * no method, 26.1) without an item separator, in a stylesheet without
- * xsl:result-document: writes true to *streams and makes the tree builder
+ * xsl:result-document: writes true to start->streams and makes the tree builder
  * the main function builds the principal result's tree into
  * (sxml_xslt_result_writer_principal_builder); its events are serialized
  * as they come when the method is xml (given, or chosen by the first
  * element, 26.1.2) with parameters a streamed serialization takes, else
  * built into a tree serialized after the evaluation.
  * sxml_xslt_result_writer_deliver_principal_result then finishes it.
- * *streams false, and nothing made, otherwise. Returns the allocator's
+ * start->streams false, and nothing made, otherwise. Returns the allocator's
  * failures.
  */
 SXML_NODISCARD sxml_status sxml_xslt_result_writer_start_principal_stream(
     sxml_xslt_result_writer *writer, const sxml_xslt_principal_result_request *request,
-    bool *streams);
+    sxml_xslt_principal_stream_start *start);
 
 /* The tree builder of the principal stream; the null builder (operations
    NULL) without one. Valid until the principal result is delivered. */

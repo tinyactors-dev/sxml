@@ -298,25 +298,27 @@ static void test_verifier_rejects_corrupt_bytecode(sxml_test_state *state) {
     program->instructions[1U] = original_first;
 
     /* 3. Out-of-bounds binary descriptor index. */
-    for (uint32_t pc = 1U; pc < program->instruction_count; pc += 1U) {
-        if (program->instructions[pc].opcode == SXML_BYTECODE_BINARY) {
-            const uint32_t saved_operand = program->instructions[pc].operand;
-            program->instructions[pc].operand = program->binary_count;
+    for (uint32_t instruction_index = 1U; instruction_index < program->instruction_count;
+         instruction_index += 1U) {
+        if (program->instructions[instruction_index].opcode == SXML_BYTECODE_BINARY) {
+            const uint32_t saved_operand = program->instructions[instruction_index].operand;
+            program->instructions[instruction_index].operand = program->binary_count;
             SXML_TEST_EXPECT(state, sxml_bytecode_verify(unit, program) != SXML_STATUS_OK);
-            program->instructions[pc].operand = saved_operand;
+            program->instructions[instruction_index].operand = saved_operand;
             break;
         }
     }
 
     /* 4. Backward and out-of-bounds branch targets. */
-    for (uint32_t pc = 1U; pc < program->instruction_count; pc += 1U) {
-        if (program->instructions[pc].opcode == SXML_BYTECODE_JUMP_IF_FALSE_SLOT) {
-            const uint32_t saved_target = program->instructions[pc].operand;
-            program->instructions[pc].operand = pc;
+    for (uint32_t instruction_index = 1U; instruction_index < program->instruction_count;
+         instruction_index += 1U) {
+        if (program->instructions[instruction_index].opcode == SXML_BYTECODE_JUMP_IF_FALSE_SLOT) {
+            const uint32_t saved_target = program->instructions[instruction_index].operand;
+            program->instructions[instruction_index].operand = instruction_index;
             SXML_TEST_EXPECT(state, sxml_bytecode_verify(unit, program) != SXML_STATUS_OK);
-            program->instructions[pc].operand = program->instruction_count;
+            program->instructions[instruction_index].operand = program->instruction_count;
             SXML_TEST_EXPECT(state, sxml_bytecode_verify(unit, program) != SXML_STATUS_OK);
-            program->instructions[pc].operand = saved_target;
+            program->instructions[instruction_index].operand = saved_target;
             break;
         }
     }

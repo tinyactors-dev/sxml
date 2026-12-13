@@ -172,7 +172,11 @@ sxml_status sxml_text_decode(const sxml_text_decoding_request *request, sxml_lib
 
 /* ------------------------------------------------------------ Encoding */
 
-static void put_utf16_unit(sxml_text_encoded_codepoint *encoded, uint32_t unit, bool is_big_endian) {
+/* Puts one UTF-16 code unit in the byte order of family (big-endian
+   unless family is little-endian UTF-16). */
+static void put_utf16_unit(sxml_text_encoded_codepoint *encoded, uint32_t unit,
+                           sxml_xml_encoding_family family) {
+    const bool is_big_endian = family != SXML_XML_ENCODING_FAMILY_UTF16_LITTLE_ENDIAN;
     encoded->bytes[encoded->byte_count] = (uint8_t)(is_big_endian ? unit >> 8U : unit & 0xFFU);
     encoded->bytes[encoded->byte_count + 1] = (uint8_t)(is_big_endian ? unit & 0xFFU : unit >> 8U);
     encoded->byte_count += 2;
@@ -205,16 +209,14 @@ sxml_text_encoded_codepoint sxml_text_encode_codepoint(sxml_xml_encoding_family 
         break;
     case SXML_XML_ENCODING_FAMILY_UTF16:
     case SXML_XML_ENCODING_FAMILY_UTF16_BIG_ENDIAN:
-    case SXML_XML_ENCODING_FAMILY_UTF16_LITTLE_ENDIAN: {
-        const bool is_big_endian = family != SXML_XML_ENCODING_FAMILY_UTF16_LITTLE_ENDIAN;
+    case SXML_XML_ENCODING_FAMILY_UTF16_LITTLE_ENDIAN:
         if (codepoint < 0x10000) {
-            put_utf16_unit(&encoded, codepoint, is_big_endian);
+            put_utf16_unit(&encoded, codepoint, family);
         } else {
-            put_utf16_unit(&encoded, 0xD800U + ((codepoint - 0x10000U) >> 10U), is_big_endian);
-            put_utf16_unit(&encoded, 0xDC00U + ((codepoint - 0x10000U) & 0x3FFU), is_big_endian);
+            put_utf16_unit(&encoded, 0xD800U + ((codepoint - 0x10000U) >> 10U), family);
+            put_utf16_unit(&encoded, 0xDC00U + ((codepoint - 0x10000U) & 0x3FFU), family);
         }
         break;
-    }
     case SXML_XML_ENCODING_FAMILY_ISO_8859_1:
     case SXML_XML_ENCODING_FAMILY_US_ASCII:
         if (codepoint < (family == SXML_XML_ENCODING_FAMILY_US_ASCII ? 0x80U : 0x100U)) {

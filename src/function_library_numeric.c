@@ -507,12 +507,11 @@ static sxml_status range_factor(sxml_item_heap *heap, uint64_t count, sxml_item 
     return status;
 }
 
-static sxml_status range_arithmetic(const sxml_function_call *call, sxml_arithmetic_operator op,
-                                    sxml_sequence left, sxml_item right, sxml_sequence *result) {
-    return sxml_operator_make_arithmetic_value(call->item_heap,
-        &(sxml_arithmetic_request){.arithmetic_operator = op, .left_operand = left,
-                                   .right_operand = sxml_sequence_from_item(right),
-                                   .error_record = call->error_record}, result);
+/* Reports errors to call's error record, whatever request names. */
+static sxml_status range_arithmetic(const sxml_function_call *call, sxml_arithmetic_request request,
+                                    sxml_sequence *result) {
+    request.error_record = call->error_record;
+    return sxml_operator_make_arithmetic_value(call->item_heap, &request, result);
 }
 
 static bool sum_modular_series(sxml_sequence input, sxml_integer_modular_total *sum) {
@@ -556,8 +555,19 @@ static bool series_can_reduce(const sxml_function_call *call, sxml_integer_range
            sxml_item_heap_get_decimal_configuration(call->item_heap)->maximum_digit_count >= 39;
 }
 
-static sxml_status reduce_integer_series(const sxml_function_call *call, sxml_integer_range range,
-                                         uint64_t last_offset, bool averages, sxml_sequence *result) {
+/* The sum, or the average, of an integer series spanning range, whose
+   last term has the logical index last_offset. */
+typedef struct integer_series_reduction {
+    sxml_integer_range range;
+    uint64_t last_offset;
+    bool averages;
+} integer_series_reduction;
+
+static sxml_status reduce_integer_series(const sxml_function_call *call,
+                                         const integer_series_reduction *reduction, sxml_sequence *result) {
+    const sxml_integer_range range = reduction->range;
+    const uint64_t last_offset = reduction->last_offset;
+    const bool averages = reduction->averages;
     const uint64_t distance = (uint64_t)range.last_integer - (uint64_t)range.first_integer;
     const bool odd_count = last_offset % 2 == 0;
     const uint64_t count_factor = odd_count ? last_offset + 1 : last_offset / 2 + 1;
@@ -569,8 +579,7 @@ static sxml_status reduce_integer_series(const sxml_function_call *call, sxml_in
     } else {
         /* An even number of terms gives pairs with the same sum. For the
            average, the mean is half that sum regardless of the count. */
-        sxml_status status = range_arithmetic(call, SXML_ARITHMETIC_OPERATOR_ADD, term,
-            sxml_atomic_item_from_integer(range.last_integer), &term);
+        sxml_status status = range_arithmetic(call, (sxml_arithmetic_request){.arithmetic_operator = SXML_ARITHMETIC_OPERATOR_ADD, .left_operand = term, .right_operand = sxml_sequence_from_item(sxml_atomic_item_from_integer(range.last_integer))}, &term);
         if (status != SXML_STATUS_OK) {
             return status;
         }
@@ -578,9 +587,8 @@ static sxml_status reduce_integer_series(const sxml_function_call *call, sxml_in
     sxml_item factor = {0};
     sxml_status status = range_factor(call->item_heap, averages ? 2 : count_factor, &factor);
     if (status == SXML_STATUS_OK) {
-        status = range_arithmetic(call, averages ? SXML_ARITHMETIC_OPERATOR_DIVIDE
-                                                : SXML_ARITHMETIC_OPERATOR_MULTIPLY,
-                                  term, factor, result);
+        status = range_arithmetic(call, (sxml_arithmetic_request){.arithmetic_operator = averages ? SXML_ARITHMETIC_OPERATOR_DIVIDE
+                                                : SXML_ARITHMETIC_OPERATOR_MULTIPLY, .left_operand = term, .right_operand = sxml_sequence_from_item(factor)}, result);
         sxml_item_release(factor);
     }
     sxml_sequence_release(term);
@@ -654,8 +662,8 @@ static sxml_status sum_decimal_vector(const sxml_function_call *call, sxml_atomi
     }
     int64_t total = 0;
     int64_t power = 18;
-    for (size_t i = 0; i < vector.count; ++i) {
-        const sxml_decimal *decimal = sxml_atomic_item_get_decimal(vector.items[i]);
+    for (size_t index = 0; index < vector.count; ++index) {
+        const sxml_decimal *decimal = sxml_atomic_item_get_decimal(vector.items[index]);
         sxml_scaled_integer term;
         if (decimal == NULL || !sxml_decimal_read_scaled_integer(decimal, &term) ||
             term.power < -18 || term.power > 18 || (term.is_negative && term.mantissa == 0)) {
@@ -760,8 +768,8 @@ static bool sum_integer_concatenation(sxml_sequence values, aggregate_sum *sum) 
             if (!sxml_sequence_read_atomic_vector(part, &vector) || !vector.all_inline_integers) {
                 return false;
             }
-            for (size_t item = 0; item < vector.count; ++item) {
-                if (!sxml_integer_add_fits(total, sxml_atomic_vector_integer_at(vector, item), &total)) {
+            for (size_t item_index = 0; item_index < vector.count; ++item_index) {
+                if (!sxml_integer_add_fits(total, sxml_atomic_vector_integer_at(vector, item_index), &total)) {
                     return false;
                 }
             }
@@ -842,7 +850,7 @@ static sxml_status call_sum(const sxml_function_call *call, sxml_sequence *resul
     sxml_integer_range range;
     uint64_t last_offset;
     if (series_can_reduce(call, &range, &last_offset)) {
-        return reduce_integer_series(call, range, last_offset, false, result);
+        return reduce_integer_series(call, &(integer_series_reduction){.range = range, .last_offset = last_offset, .averages = false}, result);
     }
     aggregate_sum sum = {.total = sxml_sequence_empty(),
                          .family = SXML_AGGREGATE_FAMILY_NONE,
@@ -872,14 +880,12 @@ static sxml_status call_sum(const sxml_function_call *call, sxml_sequence *resul
 static sxml_status call_avg(const sxml_function_call *call, sxml_sequence *result) {
     sxml_integer_modular_total modular;
     if (sum_modular_series(sxml_function_library_get_argument(call, 0), &modular)) {
-        return range_arithmetic(call, SXML_ARITHMETIC_OPERATOR_DIVIDE,
-            sxml_sequence_from_item(sxml_atomic_item_from_integer(modular.total)),
-            sxml_atomic_item_from_integer(modular.count), result);
+        return range_arithmetic(call, (sxml_arithmetic_request){.arithmetic_operator = SXML_ARITHMETIC_OPERATOR_DIVIDE, .left_operand = sxml_sequence_from_item(sxml_atomic_item_from_integer(modular.total)), .right_operand = sxml_sequence_from_item(sxml_atomic_item_from_integer(modular.count))}, result);
     }
     sxml_integer_range range;
     uint64_t last_offset;
     if (series_can_reduce(call, &range, &last_offset)) {
-        return reduce_integer_series(call, range, last_offset, true, result);
+        return reduce_integer_series(call, &(integer_series_reduction){.range = range, .last_offset = last_offset, .averages = true}, result);
     }
     aggregate_sum sum = {.total = sxml_sequence_empty(),
                          .family = SXML_AGGREGATE_FAMILY_NONE,
@@ -1010,7 +1016,8 @@ static bool integer_extreme(sxml_sequence sequence, extreme_kind kind, int64_t *
     }
     sxml_integer_formula formula;
     if (sxml_sequence_read_integer_formula(sequence, &formula) &&
-        sxml_integer_formula_extreme(formula, kind == SXML_EXTREME_KIND_MAXIMUM, best)) {
+        (kind == SXML_EXTREME_KIND_MAXIMUM ? sxml_integer_formula_largest(formula, best)
+                                           : sxml_integer_formula_smallest(formula, best))) {
         return true;
     }
     sxml_atomic_vector vector;

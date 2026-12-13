@@ -39,12 +39,12 @@ typedef enum sxml_lex_mode_action {
 typedef struct sxml_lex_rule_spec {
     sxml_byte_view kind;
     sxml_byte_view pattern;
+    sxml_byte_view emit;
+    sxml_byte_view target_mode_name;
+    sxml_lex_mode_action action;
     bool skip;
     bool has_emit;
-    sxml_byte_view emit;
     bool at_beginning_of_line;
-    sxml_lex_mode_action action;
-    sxml_byte_view target_mode_name;
 } sxml_lex_rule_spec;
 
 typedef struct sxml_lex_mode_spec {

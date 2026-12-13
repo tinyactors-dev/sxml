@@ -634,15 +634,15 @@ static sxml_status read_optional_string(const sxml_function_call *call, size_t a
 
 /* An xs:boolean? argument (default-on-empty false). */
 static sxml_status read_boolean(const sxml_function_call *call, size_t argument_index,
-                                bool *value) {
-    *value = false;
+                                sxml_boolean_result *value) {
+    value->is_true = false;
     sxml_optional_item optional;
     sxml_status status = sxml_function_library_read_optional_item(call, argument_index, &optional);
     sxml_atomic_datum datum;
     if (status == SXML_STATUS_OK && optional.has_item) {
         status = sxml_atomic_item_get_datum(optional.item, &datum);
         if (status == SXML_STATUS_OK && datum.datum_kind == SXML_DATUM_KIND_BOOLEAN) {
-            *value = datum.datum_details.boolean;
+            value->is_true = datum.datum_details.boolean;
         }
     }
     return status;
@@ -699,10 +699,6 @@ static sxml_status read_absolute(const file_access *access, size_t argument_inde
 static sxml_status make_text_result(const sxml_function_call *call, sxml_byte_view text,
                                     sxml_sequence *result) {
     return sxml_function_library_make_string(call->item_heap, text, result);
-}
-
-static sxml_sequence boolean_result(bool is_true) {
-    return sxml_function_library_make_boolean((sxml_boolean_result){.is_true = is_true});
 }
 
 /* Collects string items. */
@@ -896,8 +892,9 @@ static sxml_status call_is_absolute(const sxml_function_call *call, sxml_sequenc
     sxml_string path;
     const sxml_status status = read_string(call, 0, &path);
     if (status == SXML_STATUS_OK) {
-        *result = boolean_result(has_file_scheme(path.utf8) ||
-                                 root_length(access.conventions, path.utf8) > 0);
+        *result = sxml_function_library_make_boolean((sxml_boolean_result){
+            .is_true = has_file_scheme(path.utf8) ||
+                       root_length(access.conventions, path.utf8) > 0});
     }
     return status;
 }
@@ -933,7 +930,8 @@ static sxml_status call_exists(const sxml_function_call *call, sxml_sequence *re
     sxml_file_kind kind;
     const sxml_status status = kind_of_argument(call, &kind);
     if (status == SXML_STATUS_OK) {
-        *result = boolean_result(kind != SXML_FILE_KIND_NONE);
+        *result =
+            sxml_function_library_make_boolean((sxml_boolean_result){.is_true = kind != SXML_FILE_KIND_NONE});
     }
     return status;
 }
@@ -942,7 +940,8 @@ static sxml_status call_is_dir(const sxml_function_call *call, sxml_sequence *re
     sxml_file_kind kind;
     const sxml_status status = kind_of_argument(call, &kind);
     if (status == SXML_STATUS_OK) {
-        *result = boolean_result(kind == SXML_FILE_KIND_DIRECTORY);
+        *result =
+            sxml_function_library_make_boolean((sxml_boolean_result){.is_true = kind == SXML_FILE_KIND_DIRECTORY});
     }
     return status;
 }
@@ -951,7 +950,8 @@ static sxml_status call_is_file(const sxml_function_call *call, sxml_sequence *r
     sxml_file_kind kind;
     const sxml_status status = kind_of_argument(call, &kind);
     if (status == SXML_STATUS_OK) {
-        *result = boolean_result(kind == SXML_FILE_KIND_FILE);
+        *result =
+            sxml_function_library_make_boolean((sxml_boolean_result){.is_true = kind == SXML_FILE_KIND_FILE});
     }
     return status;
 }
@@ -1009,15 +1009,15 @@ static sxml_status call_size(const sxml_function_call *call, sxml_sequence *resu
     const file_access access = access_of(call);
     existing_path existing;
     sxml_status status = read_existing(&access, &existing);
-    bool is_recursive = false;
+    sxml_boolean_result recursive = {.is_true = false};
     if (status == SXML_STATUS_OK) {
-        status = read_boolean(call, 1, &is_recursive);
+        status = read_boolean(call, 1, &recursive);
     }
     uint64_t total = 0;
     if (status == SXML_STATUS_OK && existing.description.file_kind == SXML_FILE_KIND_FILE) {
         total = existing.description.byte_count;
     } else if (status == SXML_STATUS_OK &&
-               existing.description.file_kind == SXML_FILE_KIND_DIRECTORY && is_recursive) {
+               existing.description.file_kind == SXML_FILE_KIND_DIRECTORY && recursive.is_true) {
         directory_walk walk = directory_walk_empty(call->item_heap);
         status = walk_everything(&access, &walk, text_view(&existing.absolute));
         for (size_t found_index = 0;
@@ -1095,9 +1095,10 @@ static sxml_status call_create_dir(const sxml_function_call *call, sxml_sequence
 /* file:create-temp-file and file:create-temp-dir ($prefix, $suffix, $dir)
    (3.3, 3.4): in $dir, which must be a directory (file:no-dir), or in the
    temporary-file directory. */
-static sxml_status create_temporary(const sxml_function_call *call, bool is_directory,
+static sxml_status create_temporary(const sxml_function_call *call, sxml_file_kind kind,
                                     sxml_sequence *result) {
     const file_access access = access_of(call);
+    const bool is_directory = kind == SXML_FILE_KIND_DIRECTORY;
     optional_string prefix;
     optional_string suffix;
     optional_string directory;
@@ -1155,11 +1156,11 @@ static sxml_status create_temporary(const sxml_function_call *call, bool is_dire
 }
 
 static sxml_status call_create_temp_dir(const sxml_function_call *call, sxml_sequence *result) {
-    return create_temporary(call, true, result);
+    return create_temporary(call, SXML_FILE_KIND_DIRECTORY, result);
 }
 
 static sxml_status call_create_temp_file(const sxml_function_call *call, sxml_sequence *result) {
-    return create_temporary(call, false, result);
+    return create_temporary(call, SXML_FILE_KIND_FILE, result);
 }
 
 static sxml_status remove_path(const file_access *access, sxml_byte_view path) {
@@ -1178,9 +1179,9 @@ static sxml_status call_delete(const sxml_function_call *call, sxml_sequence *re
     if (status == SXML_STATUS_OK) {
         status = read_absolute(&access, 0, &absolute);
     }
-    bool is_recursive = false;
+    sxml_boolean_result recursive = {.is_true = false};
     if (status == SXML_STATUS_OK) {
-        status = read_boolean(call, 1, &is_recursive);
+        status = read_boolean(call, 1, &recursive);
     }
     sxml_file_description description;
     if (status == SXML_STATUS_OK) {
@@ -1190,10 +1191,10 @@ static sxml_status call_delete(const sxml_function_call *call, sxml_sequence *re
         directory_walk walk = directory_walk_empty(call->item_heap);
         status = walk_directory(&access, &walk,
                                 (walk_step){.directory = text_view(&absolute), .depth = 0});
-        if (status == SXML_STATUS_OK && walk.found.paths.element_count > 0 && !is_recursive) {
+        if (status == SXML_STATUS_OK && walk.found.paths.element_count > 0 && !recursive.is_true) {
             status = report(call, &is_dir_error);
         }
-        if (status == SXML_STATUS_OK && is_recursive) {
+        if (status == SXML_STATUS_OK && recursive.is_true) {
             directory_walk_release(&walk);
             walk = directory_walk_empty(call->item_heap);
             status = walk_everything(&access, &walk, text_view(&absolute));
@@ -1318,6 +1319,8 @@ typedef struct transfer {
     sxml_file_description target_description;
     /* target/name(source) when the target is a directory. */
     sxml_library_text destination;
+    /* Whether source and target name the same path (no effect). */
+    bool is_same;
 } transfer;
 
 static void transfer_release(transfer *paths) {
@@ -1328,10 +1331,10 @@ static void transfer_release(transfer *paths) {
 
 /* Reads and checks $source and $target (3.1, 3.6): file:not-found for no
    source, file:exists for a directory onto a file, file:cyclic for a
-   target inside the source directory. *is_same is true when both name the
-   same path (no effect). */
-static sxml_status read_transfer(const file_access *access, transfer *paths, bool *is_same) {
-    *is_same = false;
+   target inside the source directory. paths->is_same is true when both
+   name the same path (no effect). */
+static sxml_status read_transfer(const file_access *access, transfer *paths) {
+    paths->is_same = false;
     paths->source = text_empty(access->call->item_heap);
     paths->target = text_empty(access->call->item_heap);
     paths->destination = text_empty(access->call->item_heap);
@@ -1357,7 +1360,7 @@ static sxml_status read_transfer(const file_access *access, transfer *paths, boo
         return report(access->call, &not_found_error);
     }
     if (views_equal(source, target)) {
-        *is_same = true;
+        paths->is_same = true;
         return SXML_STATUS_OK;
     }
     const bool is_directory = paths->source_description.file_kind == SXML_FILE_KIND_DIRECTORY;
@@ -1466,9 +1469,8 @@ static sxml_status call_copy(const sxml_function_call *call, sxml_sequence *resu
     *result = sxml_sequence_empty();
     const file_access access = access_of(call);
     transfer paths;
-    bool is_same = false;
-    sxml_status status = read_transfer(&access, &paths, &is_same);
-    if (status == SXML_STATUS_OK && !is_same) {
+    sxml_status status = read_transfer(&access, &paths);
+    if (status == SXML_STATUS_OK && !paths.is_same) {
         sxml_file_description destination;
         status = describe(&access, text_view(&paths.destination), &destination);
         if (status == SXML_STATUS_OK &&
@@ -1506,10 +1508,9 @@ static sxml_status call_move(const sxml_function_call *call, sxml_sequence *resu
     *result = sxml_sequence_empty();
     const file_access access = access_of(call);
     transfer paths;
-    bool is_same = false;
-    sxml_status status = read_transfer(&access, &paths, &is_same);
+    sxml_status status = read_transfer(&access, &paths);
     sxml_file_description destination;
-    if (status == SXML_STATUS_OK && !is_same) {
+    if (status == SXML_STATUS_OK && !paths.is_same) {
         status = describe(&access, text_view(&paths.destination), &destination);
         if (status == SXML_STATUS_OK && destination.file_kind == SXML_FILE_KIND_DIRECTORY) {
             status = report(call, &is_dir_error);
@@ -1964,7 +1965,10 @@ typedef struct text_options {
    read by the option parameter conventions; newlines are normalized by
    default (4.6), always for the -lines function (4.7). Release
    options->option_values. */
-static sxml_status read_text_options(const sxml_function_call *call, bool is_lines,
+/* How a file:read-text function returns the text: whole, or as lines. */
+typedef enum text_reading { SXML_TEXT_READING_WHOLE, SXML_TEXT_READING_LINES } text_reading;
+
+static sxml_status read_text_options(const sxml_function_call *call, text_reading reading,
                                      text_options *options) {
     memset(options, 0, sizeof(*options));
     options->normalizes_newlines = true;
@@ -1997,7 +2001,8 @@ static sxml_status read_text_options(const sxml_function_call *call, bool is_lin
             (sxml_option_lookup){.values = values, .option_index = SXML_FILE_TEXT_OPTION_ENCODING})
             .utf8;
     options->normalizes_newlines =
-        is_lines || !sxml_function_library_option_is_false(
+        reading == SXML_TEXT_READING_LINES ||
+        !sxml_function_library_option_is_false(
                         (sxml_option_lookup){.values = values,
                                              .option_index = SXML_FILE_TEXT_OPTION_NORMALIZE_NEWLINES});
     options->has_fallback = sxml_function_library_option_is_true(
@@ -2008,14 +2013,14 @@ static sxml_status read_text_options(const sxml_function_call *call, bool is_lin
 /* Reads and decodes the file of argument 0 into *text (4.6): the encoding
    bin:infer-encoding infers, file:unknown-encoding, file:io-error for
    octets or characters that do not decode without fallback. */
-static sxml_status read_text_file(const sxml_function_call *call, bool is_lines,
+static sxml_status read_text_file(const sxml_function_call *call, text_reading reading,
                                   sxml_library_text *text) {
     const file_access access = access_of(call);
     text_options options;
     existing_path existing;
     sxml_status status = read_existing_file(&access, &existing);
     if (status == SXML_STATUS_OK) {
-        status = read_text_options(call, is_lines, &options);
+        status = read_text_options(call, reading, &options);
     } else {
         memset(&options, 0, sizeof(options));
     }
@@ -2061,7 +2066,7 @@ static sxml_status read_text_file(const sxml_function_call *call, bool is_lines,
 /* file:read-text($file, $options := ()) as xs:string (4.6). */
 static sxml_status call_read_text(const sxml_function_call *call, sxml_sequence *result) {
     sxml_library_text text = text_empty(call->item_heap);
-    sxml_status status = read_text_file(call, false, &text);
+    sxml_status status = read_text_file(call, SXML_TEXT_READING_WHOLE, &text);
     if (status == SXML_STATUS_OK) {
         status = make_text_result(call, text_view(&text), result);
     }
@@ -2073,7 +2078,7 @@ static sxml_status call_read_text(const sxml_function_call *call, sxml_sequence 
    text split at LF, a final empty line left out. */
 static sxml_status call_read_text_lines(const sxml_function_call *call, sxml_sequence *result) {
     sxml_library_text text = text_empty(call->item_heap);
-    sxml_status status = read_text_file(call, true, &text);
+    sxml_status status = read_text_file(call, SXML_TEXT_READING_LINES, &text);
     string_results results = {.builder = NULL};
     if (status == SXML_STATUS_OK) {
         status = string_results_start(call, &results);
@@ -2230,14 +2235,14 @@ static bool glob_matches(sxml_string pattern, sxml_string name) {
 static sxml_status call_list(const sxml_function_call *call, sxml_sequence *result) {
     const file_access access = access_of(call);
     sxml_library_text absolute = text_empty(call->item_heap);
-    bool is_recursive = false;
+    sxml_boolean_result recursive = {.is_true = false};
     optional_string pattern;
     sxml_status status = require_file_system(&access);
     if (status == SXML_STATUS_OK) {
         status = read_absolute(&access, 0, &absolute);
     }
     if (status == SXML_STATUS_OK) {
-        status = read_boolean(call, 1, &is_recursive);
+        status = read_boolean(call, 1, &recursive);
     }
     if (status == SXML_STATUS_OK) {
         status = read_optional_string(call, 2, &pattern);
@@ -2297,7 +2302,7 @@ static sxml_status call_list(const sxml_function_call *call, sxml_sequence *resu
                 (!pattern.has_value || glob_matches(pattern.string, name_string))) {
                 status = string_results_add(call, &results, text_view(&relative));
             }
-            if (status == SXML_STATUS_OK && is_recursive && kind == SXML_FILE_KIND_DIRECTORY) {
+            if (status == SXML_STATUS_OK && recursive.is_true && kind == SXML_FILE_KIND_DIRECTORY) {
                 status = append_name(access.conventions, &directory, name);
                 if (status == SXML_STATUS_OK) {
                     status = path_store_add(&directories, text_view(&directory), no_details);
@@ -2726,13 +2731,8 @@ static bool may_descend(const descendants_state *walk, size_t depth) {
     return walk->depth_limit > 0 && (uint64_t)depth < (uint64_t)walk->depth_limit;
 }
 
-/* Lists the next directory into walk->entries; false when none is left. */
-static sxml_status list_next_directory(const file_access *access, descendants_state *walk,
-                                       bool *has_directory) {
-    *has_directory = walk->next_directory < walk->directories.paths.element_count;
-    if (!*has_directory) {
-        return SXML_STATUS_OK;
-    }
+/* Lists the next directory, which there is, into walk->entries. */
+static sxml_status list_next_directory(const file_access *access, descendants_state *walk) {
     const size_t directory_index = walk->next_directory;
     walk->next_directory += 1;
     walk->entry_depth = path_store_at(&walk->directories, directory_index)->depth;
@@ -2807,8 +2807,9 @@ static const sxml_static_error predicate_type_error = {
 
 /* The truth of a predicate's value (taken over), xs:boolean?: the empty
    sequence is false (5.3); anything else is XPTY0004. */
-static sxml_status read_truth(const sxml_native_step_request *request, bool *is_true) {
-    *is_true = false;
+static sxml_status read_truth(const sxml_native_step_request *request,
+                              sxml_boolean_result *truth) {
+    truth->is_true = false;
     const sxml_sequence value = request->call_result;
     uint64_t item_count = 0;
     sxml_status status = sxml_sequence_count(value, request->call->error_record, &item_count);
@@ -2823,7 +2824,7 @@ static sxml_status read_truth(const sxml_native_step_request *request, bool *is_
         if (sxml_item_get_kind(item) == SXML_ITEM_KIND_ATOMIC &&
             sxml_atomic_item_get_datum(item, &datum) == SXML_STATUS_OK &&
             datum.datum_kind == SXML_DATUM_KIND_BOOLEAN) {
-            *is_true = datum.datum_details.boolean;
+            truth->is_true = datum.datum_details.boolean;
         } else {
             status = sxml_function_library_report(request->call, &predicate_type_error);
         }
@@ -2836,10 +2837,11 @@ static sxml_status read_truth(const sxml_native_step_request *request, bool *is_
 
 /* Keeps the current entry when it passed the filter, then decides whether
    to descend: asks the recurse predicate, or descends by the depth. */
-static sxml_status after_filter(const descendants_step *current_step, bool is_kept) {
+static sxml_status after_filter(const descendants_step *current_step,
+                                sxml_boolean_result kept) {
     descendants_state *walk = current_step->walk;
     sxml_status status = SXML_STATUS_OK;
-    if (is_kept) {
+    if (kept.is_true) {
         status = path_store_add(&walk->results, text_view(&walk->entry_reported),
                                 descendants_directory);
     }
@@ -2901,20 +2903,20 @@ static sxml_status step_descendants(const sxml_native_step_request *request,
     if (!walk->is_started) {
         status = start_descendants(&access, walk);
     } else if (walk->phase == SXML_DESCENDANTS_PHASE_FILTERED) {
-        bool is_kept = false;
-        status = read_truth(request, &is_kept);
+        sxml_boolean_result kept = {.is_true = false};
+        status = read_truth(request, &kept);
         if (status == SXML_STATUS_OK) {
             step->step_kind = SXML_NATIVE_STEP_KIND_FINISH;
-            status = after_filter(&current_step, is_kept);
+            status = after_filter(&current_step, kept);
             if (status == SXML_STATUS_OK && walk->phase == SXML_DESCENDANTS_PHASE_RECURSED) {
                 return SXML_STATUS_OK;
             }
         }
     } else if (walk->phase == SXML_DESCENDANTS_PHASE_RECURSED) {
-        bool descends = false;
+        sxml_boolean_result descends = {.is_true = false};
         status = read_truth(request, &descends);
         walk->phase = SXML_DESCENDANTS_PHASE_NEXT_ENTRY;
-        if (status == SXML_STATUS_OK && descends) {
+        if (status == SXML_STATUS_OK && descends.is_true) {
             status = path_store_add(&walk->directories, text_view(&walk->entry_path),
                                     (stored_path){.span = {.start = 0, .end = 0},
                                                   .file_kind = SXML_FILE_KIND_DIRECTORY,
@@ -2928,14 +2930,10 @@ static sxml_status step_descendants(const sxml_native_step_request *request,
     while (status == SXML_STATUS_OK) {
         if (walk->next_directory == 0 ||
             walk->next_entry >= walk->entries.names.paths.element_count) {
-            bool has_directory = false;
-            status = list_next_directory(&access, walk, &has_directory);
-            if (status != SXML_STATUS_OK) {
-                break;
-            }
-            if (!has_directory) {
+            if (walk->next_directory >= walk->directories.paths.element_count) {
                 return finish_descendants(&access, walk, step);
             }
+            status = list_next_directory(&access, walk);
             continue;
         }
         const size_t entry_index = walk->next_entry;
@@ -2949,7 +2947,7 @@ static sxml_status step_descendants(const sxml_native_step_request *request,
             return request_predicate(&current_step, SXML_FILE_DESCENDANTS_OPTION_FILTER);
         }
         step->step_kind = SXML_NATIVE_STEP_KIND_FINISH;
-        status = after_filter(&current_step, true);
+        status = after_filter(&current_step, (sxml_boolean_result){.is_true = true});
         if (status == SXML_STATUS_OK && walk->phase == SXML_DESCENDANTS_PHASE_RECURSED) {
             return SXML_STATUS_OK;
         }

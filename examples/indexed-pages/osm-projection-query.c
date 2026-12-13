@@ -71,10 +71,11 @@ static void check(sxml_status status) {
 #endif
 
 /* Public positioned-source callback. Only this application touches files. */
-static sxml_status read_position(void *state, uint64_t offset, sxml_memory_view destination,
-                                 uint64_t ticket, sxml_storage_read_reply *reply) {
+static sxml_status read_position(void *state, sxml_storage_read_request request,
+                                 sxml_storage_read_reply *reply) {
     opened_file *file = state;
-    (void)ticket;
+    const uint64_t offset = request.offset;
+    const sxml_memory_view destination = request.destination;
     if (offset > INT64_MAX || seek_file(file->stream, (int64_t)offset, SEEK_SET) != 0) {
         return SXML_STATUS_INPUT_OUTPUT_FAILED;
     }
@@ -96,9 +97,11 @@ static void open_file(opened_file *file, const char *path, size_t maximum_bytes)
     file->size = (uint64_t)size;
     static const sxml_storage_source_operations operations = {.read = read_position};
     check(sxml_storage_reader_create(sxml_default_allocator(),
-        (sxml_storage_source){.state = file, .operations = &operations, .generation = 1,
-                              .byte_count = file->size},
-        maximum_bytes, &file->reader));
+        &(sxml_storage_reader_configuration){
+            .source = {.state = file, .operations = &operations, .generation = 1,
+                       .byte_count = file->size},
+            .maximum_bytes = maximum_bytes},
+        &file->reader));
 }
 
 static sxml_byte_view read_range(opened_file *file, sxml_storage_range range) {

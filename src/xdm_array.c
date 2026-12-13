@@ -943,8 +943,8 @@ static bool can_store_sequence_leaf(sxml_sequence value) {
 static bool read_sequence_tree_operand(sxml_sequence value, sxml_array_item_span *operand) {
     sxml_concatenation_view parts;
     if (sxml_sequence_read_concatenation(value, &parts)) {
-        for (size_t i = 0; i < parts.count; ++i) {
-            if (!can_store_sequence_leaf(parts.parts[i].sequence)) {
+        for (size_t index = 0; index < parts.count; ++index) {
+            if (!can_store_sequence_leaf(parts.parts[index].sequence)) {
                 return false;
             }
         }
@@ -970,9 +970,9 @@ static sxml_status make_sequence_tree_operand(sxml_item_heap *heap, const sxml_a
 }
 
 static bool concatenation_is_large(sxml_sequence value) {
-    enum { part_limit = 32 };
+    enum { SXML_CONCATENATION_PART_LIMIT = 32 };
     sxml_concatenation_view parts;
-    return sxml_sequence_read_concatenation(value, &parts) && parts.count >= part_limit;
+    return sxml_sequence_read_concatenation(value, &parts) && parts.count >= SXML_CONCATENATION_PART_LIMIT;
 }
 
 sxml_status sxml_sequence_join_stored_pair(sxml_item_heap *heap, sxml_sequence_view pair, sxml_sequence *result) {

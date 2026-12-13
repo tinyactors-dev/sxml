@@ -791,18 +791,22 @@ static sxml_status normalize_uri_text(const static_reader *reader, sxml_byte_vie
     return status;
 }
 
-/* Writes to *is_known whether collation_uri is one the host binds or the
+typedef struct collation_knowledge {
+    bool is_known;
+} collation_knowledge;
+
+/* Writes to knowledge->is_known whether collation_uri is one the host binds or the
    processor supports (its UCA collation feature serves UCA URIs, D213).
    Fails as sxml_collation_resolve. */
 static sxml_status find_known_collation(const sxml_xquery_static_context *context,
-                                        sxml_byte_view collation_uri, bool *is_known) {
+                                        sxml_byte_view collation_uri, collation_knowledge *knowledge) {
     const sxml_collation_binding_view bindings =
         context->xpath.unit_static_context.collation_bindings;
     for (size_t binding_index = 0; binding_index < bindings.collation_binding_count;
          binding_index += 1) {
         if (sxml_byte_view_equals(bindings.collation_bindings[binding_index].collation_uri,
                                   collation_uri)) {
-            *is_known = true;
+            knowledge->is_known = true;
             return SXML_STATUS_OK;
         }
     }
@@ -811,7 +815,7 @@ static sxml_status find_known_collation(const sxml_xquery_static_context *contex
         &(sxml_collation_resolution_request){.processor = context->xpath.processor,
                                              .collation_uri = collation_uri},
         &resolution);
-    *is_known = status == SXML_STATUS_OK && resolution.is_supported;
+    knowledge->is_known = status == SXML_STATUS_OK && resolution.is_supported;
     return status;
 }
 
@@ -858,12 +862,12 @@ static sxml_status read_base_uri_and_collation(const static_reader *reader,
             return status;
         }
         context->default_collation_memory = resolution.memory;
-        bool is_known = false;
-        status = find_known_collation(context, resolution.uri, &is_known);
+        collation_knowledge knowledge = {.is_known = false};
+        status = find_known_collation(context, resolution.uri, &knowledge);
         if (status != SXML_STATUS_OK) {
             return status;
         }
-        if (!is_known) {
+        if (!knowledge.is_known) {
             return report(reader, survey->default_collation_declaration,
                           SXML_BYTE_VIEW_FROM_LITERAL(
                               "XQST0038 the default collation is not supported"));
@@ -2908,11 +2912,11 @@ static const sxml_xquery_declared_function *find_declared(
             }
         }
     }
-    for (size_t i = first; i < count; ++i) {
-        if (names != NULL && names[i].key != name) {
+    for (size_t name_index = first; name_index < count; ++name_index) {
+        if (names != NULL && names[name_index].key != name) {
             break;
         }
-        const size_t position = names == NULL ? i : names[i].position;
+        const size_t position = names == NULL ? name_index : names[name_index].position;
         const sxml_xquery_declared_function *function = &context->declared_functions[position];
         if (function->function_name.index == name &&
             query->arity >= function->required_count && query->arity <= function->parameter_count) {

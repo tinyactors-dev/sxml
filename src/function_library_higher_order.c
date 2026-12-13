@@ -3905,11 +3905,10 @@ static sxml_status call_op(const sxml_function_call *call, sxml_sequence *result
 static sxml_status step_for_each(const sxml_native_step_request *request, sxml_native_step *step) {
     if (request->step_number == 0 && request->item_demand == 0 &&
         !request->has_input_cursor && !request->yields_items) {
-        bool handled;
-        sxml_sequence result;
-        const sxml_status status = sxml_evaluate_scalar_for_each(request->call, &handled, &result);
-        if (status != SXML_STATUS_OK || handled) {
-            return status != SXML_STATUS_OK ? status : finish_with(result, step);
+        sxml_scalar_outcome outcome;
+        const sxml_status status = sxml_evaluate_scalar_for_each(request->call, &outcome);
+        if (status != SXML_STATUS_OK || outcome.handled) {
+            return status != SXML_STATUS_OK ? status : finish_with(outcome.result, step);
         }
     }
     return sxml_traversal_step(request, step, SXML_TRAVERSAL_OPERATION_FOR_EACH);
@@ -3927,11 +3926,10 @@ static const sxml_resumable_native_body for_each_body = {
 static sxml_status step_filter(const sxml_native_step_request *request, sxml_native_step *step) {
     if (request->step_number == 0 && request->item_demand == 0 &&
         !request->has_input_cursor && !request->yields_items) {
-        bool handled;
-        sxml_sequence result;
-        const sxml_status status = sxml_evaluate_scalar_filter(request->call, &handled, &result);
-        if (status != SXML_STATUS_OK || handled) {
-            return status != SXML_STATUS_OK ? status : finish_with(result, step);
+        sxml_scalar_outcome outcome;
+        const sxml_status status = sxml_evaluate_scalar_filter(request->call, &outcome);
+        if (status != SXML_STATUS_OK || outcome.handled) {
+            return status != SXML_STATUS_OK ? status : finish_with(outcome.result, step);
         }
     }
     return sxml_traversal_step(request, step, SXML_TRAVERSAL_OPERATION_FILTER);
@@ -3949,12 +3947,12 @@ static const sxml_resumable_native_body filter_body = {
 static sxml_status step_scalar_quantifier(const sxml_native_step_request *request,
                                           sxml_native_step *step, sxml_traversal_operation operation) {
     if (request->step_number == 0 && !request->has_input_cursor && !request->yields_items) {
-        bool handled;
-        sxml_sequence result;
-        const bool every = operation == SXML_TRAVERSAL_OPERATION_EVERY;
-        const sxml_status status = sxml_evaluate_scalar_quantifier(request->call, every, &handled, &result);
-        if (status != SXML_STATUS_OK || handled) {
-            return status != SXML_STATUS_OK ? status : finish_with(result, step);
+        sxml_scalar_outcome outcome;
+        const sxml_scalar_loop_operation quantifier =
+            operation == SXML_TRAVERSAL_OPERATION_EVERY ? SXML_SCALAR_LOOP_EVERY : SXML_SCALAR_LOOP_SOME;
+        const sxml_status status = sxml_evaluate_scalar_quantifier(request->call, quantifier, &outcome);
+        if (status != SXML_STATUS_OK || outcome.handled) {
+            return status != SXML_STATUS_OK ? status : finish_with(outcome.result, step);
         }
     }
     return sxml_traversal_step(request, step, operation);

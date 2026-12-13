@@ -905,8 +905,9 @@ static sxml_status sxml_stream_resume(sxml_dynamic_context *dynamic_context,
     if (document->is_finished) {
         return SXML_STATUS_INVALID_ARGUMENT;
     }
-    const sxml_status status =
-        sxml_xml_incremental_parse_resume(document->parse, &document->is_finished);
+    const sxml_status status = sxml_xml_incremental_parse_resume(document->parse);
+    document->is_finished =
+        status == SXML_STATUS_OK && sxml_xml_incremental_parse_is_finished(document->parse);
     /* Each element read grants its steps (D295): the step bound of a
        streamed evaluation grows with the input it reads. */
     sxml_dynamic_context_grant_steps(
@@ -1343,6 +1344,11 @@ static sxml_status sxml_stream_resolve_test(const sxml_dynamic_context *dynamic_
     return SXML_STATUS_OK;
 }
 
+/* Whether a node matched a test. */
+typedef struct sxml_stream_match {
+    bool matches;
+} sxml_stream_match;
+
 /* Whether a node of kind and name matches a simple test (XPath 4.0,
    4.6.5). */
 typedef struct sxml_stream_candidate_kind {
@@ -1352,12 +1358,12 @@ typedef struct sxml_stream_candidate_kind {
 } sxml_stream_candidate_kind;
 
 static sxml_status sxml_stream_test_matches(const sxml_dynamic_context *dynamic_context,
-                                            sxml_stream_candidate_kind candidate, bool *matches) {
+                                            sxml_stream_candidate_kind candidate, sxml_stream_match *answer) {
     const sxml_stream_test *test = candidate.test;
     const sxml_node_test *node_test = &test->node_test;
-    *matches =
+    answer->matches =
         node_test->node_kind == SXML_NODE_KIND_ANY || node_test->node_kind == candidate.node_kind;
-    if (!*matches || node_test->node_kind == SXML_NODE_KIND_ANY) {
+    if (!answer->matches || node_test->node_kind == SXML_NODE_KIND_ANY) {
         return SXML_STATUS_OK;
     }
     const sxml_name_test *name_test = &node_test->name_test;
@@ -1365,20 +1371,20 @@ static sxml_status sxml_stream_test_matches(const sxml_dynamic_context *dynamic_
         return SXML_STATUS_OK;
     }
     if (name_test->name_test_kind == SXML_NAME_TEST_KIND_EXPANDED_NAME) {
-        *matches = name_test->expanded_name.index == candidate.node_name.index;
+        answer->matches = name_test->expanded_name.index == candidate.node_name.index;
         return SXML_STATUS_OK;
     }
     sxml_name_parts parts;
     const sxml_status status = sxml_name_pool_get_name_parts(
         sxml_item_heap_get_name_pool(dynamic_context->item_heap), candidate.node_name, &parts);
     if (status != SXML_STATUS_OK) {
-        *matches = false;
+        answer->matches = false;
         return status;
     }
     if (name_test->name_test_kind == SXML_NAME_TEST_KIND_NAMESPACE_WILDCARD) {
-        *matches = parts.namespace_uri.index == name_test->namespace_uri.index;
+        answer->matches = parts.namespace_uri.index == name_test->namespace_uri.index;
     } else {
-        *matches = parts.local_name.byte_count == name_test->local_name.byte_count &&
+        answer->matches = parts.local_name.byte_count == name_test->local_name.byte_count &&
                    (parts.local_name.byte_count == 0 ||
                     memcmp(parts.local_name.bytes, name_test->local_name.bytes,
                            parts.local_name.byte_count) == 0);
@@ -1393,10 +1399,10 @@ typedef struct sxml_stream_node_question {
 } sxml_stream_node_question;
 
 static sxml_status sxml_stream_node_matches(sxml_dynamic_context *dynamic_context,
-                                            sxml_stream_node_question question, bool *matches) {
+                                            sxml_stream_node_question question, sxml_stream_match *answer) {
     const sxml_stream_test *test = question.test;
     const sxml_item node_item = question.node_item;
-    *matches = false;
+    answer->matches = false;
     if (!test->is_simple) {
         sxml_type_match match = {.is_match = false};
         const sxml_status status = sxml_evaluator_match_sequence_type(
@@ -1406,7 +1412,7 @@ static sxml_status sxml_stream_node_matches(sxml_dynamic_context *dynamic_contex
                                                          .occurrence = SXML_OCCURRENCE_EXACTLY_ONE},
                                        .error_record = dynamic_context->error_record},
             &match);
-        *matches = match.is_match;
+        answer->matches = match.is_match;
         return status;
     }
     sxml_node_reference node;
@@ -1422,7 +1428,7 @@ static sxml_status sxml_stream_node_matches(sxml_dynamic_context *dynamic_contex
         dynamic_context,
         (sxml_stream_candidate_kind){
             .test = test, .node_kind = description.node_kind, .node_name = description.node_name},
-        matches);
+        answer);
 }
 
 /* ---------------------------------------------------------- The task */
@@ -2354,10 +2360,15 @@ static sxml_status sxml_stream_pass_element(sxml_dynamic_context *dynamic_contex
     return sxml_stream_skip_to(dynamic_context, state, state->candidate_depth);
 }
 
+/* Whether a search found the next candidate. */
+typedef struct sxml_stream_candidate_search {
+    bool has_candidate;
+} sxml_stream_candidate_search;
+
 /* The next node of the tree walk that matches the test; false at its end. */
 static sxml_status sxml_stream_next_tree_candidate(sxml_dynamic_context *dynamic_context,
-                                                   sxml_stream_state *state, bool *has_candidate) {
-    *has_candidate = false;
+                                                   sxml_stream_state *state, sxml_stream_candidate_search *search) {
+    search->has_candidate = false;
     for (;;) {
         sxml_node_iteration_step step = {.has_node = false};
         sxml_status status = sxml_axis_iterator_next(&state->tree_iterator, &step);
@@ -2365,11 +2376,11 @@ static sxml_status sxml_stream_next_tree_candidate(sxml_dynamic_context *dynamic
             return status;
         }
         sxml_item item = sxml_node_item_make(step.node);
-        bool matches = false;
+        sxml_stream_match answer = {.matches = false};
         status = sxml_stream_node_matches(
             dynamic_context, (sxml_stream_node_question){.test = &state->test, .node_item = item},
-            &matches);
-        if (status != SXML_STATUS_OK || !matches) {
+            &answer);
+        if (status != SXML_STATUS_OK || !answer.matches) {
             sxml_item_release(item);
             if (status != SXML_STATUS_OK) {
                 return status;
@@ -2378,7 +2389,7 @@ static sxml_status sxml_stream_next_tree_candidate(sxml_dynamic_context *dynamic
         }
         state->candidate = item;
         state->candidate_source = SXML_STREAM_CANDIDATE_LEAF;
-        *has_candidate = true;
+        search->has_candidate = true;
         return SXML_STATUS_OK;
     }
 }
@@ -2386,8 +2397,8 @@ static sxml_status sxml_stream_next_tree_candidate(sxml_dynamic_context *dynamic
 /* Reads events to the next candidate of the step, or finishes the task at
    the end of origin's content. */
 static sxml_status sxml_stream_next_event_candidate(sxml_dynamic_context *dynamic_context,
-                                                    sxml_stream_state *state, bool *has_candidate) {
-    *has_candidate = false;
+                                                    sxml_stream_state *state, sxml_stream_candidate_search *search) {
+    search->has_candidate = false;
     sxml_stream_document *document = state->document;
     for (;;) {
         sxml_stream_event event;
@@ -2423,7 +2434,7 @@ static sxml_status sxml_stream_next_event_candidate(sxml_dynamic_context *dynami
                 continue;
             }
             const sxml_stream_element *element = sxml_stream_element_at(document, depth - 1U);
-            bool matches = false;
+            sxml_stream_match answer = {.matches = false};
             state->candidate_depth = depth;
             if (state->test.is_simple) {
                 status = sxml_stream_test_matches(
@@ -2431,11 +2442,11 @@ static sxml_status sxml_stream_next_event_candidate(sxml_dynamic_context *dynami
                     (sxml_stream_candidate_kind){.test = &state->test,
                                                  .node_kind = SXML_NODE_KIND_ELEMENT,
                                                  .node_name = element->event.element_name},
-                    &matches);
+                    &answer);
             } else {
-                matches = true;
+                answer.matches = true;
             }
-            if (status == SXML_STATUS_OK && matches) {
+            if (status == SXML_STATUS_OK && answer.matches) {
                 status = sxml_stream_element_window(
                     dynamic_context,
                     (sxml_stream_element_request){.document = document, .is_full = false},
@@ -2445,13 +2456,13 @@ static sxml_status sxml_stream_next_event_candidate(sxml_dynamic_context *dynami
                         dynamic_context,
                         (sxml_stream_node_question){.test = &state->test,
                                                     .node_item = state->candidate},
-                        &matches);
+                        &answer);
                 }
             }
             if (status != SXML_STATUS_OK) {
                 return status;
             }
-            if (!matches) {
+            if (!answer.matches) {
                 sxml_item_release(state->candidate);
                 state->candidate = (sxml_item){.representation = 0};
                 status = sxml_stream_pass_element(dynamic_context, state);
@@ -2461,7 +2472,7 @@ static sxml_status sxml_stream_next_event_candidate(sxml_dynamic_context *dynami
                 continue;
             }
             state->candidate_source = SXML_STREAM_CANDIDATE_OPEN_ELEMENT;
-            *has_candidate = true;
+            search->has_candidate = true;
             return SXML_STATUS_OK;
         }
         case SXML_STREAM_EVENT_TEXT:
@@ -2476,47 +2487,51 @@ static sxml_status sxml_stream_next_event_candidate(sxml_dynamic_context *dynami
             } else if (event.event_kind == SXML_STREAM_EVENT_PROCESSING_INSTRUCTION) {
                 kind = SXML_NODE_KIND_PROCESSING_INSTRUCTION;
             }
-            bool matches = true;
+            sxml_stream_match answer = {.matches = true};
             if (state->test.is_simple && kind != SXML_NODE_KIND_PROCESSING_INSTRUCTION) {
                 status = sxml_stream_test_matches(
                     dynamic_context,
                     (sxml_stream_candidate_kind){
                         .test = &state->test, .node_kind = kind, .node_name = {.index = 0}},
-                    &matches);
+                    &answer);
             }
-            if (status == SXML_STATUS_OK && matches) {
+            if (status == SXML_STATUS_OK && answer.matches) {
                 status = sxml_stream_leaf_window(document, &event, &state->candidate);
             }
-            if (status == SXML_STATUS_OK && matches && state->candidate.representation != 0 &&
+            if (status == SXML_STATUS_OK && answer.matches && state->candidate.representation != 0 &&
                 (!state->test.is_simple || kind == SXML_NODE_KIND_PROCESSING_INSTRUCTION)) {
                 status = sxml_stream_node_matches(
                     dynamic_context,
                     (sxml_stream_node_question){.test = &state->test,
                                                 .node_item = state->candidate},
-                    &matches);
+                    &answer);
             }
             if (status != SXML_STATUS_OK) {
                 return status;
             }
-            if (!matches || state->candidate.representation == 0) {
+            if (!answer.matches || state->candidate.representation == 0) {
                 sxml_item_release(state->candidate);
                 state->candidate = (sxml_item){.representation = 0};
                 continue;
             }
             state->candidate_source = SXML_STREAM_CANDIDATE_LEAF;
-            *has_candidate = true;
+            search->has_candidate = true;
             return SXML_STATUS_OK;
         }
         }
     }
 }
 
+typedef struct sxml_stream_stop_check {
+    bool has_stopped;
+} sxml_stream_stop_check;
+
 /* FOLDS_ITERATIONS (glossary `streamed_iteration`): whether the state
    in fold ended the iteration, a control other than the xs:integer 0 (an
    xsl:break, XSLT 4.0, 7.2). */
 static sxml_status sxml_stream_has_stopped(sxml_dynamic_context *dynamic_context,
-                                           const sxml_stream_state *state, bool *has_stopped) {
-    *has_stopped = false;
+                                           const sxml_stream_state *state, sxml_stream_stop_check *check) {
+    check->has_stopped = false;
     if ((state->stream->flags & (uint32_t)SXML_IR_STREAM_FOLDS_ITERATIONS) == 0) {
         return SXML_STATUS_OK;
     }
@@ -2530,7 +2545,7 @@ static sxml_status sxml_stream_has_stopped(sxml_dynamic_context *dynamic_context
     sxml_sequence control = sxml_sequence_empty();
     if (sxml_sequence_get_representation(value) == SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM &&
         sxml_array_get_member(value.content, 0, &control) == SXML_STATUS_OK) {
-        *has_stopped =
+        check->has_stopped =
             sxml_sequence_get_representation(control) != SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM ||
             sxml_item_get_representation(control.content) != SXML_ITEM_REPRESENTATION_INTEGER ||
             control.content.payload.integer != 0;
@@ -2559,34 +2574,34 @@ static sxml_status sxml_stream_stop(sxml_dynamic_context *dynamic_context,
 /* Finds the next candidate and considers it, or finishes. */
 static sxml_status sxml_stream_next(sxml_dynamic_context *dynamic_context,
                                     sxml_stream_state *state) {
-    bool has_candidate = false;
-    bool has_stopped = false;
-    sxml_status status = sxml_stream_has_stopped(dynamic_context, state, &has_stopped);
+    sxml_stream_candidate_search search = {.has_candidate = false};
+    sxml_stream_stop_check stop_check = {.has_stopped = false};
+    sxml_status status = sxml_stream_has_stopped(dynamic_context, state, &stop_check);
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    if (has_stopped) {
+    if (stop_check.has_stopped) {
         return sxml_stream_stop(dynamic_context, state);
     }
     if (state->walks_tree) {
-        status = sxml_stream_next_tree_candidate(dynamic_context, state, &has_candidate);
+        status = sxml_stream_next_tree_candidate(dynamic_context, state, &search);
         if (status != SXML_STATUS_OK) {
             return status;
         }
-        if (!has_candidate && state->document != NULL) {
+        if (!search.has_candidate && state->document != NULL) {
             /* The end of a full window's descendants: back to the events. */
             state->walks_tree = false;
             sxml_item_release(state->tree_window);
             state->tree_window = (sxml_item){.representation = 0};
         }
     }
-    if (!has_candidate && !state->walks_tree && state->document != NULL) {
-        status = sxml_stream_next_event_candidate(dynamic_context, state, &has_candidate);
+    if (!search.has_candidate && !state->walks_tree && state->document != NULL) {
+        status = sxml_stream_next_event_candidate(dynamic_context, state, &search);
         if (status != SXML_STATUS_OK || state->is_suspended) {
             return status;
         }
     }
-    if (!has_candidate) {
+    if (!search.has_candidate) {
         return sxml_stream_finish(dynamic_context, state);
     }
     return sxml_stream_consider(dynamic_context, state);
@@ -2596,15 +2611,15 @@ static sxml_status sxml_stream_next(sxml_dynamic_context *dynamic_context,
 static sxml_status sxml_stream_take_predicate(sxml_dynamic_context *dynamic_context,
                                               sxml_stream_state *state) {
     const sxml_sequence value = sxml_evaluator_machine_take_value(dynamic_context);
-    bool selects = false;
+    sxml_predicate_outcome selection = {.selects = false};
     sxml_status status = sxml_evaluator_machine_test_predicate(
         dynamic_context, &(sxml_predicate_value){.value = value, .position = state->step_position},
-        &selects);
+        &selection);
     sxml_sequence_release(value);
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    if (selects) {
+    if (selection.selects) {
         return sxml_stream_select(dynamic_context, state);
     }
     const sxml_stream_candidate_source source = state->candidate_source;
@@ -3068,7 +3083,9 @@ static sxml_status sxml_stream_take_accumulation(sxml_dynamic_context *dynamic_c
         }
     } else if (caught != SXML_STATUS_OK) {
         status = sxml_stream_keep_failure(dynamic_context, state, caught);
-        for (size_t call_index = state->call_next + 1U; call_index < state->call_count;
+        /* call_count never exceeds the array; the second bound says so. */
+        for (size_t call_index = state->call_next + 1U;
+             call_index < state->call_count && call_index < STREAM_MAXIMUM_ACCUMULATION_COUNT;
              call_index += 1) {
             sxml_item_release(state->calls[call_index].node);
             state->calls[call_index].node = (sxml_item){.representation = 0};
@@ -3425,7 +3442,7 @@ typedef struct sxml_merge_element_question {
 
 static sxml_status sxml_merge_element_matches(sxml_dynamic_context *dynamic_context,
                                               sxml_merge_element_question question,
-                                              bool *matches) {
+                                              sxml_stream_match *answer) {
     sxml_stream_document *document = question.document;
     if (question.test->is_simple) {
         const sxml_stream_element *element =
@@ -3435,7 +3452,7 @@ static sxml_status sxml_merge_element_matches(sxml_dynamic_context *dynamic_cont
             (sxml_stream_candidate_kind){.test = question.test,
                                          .node_kind = SXML_NODE_KIND_ELEMENT,
                                          .node_name = element->event.element_name},
-            matches);
+            answer);
     }
     sxml_item window = {.representation = 0};
     sxml_status status = sxml_stream_element_window(
@@ -3444,7 +3461,7 @@ static sxml_status sxml_merge_element_matches(sxml_dynamic_context *dynamic_cont
     if (status == SXML_STATUS_OK) {
         status = sxml_stream_node_matches(
             dynamic_context,
-            (sxml_stream_node_question){.test = question.test, .node_item = window}, matches);
+            (sxml_stream_node_question){.test = question.test, .node_item = window}, answer);
     }
     sxml_item_release(window);
     return status;
@@ -3480,22 +3497,22 @@ static sxml_status sxml_merge_next_event_node(sxml_dynamic_context *dynamic_cont
         if (event.event_kind != SXML_STREAM_EVENT_START_ELEMENT) {
             continue;
         }
-        bool matches = false;
+        sxml_stream_match answer = {.matches = false};
         if (depth == cursor->matched_depth + 1U && depth <= source->step_count) {
             status = sxml_merge_element_matches(
                 dynamic_context,
                 (sxml_merge_element_question){.document = document,
                                               .test = &source->tests[depth - 1U]},
-                &matches);
+                &answer);
         }
-        if (status == SXML_STATUS_OK && !matches) {
+        if (status == SXML_STATUS_OK && !answer.matches) {
             /* No step selects anything inside it. */
             status = sxml_stream_skip_events(dynamic_context, document, depth);
         }
         if (status != SXML_STATUS_OK) {
             return status;
         }
-        if (!matches) {
+        if (!answer.matches) {
             continue;
         }
         if (depth < source->step_count) {
@@ -3527,12 +3544,12 @@ static sxml_status sxml_merge_next_tree_node(sxml_dynamic_context *dynamic_conte
             continue;
         }
         sxml_item item = sxml_node_item_make(step.node);
-        bool matches = false;
+        sxml_stream_match answer = {.matches = false};
         status = sxml_stream_node_matches(
             dynamic_context,
             (sxml_stream_node_question){.test = &source->tests[step_index], .node_item = item},
-            &matches);
-        if (status != SXML_STATUS_OK || !matches) {
+            &answer);
+        if (status != SXML_STATUS_OK || !answer.matches) {
             sxml_item_release(item);
             if (status != SXML_STATUS_OK) {
                 return status;

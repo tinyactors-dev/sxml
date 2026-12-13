@@ -215,7 +215,9 @@ static sxml_cli_exit_code execute_bundle_entry(sxml_query_run *run, const sxml_b
             invocation, SXML_TEXT("selected bundle entry is not an executable program"));
     }
 
-    switch (status == SXML_STATUS_OK ? program.language : SXML_PROGRAM_LANGUAGE_NONE) {
+    const sxml_program_language program_language =
+        status == SXML_STATUS_OK ? program.language : SXML_PROGRAM_LANGUAGE_NONE;
+    switch (program_language) {
     case SXML_PROGRAM_LANGUAGE_XPATH: {
         sxml_sequence result = {0};
         if (status == SXML_STATUS_OK) {

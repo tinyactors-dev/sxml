@@ -369,8 +369,9 @@ static sxml_status decode_whitespace_rules(sxml_program_decoder *decoder,
             if (status == SXML_STATUS_OK &&
                 kind_byte > (uint8_t)SXML_XSLT_WHITESPACE_RULE_LOCAL_NAME_WILDCARD) {
                 status = SXML_STATUS_MALFORMED_INPUT;
+            } else if (status == SXML_STATUS_OK) {
+                rule->kind = (sxml_xslt_whitespace_rule_kind)kind_byte;
             }
-            rule->kind = (sxml_xslt_whitespace_rule_kind)kind_byte;
             if (status == SXML_STATUS_OK) {
                 status = read_xslt_uint32(&decoder->reader, &name_id);
             }

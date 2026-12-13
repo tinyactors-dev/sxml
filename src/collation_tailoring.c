@@ -139,10 +139,6 @@ static uint8_t lower_ascii(uint8_t byte) {
     return byte >= 'A' && byte <= 'Z' ? (uint8_t)(byte + 0x20U) : byte;
 }
 
-static bool view_is(sxml_byte_view view, const char *text) {
-    return sxml_byte_view_equals(view, sxml_byte_view_from_c_string(text));
-}
-
 /* The LDML type of a BCP 47 "co" value (UTS #35, Part 1, section 3.6.4,
    the collation keyword's aliases). */
 static sxml_byte_view collation_type_name(sxml_byte_view value) {
@@ -154,7 +150,7 @@ static sxml_byte_view collation_type_name(sxml_byte_view value) {
     };
     for (size_t alias_index = 0; alias_index < sizeof(aliases) / sizeof(aliases[0]);
          alias_index += 1) {
-        if (view_is(value, aliases[alias_index][0])) {
+        if (sxml_byte_view_equals(value, sxml_byte_view_from_c_string(aliases[alias_index][0]))) {
             return sxml_byte_view_from_c_string(aliases[alias_index][1]);
         }
     }
@@ -341,7 +337,9 @@ static sxml_status find_tag_rules(const tag_request *request, tag_rules *found) 
     }
     /* No file has the type: the root order for the standard type of a
        language CLDR has. */
-    found->is_honoured = (is_language_served || is_root_tag) && view_is(collation_type, "standard");
+    found->is_honoured =
+        (is_language_served || is_root_tag) &&
+        sxml_byte_view_equals(collation_type, SXML_BYTE_VIEW_FROM_LITERAL("standard"));
     return SXML_STATUS_OK;
 }
 
@@ -1008,57 +1006,63 @@ static void add_raw(raw_string *raw, uint32_t codepoint) {
     raw->codepoint_count += 1;
 }
 
-/* Reads one character of a string; *has_character false at its end. */
-static bool read_string_character(rules_frame *frame, raw_string *raw, bool *has_character) {
-    *has_character = false;
+/* What reading one character of a string found. */
+typedef enum string_read {
+    /* The string is malformed. */
+    SXML_STRING_READ_ERROR,
+    /* The string ended. */
+    SXML_STRING_READ_END,
+    /* A character, added to the raw string. */
+    SXML_STRING_READ_CHARACTER,
+} string_read;
+
+/* Reads one character of a string. */
+static string_read read_string_character(rules_frame *frame, raw_string *raw) {
     const uint32_t codepoint = peek(frame);
     if (is_frame_end(frame) || is_rule_white_space(codepoint)) {
-        return true;
+        return SXML_STRING_READ_END;
     }
     if (codepoint == '\'') {
         frame->position += 1;
         if (peek(frame) == '\'') {
             frame->position += 1;
             add_raw(raw, '\'');
-            *has_character = true;
-            return true;
+            return SXML_STRING_READ_CHARACTER;
         }
         while (!is_frame_end(frame) && peek(frame) != '\'') {
             add_raw(raw, peek(frame));
             frame->position += 1;
         }
         if (is_frame_end(frame)) {
-            return false;
+            return SXML_STRING_READ_ERROR;
         }
         frame->position += 1;
-        *has_character = true;
-        return true;
+        return SXML_STRING_READ_CHARACTER;
     }
     if (codepoint == '\\') {
         frame->position += 1;
         uint32_t escaped = 0;
         if (!read_escape(frame, &escaped)) {
-            return false;
+            return SXML_STRING_READ_ERROR;
         }
         add_raw(raw, escaped);
-        *has_character = true;
-        return true;
+        return SXML_STRING_READ_CHARACTER;
     }
     if (is_syntax_character(codepoint)) {
-        return true;
+        return SXML_STRING_READ_END;
     }
     add_raw(raw, codepoint);
     frame->position += 1;
-    *has_character = true;
-    return true;
+    return SXML_STRING_READ_CHARACTER;
 }
 
 static bool read_raw_string(rules_frame *frame, raw_string *raw) {
     raw->codepoint_count = 0;
     raw->is_too_long = false;
-    bool has_character = true;
-    while (has_character) {
-        if (!read_string_character(frame, raw, &has_character)) {
+    string_read outcome = SXML_STRING_READ_CHARACTER;
+    while (outcome == SXML_STRING_READ_CHARACTER) {
+        outcome = read_string_character(frame, raw);
+        if (outcome == SXML_STRING_READ_ERROR) {
             return false;
         }
     }
@@ -1165,15 +1169,15 @@ static bool apply_setting(tailoring_builder *builder, const option_words *words)
     const sxml_byte_view name = option_word(words, 0);
     const sxml_byte_view value = words->word_count > 1 ? option_word(words, 1)
                                                        : (sxml_byte_view){.bytes = NULL, .byte_count = 0};
-    const bool is_on = view_is(value, "on");
-    const bool is_on_or_off = is_on || view_is(value, "off");
+    const bool is_on = sxml_byte_view_equals(value, SXML_BYTE_VIEW_FROM_LITERAL("on"));
+    const bool is_on_or_off = is_on || sxml_byte_view_equals(value, SXML_BYTE_VIEW_FROM_LITERAL("off"));
     if (words->word_count != 2) {
         return false;
     }
-    if (view_is(name, "strength")) {
+    if (sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("strength"))) {
         static const char *const strengths[] = {"1", "2", "3", "4", "i"};
         for (size_t strength_index = 0; strength_index < 5; strength_index += 1) {
-            if (view_is(value, strengths[strength_index])) {
+            if (sxml_byte_view_equals(value, sxml_byte_view_from_c_string(strengths[strength_index]))) {
                 settings->strength = (sxml_collation_strength)(strength_index + 1);
                 settings->explicit_parameters |= SXML_COLLATION_PARAMETER_STRENGTH;
                 return true;
@@ -1181,28 +1185,28 @@ static bool apply_setting(tailoring_builder *builder, const option_words *words)
         }
         return false;
     }
-    if (view_is(name, "alternate")) {
-        if (!view_is(value, "shifted") && !view_is(value, "non-ignorable")) {
+    if (sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("alternate"))) {
+        if (!sxml_byte_view_equals(value, SXML_BYTE_VIEW_FROM_LITERAL("shifted")) && !sxml_byte_view_equals(value, SXML_BYTE_VIEW_FROM_LITERAL("non-ignorable"))) {
             return false;
         }
-        settings->alternate = view_is(value, "shifted") ? SXML_COLLATION_ALTERNATE_SHIFTED
+        settings->alternate = sxml_byte_view_equals(value, SXML_BYTE_VIEW_FROM_LITERAL("shifted")) ? SXML_COLLATION_ALTERNATE_SHIFTED
                                                         : SXML_COLLATION_ALTERNATE_NON_IGNORABLE;
         settings->explicit_parameters |= SXML_COLLATION_PARAMETER_ALTERNATE;
         return true;
     }
-    if (view_is(name, "backwards")) {
-        if (!view_is(value, "2")) {
+    if (sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("backwards"))) {
+        if (!sxml_byte_view_equals(value, SXML_BYTE_VIEW_FROM_LITERAL("2"))) {
             return false;
         }
         settings->is_backwards = true;
         settings->explicit_parameters |= SXML_COLLATION_PARAMETER_BACKWARDS;
         return true;
     }
-    if (view_is(name, "caselevel") || view_is(name, "numericordering")) {
+    if (sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("caselevel")) || sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("numericordering"))) {
         if (!is_on_or_off) {
             return false;
         }
-        if (view_is(name, "caselevel")) {
+        if (sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("caselevel"))) {
             settings->has_case_level = is_on;
             settings->explicit_parameters |= SXML_COLLATION_PARAMETER_CASE_LEVEL;
         } else {
@@ -1211,14 +1215,14 @@ static bool apply_setting(tailoring_builder *builder, const option_words *words)
         }
         return true;
     }
-    if (view_is(name, "normalization")) {
+    if (sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("normalization"))) {
         /* sxml always normalizes (src/collation.c, normalization). */
         return is_on_or_off;
     }
-    if (view_is(name, "casefirst")) {
+    if (sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("casefirst"))) {
         static const char *const case_firsts[] = {"off", "lower", "upper"};
         for (size_t case_index = 0; case_index < 3; case_index += 1) {
-            if (view_is(value, case_firsts[case_index])) {
+            if (sxml_byte_view_equals(value, sxml_byte_view_from_c_string(case_firsts[case_index]))) {
                 settings->case_first = (sxml_collation_case_first)case_index;
                 settings->explicit_parameters |= SXML_COLLATION_PARAMETER_CASE_FIRST;
                 return true;
@@ -1226,10 +1230,10 @@ static bool apply_setting(tailoring_builder *builder, const option_words *words)
         }
         return false;
     }
-    if (view_is(name, "maxvariable")) {
+    if (sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("maxvariable"))) {
         static const char *const groups[] = {"space", "punct", "symbol", "currency"};
         for (size_t group_index = 0; group_index < 4; group_index += 1) {
-            if (view_is(value, groups[group_index])) {
+            if (sxml_byte_view_equals(value, sxml_byte_view_from_c_string(groups[group_index]))) {
                 settings->maximum_variable = (sxml_collation_variable_group)group_index;
                 settings->explicit_parameters |= SXML_COLLATION_PARAMETER_MAXIMUM_VARIABLE;
                 return true;
@@ -1289,7 +1293,7 @@ static bool read_before_option(rules_frame *frame) {
     option_words words;
     split_option(&option, &words);
     return !words.is_unusual && words.word_count == 2 &&
-           view_is(option_word(&words, 0), "before") && view_is(option_word(&words, 1), "1");
+           sxml_byte_view_equals(option_word(&words, 0), SXML_BYTE_VIEW_FROM_LITERAL("before")) && sxml_byte_view_equals(option_word(&words, 1), SXML_BYTE_VIEW_FROM_LITERAL("1"));
 }
 
 static sxml_status read_top_option(tailoring_builder *builder, rules_frame *frame) {
@@ -1305,10 +1309,10 @@ static sxml_status read_top_option(tailoring_builder *builder, rules_frame *fram
         return SXML_STATUS_OK;
     }
     const sxml_byte_view name = option_word(&words, 0);
-    if (view_is(name, "import")) {
+    if (sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("import"))) {
         return import_rules(builder, &words);
     }
-    if (view_is(name, "reorder")) {
+    if (sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("reorder"))) {
         builder->is_supported = keep_reorder(builder, &words) && builder->is_supported;
         return SXML_STATUS_OK;
     }
@@ -1368,7 +1372,7 @@ static sxml_status apply_starred(tailoring_builder *builder, rules_frame *frame,
         if (peek(frame) == '-' && has_previous) {
             frame->position += 1;
             raw.codepoint_count = 0;
-            if (!read_string_character(frame, &raw, &has_character) || !has_character ||
+            if (read_string_character(frame, &raw) != SXML_STRING_READ_CHARACTER ||
                 raw.codepoint_count != 1 || raw.codepoints[0] <= previous ||
                 raw.codepoints[0] - previous > 0xFFFFU) {
                 builder->is_supported = false;
@@ -1391,10 +1395,12 @@ static sxml_status apply_starred(tailoring_builder *builder, rules_frame *frame,
             continue;
         }
         raw.codepoint_count = 0;
-        if (!read_string_character(frame, &raw, &has_character)) {
+        const string_read outcome = read_string_character(frame, &raw);
+        if (outcome == SXML_STRING_READ_ERROR) {
             builder->is_supported = false;
             return SXML_STATUS_OK;
         }
+        has_character = outcome == SXML_STRING_READ_CHARACTER;
         for (size_t codepoint_index = 0; codepoint_index < raw.codepoint_count; codepoint_index += 1) {
             rule_string text;
             text.codepoint_count = 0;
@@ -1664,13 +1670,14 @@ static sxml_status make_tailored_table(tailoring_builder *builder,
     }
     sxml_uca_sort_entries(table);
     if (builder->has_reorder) {
-        bool is_honoured = false;
+        sxml_uca_reordering_outcome outcome = SXML_UCA_REORDERING_REFUSED;
         status = sxml_uca_set_reordering(
             &(sxml_uca_reordering_request){
                 .table = table,
                 .codes = {.bytes = builder->reorder_codes,
                           .byte_count = builder->reorder_code_byte_count}},
-            &is_honoured);
+            &outcome);
+        const bool is_honoured = outcome == SXML_UCA_REORDERING_HONOURED;
         if (status != SXML_STATUS_OK || !is_honoured) {
             builder->is_supported = builder->is_supported && is_honoured;
             sxml_uca_release_table(table);
@@ -1860,12 +1867,13 @@ sxml_status sxml_uca_build_tailoring(const sxml_uca_tailoring_build *build,
     }
     sxml_collation_element_table *table = NULL;
     sxml_status status = make_empty_table(build->processor->allocator, language_table, &table);
-    bool is_honoured = false;
+    sxml_uca_reordering_outcome outcome = SXML_UCA_REORDERING_REFUSED;
     if (status == SXML_STATUS_OK) {
         status = sxml_uca_set_reordering(
             &(sxml_uca_reordering_request){.table = table, .codes = request->reordering},
-            &is_honoured);
+            &outcome);
     }
+    const bool is_honoured = outcome == SXML_UCA_REORDERING_HONOURED;
     if (status != SXML_STATUS_OK) {
         sxml_uca_release_table(table);
         state->tailoring_count -= 1;

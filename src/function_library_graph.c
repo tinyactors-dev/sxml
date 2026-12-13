@@ -375,13 +375,13 @@ static sxml_status call_transpose(const sxml_function_call *call,
 /* ----------------------------------------------------- graph:reachable */
 
 enum {
-    GRAPH_REACHABLE_OPTION_ORDER = 0,
-    GRAPH_REACHABLE_OPTION_INCLUDE_ROOTS,
-    GRAPH_REACHABLE_OPTION_COUNT,
+    SXML_GRAPH_REACHABLE_OPTION_ORDER = 0,
+    SXML_GRAPH_REACHABLE_OPTION_INCLUDE_ROOTS,
+    SXML_GRAPH_REACHABLE_OPTION_COUNT,
 };
 
 static const sxml_option_definition
-    reachable_options[GRAPH_REACHABLE_OPTION_COUNT] = {
+    reachable_options[SXML_GRAPH_REACHABLE_OPTION_COUNT] = {
         SXML_FUNCTION_OPTION("order", SXML_TYPE_XS_STRING,
                              SXML_OCCURRENCE_EXACTLY_ONE),
         SXML_FUNCTION_OPTION("include-roots", SXML_TYPE_XS_BOOLEAN,
@@ -396,17 +396,17 @@ static sxml_status call_reachable(const sxml_function_call *call,
         &(sxml_option_request){
             .argument_index = 2U,
             .definitions = {.definitions = reachable_options,
-                            .definition_count = GRAPH_REACHABLE_OPTION_COUNT}},
+                            .definition_count = SXML_GRAPH_REACHABLE_OPTION_COUNT}},
         &option_values);
     if (status != SXML_STATUS_OK) {
         return status;
     }
 
     sxml_graph_order order = SXML_GRAPH_ORDER_BFS;
-    if (option_values.is_present[GRAPH_REACHABLE_OPTION_ORDER]) {
+    if (option_values.is_present[SXML_GRAPH_REACHABLE_OPTION_ORDER]) {
         sxml_atomic_datum datum = {.datum_kind = SXML_DATUM_KIND_BOOLEAN};
         status = sxml_atomic_item_get_datum(
-            option_values.values[GRAPH_REACHABLE_OPTION_ORDER].content, &datum);
+            option_values.values[SXML_GRAPH_REACHABLE_OPTION_ORDER].content, &datum);
         if (status == SXML_STATUS_OK) {
             const sxml_byte_view order_text = datum.datum_details.string.utf8;
             if (sxml_byte_view_equals(order_text,
@@ -434,10 +434,10 @@ static sxml_status call_reachable(const sxml_function_call *call,
     }
     bool include_roots = true;
     if (status == SXML_STATUS_OK &&
-        option_values.is_present[GRAPH_REACHABLE_OPTION_INCLUDE_ROOTS]) {
+        option_values.is_present[SXML_GRAPH_REACHABLE_OPTION_INCLUDE_ROOTS]) {
         sxml_atomic_datum datum = {.datum_kind = SXML_DATUM_KIND_BOOLEAN};
         status = sxml_atomic_item_get_datum(
-            option_values.values[GRAPH_REACHABLE_OPTION_INCLUDE_ROOTS].content,
+            option_values.values[SXML_GRAPH_REACHABLE_OPTION_INCLUDE_ROOTS].content,
             &datum);
         if (status == SXML_STATUS_OK) {
             include_roots = datum.datum_details.boolean;
@@ -791,7 +791,7 @@ static sxml_status call_dominates(const sxml_function_call *call,
     }
 
     sxml_item current_vertex = target_key;
-    for (size_t hops = 0; hops <= map_size; hops += 1) {
+    for (size_t hop_count = 0; hop_count <= map_size; hop_count += 1) {
         status = sxml_function_library_charge_steps(call, 1U);
         if (status != SXML_STATUS_OK) {
             return status;
@@ -893,9 +893,9 @@ static sxml_status call_shortest_path(const sxml_function_call *call,
 /* ----------------------------------------------------- graph:fixpoint */
 
 typedef enum fixpoint_phase {
-    FIXPOINT_PHASE_INIT = 0,
-    FIXPOINT_PHASE_AFTER_STEP,
-    FIXPOINT_PHASE_AFTER_EQUAL,
+    SXML_FIXPOINT_PHASE_INIT = 0,
+    SXML_FIXPOINT_PHASE_AFTER_STEP,
+    SXML_FIXPOINT_PHASE_AFTER_EQUAL,
 } fixpoint_phase;
 
 typedef struct fixpoint_state {
@@ -1402,7 +1402,7 @@ static sxml_status step_fixpoint(const sxml_native_step_request *request,
         if (status != SXML_STATUS_OK) {
             return status;
         }
-    } else if (state->phase == FIXPOINT_PHASE_AFTER_STEP) {
+    } else if (state->phase == SXML_FIXPOINT_PHASE_AFTER_STEP) {
         fixpoint_release_call_arguments(state);
         state->candidate_value = request->call_result;
         if (state->has_custom_equal) {
@@ -1410,7 +1410,7 @@ static sxml_status step_fixpoint(const sxml_native_step_request *request,
             sxml_sequence_retain(state->call_arguments[0]);
             state->call_arguments[1] = state->candidate_value;
             sxml_sequence_retain(state->call_arguments[1]);
-            state->phase = FIXPOINT_PHASE_AFTER_EQUAL;
+            state->phase = SXML_FIXPOINT_PHASE_AFTER_EQUAL;
             *step = (sxml_native_step){
                 .step_kind = SXML_NATIVE_STEP_KIND_CALL,
                 .function_item = state->equal_function,
@@ -1447,7 +1447,7 @@ static sxml_status step_fixpoint(const sxml_native_step_request *request,
             sxml_sequence_release(state->candidate_value);
             state->candidate_value = sxml_sequence_empty();
         }
-    } else if (state->phase == FIXPOINT_PHASE_AFTER_EQUAL) {
+    } else if (state->phase == SXML_FIXPOINT_PHASE_AFTER_EQUAL) {
         fixpoint_release_call_arguments(state);
         const sxml_sequence equal_result = request->call_result;
         bool is_equal = false;
@@ -1519,7 +1519,7 @@ static sxml_status step_fixpoint(const sxml_native_step_request *request,
     state->call_arguments[1] = state->values[next_vertex];
     sxml_sequence_retain(state->call_arguments[1]);
     state->call_arguments[2] = sxml_sequence_from_item(inputs_map);
-    state->phase = FIXPOINT_PHASE_AFTER_STEP;
+    state->phase = SXML_FIXPOINT_PHASE_AFTER_STEP;
 
     *step = (sxml_native_step){
         .step_kind = SXML_NATIVE_STEP_KIND_CALL,

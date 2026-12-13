@@ -114,42 +114,26 @@ typedef enum sxml_xml_frame_kind {
  * themselves.
  */
 typedef struct sxml_xml_frame {
-    sxml_xml_frame_kind frame_kind;
     /* Owned for entity frames; the document's tree is the parse's. */
     TSTree *syntax_tree;
-    bool reads_directly;
     size_t direct_offset;
-    TSTreeCursor cursor;
+    /* For frames of the document's own text: where text starts in the
+       document's text, which a document segment (D222) is a part of. */
+    size_t document_offset;
     /* The text the tree was parsed from, after prefix_byte_count bytes of
        wrapper. Parameter-entity frames own a copy (owned_text), because
        declarations they contain grow the DTD text the entity lives in. */
     sxml_byte_view text;
-    uint32_t prefix_byte_count;
-    /* For frames of the document's own text: where text starts in the
-       document's text, which a document segment (D222) is a part of. */
-    size_t document_offset;
-    /* A content segment of the document (D222), whose items may be the
-       Misc after the document element. */
-    bool is_content_segment;
-    sxml_xml_buffer owned_text;
-    bool has_entity;
-    uint32_t entity_index;
+    /* The base URI of the frame's text, in the DTD text (4.2.2). */
+    sxml_byte_range base_uri;
+    TSTreeCursor cursor;
     /* Where the outermost entity reference is: every event and error in
        an entity frame is reported there. */
     sxml_source_location reference_location;
-    /* DTD text read as the external subset is (2.8): parameter-entity
-       references may occur inside declarations, conditional sections are
-       allowed. Inherited by the frames it pushes. */
-    bool is_external_context;
-    /* The frame's text is the start of an external entity, where a text
-       declaration may stand (4.3.1). */
-    bool starts_external_entity;
-    /* The base URI of the frame's text, in the DTD text (4.2.2). */
-    sxml_byte_range base_uri;
-    /* Whether the cursor moves on before the next visit, and whether it
-       moves into the children of the current node. */
-    bool needs_advance;
-    bool descends;
+    sxml_xml_buffer owned_text;
+    sxml_xml_frame_kind frame_kind;
+    uint32_t prefix_byte_count;
+    uint32_t entity_index;
     /* The depth of the cursor's node below the walk root, from 1: what
        ts_tree_cursor_current_depth gives, kept here because that is linear
        in the depth (a deep document would cost quadratic time). */
@@ -157,6 +141,22 @@ typedef struct sxml_xml_frame {
     /* The document's element depth when the frame was pushed: an element
        one deeper starts at the top of the frame's entity. */
     uint32_t element_depth;
+    bool reads_directly;
+    /* A content segment of the document (D222), whose items may be the
+       Misc after the document element. */
+    bool is_content_segment;
+    bool has_entity;
+    /* DTD text read as the external subset is (2.8): parameter-entity
+       references may occur inside declarations, conditional sections are
+       allowed. Inherited by the frames it pushes. */
+    bool is_external_context;
+    /* The frame's text is the start of an external entity, where a text
+       declaration may stand (4.3.1). */
+    bool starts_external_entity;
+    /* Whether the cursor moves on before the next visit, and whether it
+       moves into the children of the current node. */
+    bool needs_advance;
+    bool descends;
 } sxml_xml_frame;
 
 /* One step of expanding entities inside an attribute value (4.4.5). */
@@ -5954,10 +5954,10 @@ static sxml_status sxml_xml_push_next_segment(sxml_xml_document *document) {
                                ts_tree_root_node(owning.syntax_tree));
 }
 
-/* Whether content segments are left, after the frames of the content
-   walk have ended: text after the last segment, decoded or not yet. */
-static sxml_status sxml_xml_has_next_segment(sxml_xml_document *document,
-                                             bool *has_next_segment) {
+/* Decodes text until the window holds the text after the last content
+   segment or the text is complete, after the frames of the content walk
+   have ended; content segments are left when sxml_xml_is_segment_left. */
+static sxml_status sxml_xml_read_past_segment(sxml_xml_document *document) {
     while (document->segment_end_offset == sxml_xml_text_window_end(&document->window) &&
            !document->window.is_complete) {
         /* No frame reads the text before the next segment. */
@@ -5967,9 +5967,12 @@ static sxml_status sxml_xml_has_next_segment(sxml_xml_document *document,
             return status;
         }
     }
-    *has_next_segment =
-        document->segment_end_offset < sxml_xml_text_window_end(&document->window);
     return SXML_STATUS_OK;
+}
+
+/* Whether text is left after the last content segment, decoded. */
+static bool sxml_xml_is_segment_left(const sxml_xml_document *document) {
+    return document->segment_end_offset < sxml_xml_text_window_end(&document->window);
 }
 
 /* After the last content segment: fails when the text ends inside an
@@ -6008,12 +6011,11 @@ static sxml_status sxml_xml_run_frames(sxml_xml_document *document,
             if (walk.walks_declarations) {
                 return SXML_STATUS_OK;
             }
-            bool has_next_segment = false;
-            sxml_status status = sxml_xml_has_next_segment(document, &has_next_segment);
+            sxml_status status = sxml_xml_read_past_segment(document);
             if (status != SXML_STATUS_OK) {
                 return status;
             }
-            if (!has_next_segment) {
+            if (!sxml_xml_is_segment_left(document)) {
                 return sxml_xml_check_content_end(document);
             }
             /* The content goes on in the next document segment (D222). */
@@ -7233,9 +7235,8 @@ sxml_xml_incremental_parse_create(const sxml_xml_incremental_parse_request *requ
     return SXML_STATUS_OK;
 }
 
-sxml_status sxml_xml_incremental_parse_resume(sxml_xml_incremental_parse *parse,
-                                              bool *is_finished) {
-    if (parse == NULL || is_finished == NULL) {
+sxml_status sxml_xml_incremental_parse_resume(sxml_xml_incremental_parse *parse) {
+    if (parse == NULL) {
         return SXML_STATUS_INVALID_ARGUMENT;
     }
     sxml_xml_document *document = &parse->document;
@@ -7255,8 +7256,11 @@ sxml_status sxml_xml_incremental_parse_resume(sxml_xml_incremental_parse *parse,
             }
         }
     }
-    *is_finished = parse->is_finished;
     return SXML_STATUS_OK;
+}
+
+bool sxml_xml_incremental_parse_is_finished(const sxml_xml_incremental_parse *parse) {
+    return parse->is_finished;
 }
 
 void sxml_xml_incremental_parse_pause(sxml_xml_incremental_parse *parse) {
@@ -7301,7 +7305,8 @@ sxml_status sxml_xml_parser_parse_reader(sxml_xml_parser *parser,
         &parse);
     bool is_finished = false;
     while (status == SXML_STATUS_OK && !is_finished) {
-        status = sxml_xml_incremental_parse_resume(parse, &is_finished);
+        status = sxml_xml_incremental_parse_resume(parse);
+        is_finished = status == SXML_STATUS_OK && sxml_xml_incremental_parse_is_finished(parse);
     }
     sxml_xml_incremental_parse_destroy(parse);
     return status;

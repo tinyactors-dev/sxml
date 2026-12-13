@@ -811,69 +811,87 @@ static int64_t nonnegative_residue(int64_t value, int64_t modulus) {
     return remainder < 0 ? remainder + modulus : remainder;
 }
 
-static bool compare_integer_cycles(sxml_integer_formula first, sxml_integer_formula second, bool *equal) {
+/* What a comparison of two stored integer formulas found. */
+typedef enum integer_equality {
+    /* The formulas alone cannot tell; the items must be compared. */
+    SXML_INTEGER_EQUALITY_UNKNOWN,
+    SXML_INTEGER_EQUALITY_UNEQUAL,
+    SXML_INTEGER_EQUALITY_EQUAL,
+} integer_equality;
+
+static integer_equality compare_integer_cycles(sxml_integer_formula first, sxml_integer_formula second) {
     const int64_t modulus = first.modulus;
     const uint64_t count = first.numerator.count;
     if (modulus == 0 || modulus != second.modulus ||
         (first.numerator.first < 0) != (second.numerator.first < 0) ||
         sxml_integer_progression_sign_prefix(first.numerator) != count ||
         sxml_integer_progression_sign_prefix(second.numerator) != count) {
-        return false;
+        return SXML_INTEGER_EQUALITY_UNKNOWN;
     }
     /* Each complete cycle visits one congruence class once. The number
        of cycles fixes the multiplicity of every member of that class. */
     const uint64_t first_period = sxml_integer_modular_period(first.numerator.step, (uint64_t)modulus);
     const uint64_t second_period = sxml_integer_modular_period(second.numerator.step, (uint64_t)modulus);
     if (count % first_period != 0 || count % second_period != 0) {
-        return false;
+        return SXML_INTEGER_EQUALITY_UNKNOWN;
     }
     const int64_t divisor = modulus / (int64_t)first_period;
-    *equal = first_period == second_period &&
-             nonnegative_residue(first.numerator.first, divisor) ==
-                 nonnegative_residue(second.numerator.first, divisor);
-    return true;
+    const bool is_equal = first_period == second_period &&
+                          nonnegative_residue(first.numerator.first, divisor) ==
+                              nonnegative_residue(second.numerator.first, divisor);
+    return is_equal ? SXML_INTEGER_EQUALITY_EQUAL : SXML_INTEGER_EQUALITY_UNEQUAL;
 }
 
-static bool compare_integer_formulas(sxml_integer_formula first, sxml_integer_formula second,
-                                     bool ordered, bool *equal) {
+/* Two integer formulas, compared in order or as multisets. */
+typedef struct integer_formula_pair {
+    sxml_integer_formula first;
+    sxml_integer_formula second;
+    bool is_ordered;
+} integer_formula_pair;
+
+static integer_equality compare_integer_formulas(const integer_formula_pair *pair) {
+    const sxml_integer_formula first = pair->first;
+    const sxml_integer_formula second = pair->second;
+    const bool ordered = pair->is_ordered;
     const uint64_t count = first.numerator.count;
     if (count != second.numerator.count) {
-        *equal = false;
-        return true;
+        return SXML_INTEGER_EQUALITY_UNEQUAL;
     }
     if (first.modulus == 0 && second.modulus == 0) {
         const int64_t first_end = sxml_integer_formula_at(first, count - 1);
         const int64_t second_end = sxml_integer_formula_at(second, count - 1);
-        *equal = (first.numerator.first == second.numerator.first && first_end == second_end) ||
-                 (!ordered && first.numerator.first == second_end && first_end == second.numerator.first);
-        return true;
+        const bool is_equal =
+            (first.numerator.first == second.numerator.first && first_end == second_end) ||
+            (!ordered && first.numerator.first == second_end && first_end == second.numerator.first);
+        return is_equal ? SXML_INTEGER_EQUALITY_EQUAL : SXML_INTEGER_EQUALITY_UNEQUAL;
     }
-    if (!ordered && compare_integer_cycles(first, second, equal)) {
-        return true;
+    if (!ordered) {
+        const integer_equality cycles = compare_integer_cycles(first, second);
+        if (cycles != SXML_INTEGER_EQUALITY_UNKNOWN) {
+            return cycles;
+        }
     }
     const int64_t first_value = sxml_integer_formula_at(first, 0);
     const int64_t second_value = sxml_integer_formula_at(second, 0);
     if (ordered && (first_value != second_value ||
                     sxml_integer_formula_at(first, 1) != sxml_integer_formula_at(second, 1))) {
-        *equal = false;
-        return true;
+        return SXML_INTEGER_EQUALITY_UNEQUAL;
     }
     if (first.modulus != second.modulus || first_value != second_value) {
-        return false;
+        return SXML_INTEGER_EQUALITY_UNKNOWN;
     }
     const int64_t modulus = first.modulus;
     const int64_t stride = nonnegative_residue(first.numerator.step, modulus);
     if (stride != nonnegative_residue(second.numerator.step, modulus)) {
-        return false;
+        return SXML_INTEGER_EQUALITY_UNKNOWN;
     }
     if ((stride == 0 && first_value == 0) ||
         ((first.numerator.first < 0) == (second.numerator.first < 0) &&
          sxml_integer_progression_sign_prefix(first.numerator) ==
              sxml_integer_progression_sign_prefix(second.numerator))) {
-        *equal = true;
-        return true;
+        return SXML_INTEGER_EQUALITY_EQUAL;
     }
-    return false;
+    return SXML_INTEGER_EQUALITY_UNKNOWN;
 }
 
 static sxml_integer_range copy_integer_column(sxml_atomic_vector input, int64_t *output) {
@@ -892,8 +910,10 @@ static sxml_integer_range copy_integer_column(sxml_atomic_vector input, int64_t 
     return bounds;
 }
 
-static sxml_status compare_integer_multisets(sxml_allocator allocator, const sxml_atomic_vector inputs[2],
-                                           bool *equal) {
+/* Writes comparison->is_equal. */
+static sxml_status compare_integer_multisets(deep_comparison *comparison, const sxml_atomic_vector inputs[2]) {
+    const sxml_allocator allocator = comparison->call->dynamic_context->allocator;
+    bool *equal = &comparison->is_equal;
     const size_t count = inputs[0].count;
     void *memory = NULL;
     sxml_status status = sxml_allocator_allocate_array(allocator,
@@ -909,18 +929,29 @@ static sxml_status compare_integer_multisets(sxml_allocator allocator, const sxm
     const sxml_integer_range right = copy_integer_column(inputs[1], second);
     *equal = left.first_integer == right.first_integer && left.last_integer == right.last_integer;
     if (*equal) {
-        sxml_sort_integer_radix(first, scratch, count, left.first_integer, left.last_integer);
-        sxml_sort_integer_radix(second, scratch, count, right.first_integer, right.last_integer);
+        sxml_sort_integer_radix((sxml_integer_sort_span){.values = first, .scratch = scratch, .count = count}, (sxml_sort_key_range){.minimum = left.first_integer, .maximum = left.last_integer});
+        sxml_sort_integer_radix((sxml_integer_sort_span){.values = second, .scratch = scratch, .count = count}, (sxml_sort_key_range){.minimum = right.first_integer, .maximum = right.last_integer});
         *equal = memcmp(first, second, count * sizeof(*first)) == 0;
     }
     sxml_allocator_release(allocator, memory);
     return SXML_STATUS_OK;
 }
 
-/* Stored exact integers have no collation, callback, or conversion work. */
-static sxml_status try_integer_sequence_equality(deep_comparison *comparison, sxml_sequence first,
-                                                 sxml_sequence second, bool ordered, bool *handled) {
-    *handled = false;
+/* Two sequences, compared in order or as multisets. */
+typedef struct sequence_pair {
+    sxml_sequence first;
+    sxml_sequence second;
+    bool is_ordered;
+} sequence_pair;
+
+/* Stored exact integers have no collation, callback, or conversion work.
+   Writes comparison->is_equal when it takes the shortcut. */
+static sxml_status try_integer_sequence_equality(deep_comparison *comparison, const sequence_pair *pair,
+                                                 sxml_shortcut *shortcut) {
+    const sxml_sequence first = pair->first;
+    const sxml_sequence second = pair->second;
+    const bool ordered = pair->is_ordered;
+    *shortcut = SXML_SHORTCUT_DECLINED;
     const sxml_function_call *call = comparison->call;
     uint64_t first_count;
     uint64_t second_count;
@@ -933,43 +964,44 @@ static sxml_status try_integer_sequence_equality(deep_comparison *comparison, sx
     }
     sxml_integer_formula left;
     sxml_integer_formula right;
-    bool equal;
     if (sxml_sequence_read_counted_integer_formula(first, &left) &&
-        sxml_sequence_read_counted_integer_formula(second, &right) &&
-        compare_integer_formulas(left, right, ordered, &equal)) {
-        *handled = true;
-        comparison->is_equal = equal;
-        return sxml_function_library_charge_steps(call, 32);
+        sxml_sequence_read_counted_integer_formula(second, &right)) {
+        const integer_equality equality = compare_integer_formulas(
+            &(integer_formula_pair){.first = left, .second = right, .is_ordered = ordered});
+        if (equality != SXML_INTEGER_EQUALITY_UNKNOWN) {
+            *shortcut = SXML_SHORTCUT_TAKEN;
+            comparison->is_equal = equality == SXML_INTEGER_EQUALITY_EQUAL;
+            return sxml_function_library_charge_steps(call, 32);
+        }
     }
     if (first_count != second_count || first_count > budget / (ordered ? 4 : 40)) {
         return SXML_STATUS_OK;
     }
-    sxml_atomic_vector a;
-    sxml_atomic_vector b;
-    if (!sxml_sequence_read_atomic_vector(first, &a) || !a.all_inline_integers ||
-        !sxml_sequence_read_atomic_vector(second, &b) || !b.all_inline_integers) {
+    sxml_atomic_vector first_value;
+    sxml_atomic_vector second_value;
+    if (!sxml_sequence_read_atomic_vector(first, &first_value) || !first_value.all_inline_integers ||
+        !sxml_sequence_read_atomic_vector(second, &second_value) || !second_value.all_inline_integers) {
         return SXML_STATUS_OK;
     }
-    *handled = true;
+    *shortcut = SXML_SHORTCUT_TAKEN;
     if (!ordered) {
         const sxml_status status = sxml_function_library_charge_steps(call, first_count * 40);
         return status == SXML_STATUS_OK
-            ? compare_integer_multisets(call->dynamic_context->allocator,
-                                        (const sxml_atomic_vector[]){a, b}, &comparison->is_equal)
+            ? compare_integer_multisets(comparison, (const sxml_atomic_vector[]){first_value, second_value})
             : status;
     }
-    size_t i = 0;
-    if (a.packed_integers != NULL && b.packed_integers != NULL) {
-        while (i < a.count && a.packed_integers[i] == b.packed_integers[i]) {
-            ++i;
+    size_t index = 0;
+    if (first_value.packed_integers != NULL && second_value.packed_integers != NULL) {
+        while (index < first_value.count && first_value.packed_integers[index] == second_value.packed_integers[index]) {
+            ++index;
         }
     } else {
-        while (i < a.count && sxml_atomic_vector_integer_at(a, i) == sxml_atomic_vector_integer_at(b, i)) {
-            ++i;
+        while (index < first_value.count && sxml_atomic_vector_integer_at(first_value, index) == sxml_atomic_vector_integer_at(second_value, index)) {
+            ++index;
         }
     }
-    comparison->is_equal = i == a.count;
-    return sxml_function_library_charge_steps(call, (uint64_t)i + 1);
+    comparison->is_equal = index == first_value.count;
+    return sxml_function_library_charge_steps(call, (uint64_t)index + 1);
 }
 
 /* Pushes two sequences when they have the same length. */
@@ -990,9 +1022,10 @@ static sxml_status push_sequences(deep_comparison *comparison, sxml_sequence fir
         return SXML_STATUS_OK;
     }
     if (first_count >= 32) {
-        bool handled;
-        status = try_integer_sequence_equality(comparison, first, second, true, &handled);
-        if (status != SXML_STATUS_OK || handled) {
+        sxml_shortcut shortcut;
+        status = try_integer_sequence_equality(
+            comparison, &(sequence_pair){.first = first, .second = second, .is_ordered = true}, &shortcut);
+        if (status != SXML_STATUS_OK || shortcut == SXML_SHORTCUT_TAKEN) {
             return status;
         }
     }
@@ -2484,9 +2517,10 @@ static sxml_status start_comparison(deep_comparison *comparison) {
     if (comparison->options.is_ordered) {
         return push_sequences(comparison, first, second);
     }
-    bool handled;
-    status = try_integer_sequence_equality(comparison, first, second, false, &handled);
-    if (status != SXML_STATUS_OK || handled) {
+    sxml_shortcut shortcut;
+    status = try_integer_sequence_equality(
+        comparison, &(sequence_pair){.first = first, .second = second, .is_ordered = false}, &shortcut);
+    if (status != SXML_STATUS_OK || shortcut == SXML_SHORTCUT_TAKEN) {
         return status;
     }
     /* "ordered": false: the items of both sequences in any order. */
@@ -2554,7 +2588,7 @@ sxml_status sxml_function_library_call_deep_equal(const sxml_function_call *call
 /* Compare cache options structurally. A callback or node contributes its
    identity, since its behavior can depend on identity or captured state. */
 sxml_status sxml_function_library_same_options(const sxml_function_call *call,
-                                               sxml_item_pair pair, bool *same) {
+                                               sxml_item_pair pair, sxml_options_match *match) {
     deep_comparison comparison;
     initialize_comparison(&comparison, call);
     comparison.compares_option_values = true;
@@ -2562,7 +2596,7 @@ sxml_status sxml_function_library_same_options(const sxml_function_call *call,
     if (status == SXML_STATUS_OK) {
         status = run_comparison(&comparison);
     }
-    *same = comparison.is_equal;
+    *match = comparison.is_equal ? SXML_OPTIONS_SAME : SXML_OPTIONS_DIFFER;
     release_comparison(&comparison);
     return status;
 }

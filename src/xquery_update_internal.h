@@ -77,8 +77,13 @@ typedef struct sxml_xquery_update_rules_request {
  * Returns SXML_STATUS_STATIC_ERROR with the error record filled, and the
  * failures of name resolution and the allocator.
  */
+typedef struct sxml_xquery_update_rules_outcome {
+    /* The main module's body is an updating expression. */
+    bool body_is_updating;
+} sxml_xquery_update_rules_outcome;
+
 SXML_NODISCARD sxml_status sxml_xquery_check_update_rules(
-    const sxml_xquery_update_rules_request *request, bool *body_is_updating);
+    const sxml_xquery_update_rules_request *request, sxml_xquery_update_rules_outcome *outcome);
 
 /* A declaration whose annotations to read. */
 typedef struct sxml_xquery_annotation_query {
@@ -91,13 +96,18 @@ typedef struct sxml_xquery_annotation_query {
     sxml_error_record *error_record;
 } sxml_xquery_annotation_query;
 
+/* Whether a declaration is %updating. */
+typedef struct sxml_xquery_updating {
+    bool is_updating;
+} sxml_xquery_updating;
+
 /*
- * Writes to *is_updating whether the declaration is %updating, written as
+ * Writes to updating->is_updating whether the declaration is %updating, written as
  * the annotation or as "declare updating" (XQUF 3.0, 5.4). Returns the
  * failures of name resolution (XPST0081).
  */
 SXML_NODISCARD sxml_status sxml_xquery_declaration_is_updating(
-    const sxml_xquery_annotation_query *query, bool *is_updating);
+    const sxml_xquery_annotation_query *query, sxml_xquery_updating *updating);
 
 /*
  * Gives IR function function_index of unit the annotation %updating (the

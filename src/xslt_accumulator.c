@@ -2451,10 +2451,10 @@ static sxml_status continue_source_document(sxml_xpath_lowering_machine *machine
     }
     if (frame->step == 1) {
         frame->step = 2;
-        bool is_streamed = false;
+        sxml_xslt_body_streaming_verdict verdict = {.is_streamed = false};
         sxml_status status =
-            sxml_xslt_plan_source_document(lowering, locals->head.node, &is_streamed);
-        if (status == SXML_STATUS_OK && is_streamed) {
+            sxml_xslt_plan_source_document(lowering, locals->head.node, &verdict);
+        if (status == SXML_STATUS_OK && verdict.is_streamed) {
             if (lowering->accumulators != NULL) {
                 status = check_use_accumulators(lowering->accumulators, locals->head.node);
             }

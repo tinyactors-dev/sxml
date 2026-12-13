@@ -7,10 +7,9 @@
 #include <string.h>
 #include <valgrind/callgrind.h>
 
-static void fail(const bench *host, const char *description) {
-    bench_fail(host, description);
-}
+static void fail(const bench *host, const char *description) { sxml_bench_fail(host, description); }
 
+/* The bytes of the file at path, from the default allocator. */
 static sxml_byte_view read_file(const char *path) {
     FILE *file = fopen(path, "rb");
     if (file == NULL || fseek(file, 0, SEEK_END) != 0) {
@@ -20,12 +19,16 @@ static sxml_byte_view read_file(const char *path) {
     if (length <= 0 || fseek(file, 0, SEEK_SET) != 0) {
         fail(NULL, path);
     }
-    uint8_t *bytes = malloc((size_t)length);
-    if (bytes == NULL || fread(bytes, 1, (size_t)length, file) != (size_t)length) {
+    uint8_t *bytes = sxml_bench_allocate(sxml_default_allocator(), (size_t)length);
+    if (fread(bytes, 1, (size_t)length, file) != (size_t)length) {
         fail(NULL, path);
     }
-    fclose(file);
+    (void)fclose(file);
     return (sxml_byte_view){.bytes = bytes, .byte_count = (size_t)length};
+}
+
+static void release_file(sxml_byte_view contents) {
+    sxml_allocator_release(sxml_default_allocator(), (void *)contents.bytes);
 }
 
 typedef struct evaluation_settings {
@@ -36,6 +39,20 @@ typedef struct evaluation_settings {
     bool dump_stats;
     bool prepares_only;
 } evaluation_settings;
+
+/* What every query of a comparison shares: the processor, the context
+   document and the settings. */
+typedef struct comparison {
+    bench *host;
+    sxml_sequence document;
+    evaluation_settings settings;
+} comparison;
+
+/* One query file and the stream that receives its serialized result. */
+typedef struct query_job {
+    const char *path;
+    FILE *destination;
+} query_job;
 
 /* One query over one document: through the arena join when there is one. */
 typedef struct query_run {
@@ -48,7 +65,7 @@ typedef struct query_run {
 
 static sxml_sequence evaluate(const query_run *run, const char *description) {
     if (run->join != NULL) {
-        return arena_join_evaluate(run->join, run->evaluation_mode);
+        return sxml_arena_join_evaluate(run->join, run->evaluation_mode);
     }
     sxml_sequence value;
     if (sxml_xquery_query_evaluate(run->query, &run->request, &value) != SXML_STATUS_OK) {
@@ -57,9 +74,12 @@ static sxml_sequence evaluate(const query_run *run, const char *description) {
     return value;
 }
 
-static void run_query(bench *host, sxml_sequence document, const char *path,
-                      FILE *destination, evaluation_settings settings) {
-    const sxml_byte_view query_text = read_file(path);
+static void run_query(const comparison *shared, query_job job) {
+    bench *host = shared->host;
+    const sxml_sequence document = shared->document;
+    const evaluation_settings settings = shared->settings;
+    FILE *destination = job.destination;
+    const sxml_byte_view query_text = read_file(job.path);
     if (settings.prepares_only) {
         CALLGRIND_START_INSTRUMENTATION;
         CALLGRIND_TOGGLE_COLLECT;
@@ -85,7 +105,7 @@ static void run_query(bench *host, sxml_sequence document, const char *path,
             fail(NULL, "Could not write result");
         }
         sxml_xquery_query_destroy(query);
-        free((void *)query_text.bytes);
+        release_file(query_text);
         return;
     }
     const query_run run = {
@@ -93,7 +113,7 @@ static void run_query(bench *host, sxml_sequence document, const char *path,
         .query = query,
         .request = {.dynamic_context = {.has_context_value = true, .context_value = document},
                     .error_record = &host->error},
-        .join = settings.use_arena ? arena_join_create(host, document) : NULL,
+        .join = settings.use_arena ? sxml_arena_join_create(host, document) : NULL,
         .evaluation_mode = settings.evaluation_mode};
     for (unsigned long repeat = 0; repeat < settings.warmup_count; repeat += 1) {
         sxml_sequence_release(evaluate(&run, "Warm-up query failed"));
@@ -110,22 +130,24 @@ static void run_query(bench *host, sxml_sequence document, const char *path,
     CALLGRIND_STOP_INSTRUMENTATION;
     const sxml_sequence result = evaluate(&run, "Could not serialize result");
     const sxml_byte_view output =
-        bench_serialize(host, result, sxml_xquery_query_get_serialization_parameters(query));
+        sxml_bench_serialize(host, result, sxml_xquery_query_get_serialization_parameters(query));
     if (fwrite(output.bytes, 1, output.byte_count, destination) != output.byte_count) {
         fail(NULL, "Could not write result");
     }
     sxml_sequence_release(result);
-    arena_join_destroy(run.join);
+    sxml_arena_join_destroy(run.join);
     sxml_xquery_query_destroy(query);
-    free((void *)query_text.bytes);
+    release_file(query_text);
 }
 
-static void run_batch(bench *host, sxml_sequence document, const char *path,
-                      evaluation_settings settings) {
+/* Runs each query of the batch manifest at path, dumping statistics after
+   each. */
+static void run_batch(const comparison *shared, const char *path) {
+    comparison batch = *shared;
+    batch.settings.dump_stats = true;
     const sxml_byte_view contents = read_file(path);
     char *line = (char *)contents.bytes;
     const char *end = line + contents.byte_count;
-    settings.dump_stats = true;
     while (line != end) {
         char *newline = memchr(line, '\n', (size_t)(end - line));
         if (newline == NULL) {
@@ -141,13 +163,13 @@ static void run_batch(bench *host, sxml_sequence document, const char *path,
         if (destination == NULL) {
             fail(NULL, "Could not open batch result file");
         }
-        run_query(host, document, line, destination, settings);
+        run_query(&batch, (query_job){.path = line, .destination = destination});
         if (fclose(destination) != 0) {
             fail(NULL, "Could not close batch result file");
         }
         line = newline + 1;
     }
-    free((void *)contents.bytes);
+    release_file(contents);
 }
 
 int main(int argc, char **argv) {
@@ -184,20 +206,20 @@ int main(int argc, char **argv) {
             fail(NULL, "SXML_BENCH_EVALUATIONS must be an integer from 1 to 32");
         }
     }
-    arena_join_mode evaluation_mode = ARENA_JOIN_FRESH;
+    arena_join_mode evaluation_mode = SXML_ARENA_JOIN_FRESH;
     const bool context_is_query = argc == 5 && strcmp(argv[4], "xquery-context") == 0;
     if (argc == 5 && !context_is_query) {
         const struct {
             const char *name;
             arena_join_mode mode;
         } modes[] = {
-            {"arena-fresh", ARENA_JOIN_FRESH},
-            {"arena-reuse", ARENA_JOIN_REUSE},
-            {"arena-project", ARENA_JOIN_PROJECT},
-            {"arena-group-counts", ARENA_GROUP_COUNTS},
-            {"arena-group-items", ARENA_GROUP_ITEMS},
-            {"arena-extract-late", ARENA_EXTRACT_LATE},
-            {"arena-extract-eager", ARENA_EXTRACT_EAGER},
+            {"arena-fresh", SXML_ARENA_JOIN_FRESH},
+            {"arena-reuse", SXML_ARENA_JOIN_REUSE},
+            {"arena-project", SXML_ARENA_JOIN_PROJECT},
+            {"arena-group-counts", SXML_ARENA_GROUP_COUNTS},
+            {"arena-group-items", SXML_ARENA_GROUP_ITEMS},
+            {"arena-extract-late", SXML_ARENA_EXTRACT_LATE},
+            {"arena-extract-eager", SXML_ARENA_EXTRACT_EAGER},
         };
         bool found = false;
         for (size_t index = 0; index < sizeof(modes) / sizeof(*modes); ++index) {
@@ -223,7 +245,7 @@ int main(int argc, char **argv) {
         }
     }
     bench run;
-    bench_create(&run, (bench_configuration){.maximum_evaluation_step_count = maximum_steps});
+    sxml_bench_create(&run, (bench_configuration){.maximum_evaluation_step_count = maximum_steps});
     bench *host = &run;
     sxml_sequence document;
     if (context_is_query) {
@@ -264,24 +286,25 @@ int main(int argc, char **argv) {
     }
     if (loads_only) {
         sxml_sequence_release(document);
-        if (bench_destroy(host) != 0) {
+        if (sxml_bench_destroy(host) != 0) {
             fail(NULL, "Processor leaked allocations");
         }
-        free((void *)input.bytes);
+        release_file(input);
         return fputs("loaded", stdout) < 0 ? EXIT_FAILURE : EXIT_SUCCESS;
     }
     const evaluation_settings settings = {
         .warmup_count = warmup_count, .evaluations = evaluations, .evaluation_mode = evaluation_mode,
         .use_arena = argc == 5 && !context_is_query, .prepares_only = prepares_only};
+    const comparison shared = {.host = host, .document = document, .settings = settings};
     if (batch) {
-        run_batch(host, document, argv[1], settings);
+        run_batch(&shared, argv[1]);
     } else {
-        run_query(host, document, argv[1], stdout, settings);
+        run_query(&shared, (query_job){.path = argv[1], .destination = stdout});
     }
     sxml_sequence_release(document);
-    if (bench_destroy(host) != 0) {
+    if (sxml_bench_destroy(host) != 0) {
         fail(NULL, "Processor leaked allocations");
     }
-    free((void *)input.bytes);
+    release_file(input);
     return EXIT_SUCCESS;
 }

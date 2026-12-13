@@ -2755,8 +2755,8 @@ static void destroy_principal_stream(sxml_xslt_result_writer *writer) {
 
 sxml_status sxml_xslt_result_writer_start_principal_stream(
     sxml_xslt_result_writer *writer, const sxml_xslt_principal_result_request *request,
-    bool *streams) {
-    *streams = false;
+    sxml_xslt_principal_stream_start *start) {
+    start->streams = false;
     if (writer == NULL || request == NULL || writer->principal_stream != NULL) {
         return SXML_STATUS_INVALID_ARGUMENT;
     }
@@ -2827,7 +2827,7 @@ sxml_status sxml_xslt_result_writer_start_principal_stream(
         return status;
     }
     writer->principal_stream = stream;
-    *streams = true;
+    start->streams = true;
     return SXML_STATUS_OK;
 }
 
@@ -4712,9 +4712,9 @@ sxml_status sxml_xslt_outputs_decode(sxml_program_decoder *decoder,
         if (status == SXML_STATUS_OK) {
             status = sxml_binary_read_uint8(&decoder->reader, &has_method_byte);
         }
-        definition->definition.build_tree = (sxml_serialization_flag)build_tree_byte;
-        definition->definition.has_serialization_method = has_method_byte != 0;
         if (status == SXML_STATUS_OK) {
+            definition->definition.build_tree = (sxml_serialization_flag)build_tree_byte;
+            definition->definition.has_serialization_method = has_method_byte != 0;
             status = make_reader(processor, &definition->reader);
         }
         if (status == SXML_STATUS_OK) {

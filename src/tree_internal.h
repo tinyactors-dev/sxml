@@ -110,9 +110,16 @@ struct sxml_tree {
     void *optimizations[SXML_TREE_OPTIMIZATION_SLOT_COUNT];
 };
 
+/* Whether sxml_arena_tree_try_copy_element copied the element. */
+typedef enum sxml_arena_copy_outcome {
+    /* Nothing was copied; the caller copies through events. */
+    SXML_ARENA_COPY_DECLINED,
+    SXML_ARENA_COPY_DONE,
+} sxml_arena_copy_outcome;
+
 /* Relocates a compatible element span within the built-in tree storage. */
 SXML_NODISCARD sxml_status sxml_arena_tree_try_copy_element(sxml_tree_builder builder,
-    const sxml_copy_request *request, bool *handled);
+    const sxml_copy_request *request, sxml_arena_copy_outcome *outcome);
 
 /* Proves equality for untyped stored subtrees with identical structure
    and text. A zero return leaves the answer to the general evaluator. */
@@ -187,15 +194,23 @@ typedef struct sxml_named_axis_cursor {
     bool is_attribute;
 } sxml_named_axis_cursor;
 
-void sxml_arena_named_axis_start(sxml_node_reference origin, sxml_axis axis,
-                                 sxml_name_identifier name, sxml_named_axis_cursor *cursor);
+/* An exact-name step from a stored node: the axis, and the name, zero for
+   any element or attribute. */
+typedef struct sxml_named_axis_step {
+    sxml_axis axis;
+    sxml_name_identifier name;
+} sxml_named_axis_step;
+
+/* Starts a child or attribute walk (step.axis ATTRIBUTE, else child). */
+void sxml_arena_named_axis_start(sxml_node_reference origin, sxml_named_axis_step step,
+                                 sxml_named_axis_cursor *cursor);
 bool sxml_arena_named_axis_next(sxml_named_axis_cursor *cursor, sxml_node_reference *node);
 bool sxml_arena_named_axis_next_counted(sxml_named_axis_cursor *cursor, sxml_node_reference *node,
                                         uint64_t *examined);
 
 /* Exact name tests, on a forward child, attribute or descendant axis. */
-bool sxml_arena_last_named_node(sxml_node_reference origin, sxml_axis axis,
-                               sxml_name_identifier name, sxml_node_reference *result);
+bool sxml_arena_last_named_node(sxml_node_reference origin, sxml_named_axis_step step,
+                               sxml_node_reference *result);
 
 typedef struct sxml_named_descendant_cursor {
     sxml_tree *tree;
@@ -204,8 +219,9 @@ typedef struct sxml_named_descendant_cursor {
     uint32_t last;
 } sxml_named_descendant_cursor;
 
+/* step.axis is DESCENDANT, or DESCENDANT_OR_SELF to include origin. */
 sxml_named_descendant_cursor sxml_arena_named_descendants_start(
-    sxml_node_reference origin, sxml_name_identifier name, bool includes_self);
+    sxml_node_reference origin, sxml_named_axis_step step);
 bool sxml_arena_named_descendants_next(sxml_named_descendant_cursor *cursor, uint32_t *number);
 
 typedef struct sxml_node_number_view {
@@ -288,10 +304,17 @@ bool sxml_arena_lookup_attribute_id(sxml_tree *tree, const sxml_arena_id_lookup 
    Returns false if the ordinary XDM string-value rules are needed. */
 bool sxml_arena_flat_untyped_text(sxml_node_reference node, sxml_byte_view *text);
 
+/* A named attribute read row after row: offset_hint points at its last
+   relative offset (in/out, zero at first), updated on each match. */
+typedef struct sxml_attribute_probe {
+    sxml_name_identifier name;
+    uint32_t *offset_hint;
+} sxml_attribute_probe;
+
 /* Reads a named attribute, with its last relative offset as a hint.
    Each hit verifies the name and untyped annotation against this row. */
-bool sxml_arena_flat_untyped_attribute(sxml_node_reference origin, sxml_name_identifier name,
-                                       uint32_t *hint, sxml_byte_view *text);
+bool sxml_arena_flat_untyped_attribute(sxml_node_reference origin, sxml_attribute_probe probe,
+                                       sxml_byte_view *text);
 
 /* Reads the unique attribute with this expanded name at a stored element.
    Updates the offset hint on a match, or returns UINT32_MAX. */
@@ -299,8 +322,8 @@ uint32_t sxml_arena_find_named_attribute(sxml_node_reference origin, sxml_name_i
 
 /* Borrows lexical text for casting an untyped attribute or validated
    built-in integer attribute to xs:integer. */
-bool sxml_arena_integer_attribute_text(sxml_node_reference origin, sxml_name_identifier name,
-                                        uint32_t *hint, sxml_byte_view *text);
+bool sxml_arena_integer_attribute_text(sxml_node_reference origin, sxml_attribute_probe probe,
+                                        sxml_byte_view *text);
 
 typedef struct sxml_stored_child_attribute {
     uint32_t row;
@@ -308,22 +331,38 @@ typedef struct sxml_stored_child_attribute {
     bool is_untyped;
 } sxml_stored_child_attribute;
 
+/* The attribute a child scan looks for, and its work: the scan stops once
+   *examined (in/out) passes budget. */
+typedef struct sxml_child_attribute_scan {
+    sxml_attribute_probe attribute;
+    uint64_t budget;
+    uint64_t *examined;
+} sxml_child_attribute_scan;
+
 /* Advances a named child cursor to the next element having the attribute.
    Counts skipped siblings and returns the element number with its key. */
-bool sxml_arena_next_child_attribute(sxml_named_axis_cursor *cursor, sxml_name_identifier name,
-    uint32_t *hint, uint64_t budget, uint64_t *examined, sxml_stored_child_attribute *value);
+bool sxml_arena_next_child_attribute(sxml_named_axis_cursor *cursor, const sxml_child_attribute_scan *scan,
+                                     sxml_stored_child_attribute *value);
 
 /* Borrows a simple string value directly, or one indexed in preorder. */
 bool sxml_arena_read_string_value(sxml_node_reference node, sxml_byte_view *text);
 bool sxml_arena_read_string_length(sxml_node_reference node, size_t *length);
 enum { SXML_ARENA_TEXT_NEEDLE_CAPACITY = 64 };
-bool sxml_arena_read_string_contains(sxml_node_reference node, sxml_byte_view needle,
-                                     bool *contains);
 
-/* Tests kind and exact name from the arena record. Returns false if the
+/* The answer of an arena shortcut to a yes-or-no question. */
+typedef enum sxml_arena_answer {
+    /* The shortcut does not apply; the general rules must answer. */
+    SXML_ARENA_ANSWER_UNDECIDED,
+    SXML_ARENA_ANSWER_NO,
+    SXML_ARENA_ANSWER_YES,
+} sxml_arena_answer;
+
+/* Whether the string value of node contains needle. */
+sxml_arena_answer sxml_arena_read_string_contains(sxml_node_reference node, sxml_byte_view needle);
+
+/* Tests kind and exact name from the arena record. Undecided if the
    reference or test needs the full node matcher. */
-bool sxml_arena_test_simple_node(sxml_node_reference node, const sxml_node_test *test,
-                                bool *matches);
+sxml_arena_answer sxml_arena_test_simple_node(sxml_node_reference node, const sxml_node_test *test);
 
 /* ------------------------------------------------------------ Axis walks */
 

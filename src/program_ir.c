@@ -349,8 +349,8 @@ static sxml_status decode_namespace_binding(sxml_program_decoder *decoder,
 }
 
 typedef enum program_in_scope_schema_tag {
-    PROGRAM_IN_SCOPE_SCHEMA_BUILTIN = 1,
-    PROGRAM_IN_SCOPE_SCHEMA_FUNCTION_NAMESPACE = 2,
+    SXML_PROGRAM_IN_SCOPE_SCHEMA_BUILTIN = 1,
+    SXML_PROGRAM_IN_SCOPE_SCHEMA_FUNCTION_NAMESPACE = 2,
 } program_in_scope_schema_tag;
 
 static sxml_status encode_static_context(sxml_program_encoder *encoder,
@@ -363,10 +363,10 @@ static sxml_status encode_static_context(sxml_program_encoder *encoder,
         const sxml_schema *schema = context->in_scope_schemas.schemas[schema_index];
         if (schema != NULL && schema == encoder->processor->builtin_schema) {
             status = sxml_binary_write_uint8(&encoder->body,
-                                             (uint8_t)PROGRAM_IN_SCOPE_SCHEMA_BUILTIN);
+                                             (uint8_t)SXML_PROGRAM_IN_SCOPE_SCHEMA_BUILTIN);
         } else if (schema != NULL && schema == encoder->processor->function_namespace_schema) {
             status = sxml_binary_write_uint8(&encoder->body,
-                                             (uint8_t)PROGRAM_IN_SCOPE_SCHEMA_FUNCTION_NAMESPACE);
+                                             (uint8_t)SXML_PROGRAM_IN_SCOPE_SCHEMA_FUNCTION_NAMESPACE);
         } else {
             return SXML_STATUS_UNSUPPORTED_FEATURE;
         }
@@ -444,7 +444,7 @@ static void release_static_context_storage(sxml_allocator allocator,
         for (size_t format_index = 0; format_index < storage->format_count; format_index += 1U) {
             sxml_allocator_release(allocator, storage->format_properties[format_index]);
         }
-        sxml_allocator_release(allocator, storage->format_properties);
+        sxml_allocator_release(allocator, (void *)storage->format_properties);
     }
     sxml_allocator_release(allocator, storage->formats);
     sxml_allocator_release(allocator, storage->collation_bindings);
@@ -462,7 +462,7 @@ static sxml_status resolve_builtin_schema(static_context_decode_context decode_c
         feature_definition != NULL
             ? (const sxml_builtin_schemas_feature_operations *)feature_definition->operations
             : NULL;
-    if (tag == PROGRAM_IN_SCOPE_SCHEMA_BUILTIN) {
+    if (tag == SXML_PROGRAM_IN_SCOPE_SCHEMA_BUILTIN) {
         if (options != NULL && options->get_builtin_schema != NULL) {
             return options->get_builtin_schema(processor, schema);
         }
@@ -471,7 +471,7 @@ static sxml_status resolve_builtin_schema(static_context_decode_context decode_c
         }
         return SXML_STATUS_UNSUPPORTED_FEATURE;
     }
-    if (tag == PROGRAM_IN_SCOPE_SCHEMA_FUNCTION_NAMESPACE) {
+    if (tag == SXML_PROGRAM_IN_SCOPE_SCHEMA_FUNCTION_NAMESPACE) {
         if (options != NULL && options->get_function_namespace_schema != NULL) {
             return options->get_function_namespace_schema(processor, schema);
         }
@@ -509,8 +509,8 @@ static sxml_status decode_static_context(static_context_decode_context decode_co
             uint8_t tag_byte = 0;
             status = sxml_binary_read_uint8(&decoder->reader, &tag_byte);
             if (status == SXML_STATUS_OK &&
-                tag_byte != (uint8_t)PROGRAM_IN_SCOPE_SCHEMA_BUILTIN &&
-                tag_byte != (uint8_t)PROGRAM_IN_SCOPE_SCHEMA_FUNCTION_NAMESPACE) {
+                tag_byte != (uint8_t)SXML_PROGRAM_IN_SCOPE_SCHEMA_BUILTIN &&
+                tag_byte != (uint8_t)SXML_PROGRAM_IN_SCOPE_SCHEMA_FUNCTION_NAMESPACE) {
                 status = SXML_STATUS_MALFORMED_INPUT;
             }
             if (status == SXML_STATUS_OK) {
@@ -552,7 +552,7 @@ static sxml_status decode_static_context(static_context_decode_context decode_co
         storage->format_properties = (sxml_decimal_format_property **)props_memory;
         if (status == SXML_STATUS_OK) {
             memset(storage->formats, 0, (size_t)format_count * sizeof(sxml_decimal_format));
-            memset(storage->format_properties, 0,
+            memset((void *)storage->format_properties, 0,
                    (size_t)format_count * sizeof(sxml_decimal_format_property *));
             storage->format_count = (size_t)format_count;
         }
@@ -1025,11 +1025,11 @@ static sxml_status sort_mode_rule_buckets(sxml_ir_unit *unit) {
         for (size_t offset = count / 2U; offset > 0U; offset -= 1U) {
             sift_down_buckets(buckets, offset - 1U, count);
         }
-        for (size_t end = count - 1U; end > 0U; end -= 1U) {
+        for (size_t heap_end = count - 1U; heap_end > 0U; heap_end -= 1U) {
             const sxml_ir_rule_bucket swap = buckets[0];
-            buckets[0] = buckets[end];
-            buckets[end] = swap;
-            sift_down_buckets(buckets, 0U, end);
+            buckets[0] = buckets[heap_end];
+            buckets[heap_end] = swap;
+            sift_down_buckets(buckets, 0U, heap_end);
         }
         for (size_t bucket_index = 1U; bucket_index < count; bucket_index += 1U) {
             if (!bucket_comes_before(buckets[bucket_index - 1U], buckets[bucket_index])) {
@@ -1074,7 +1074,7 @@ static sxml_status decode_function_annotations(sxml_program_decoder *decoder, sx
     sxml_item **value_arrays = (sxml_item **)items_memory;
     if (status == SXML_STATUS_OK) {
         memset(annotations, 0, (size_t)count * sizeof(sxml_function_annotation));
-        memset(value_arrays, 0, (size_t)count * sizeof(sxml_item *));
+        memset((void *)value_arrays, 0, (size_t)count * sizeof(sxml_item *));
     }
     for (size_t annotation_index = 0;
          status == SXML_STATUS_OK && annotation_index < (size_t)count; annotation_index += 1U) {
@@ -1131,7 +1131,7 @@ static sxml_status decode_function_annotations(sxml_program_decoder *decoder, sx
                 sxml_allocator_release(decoder->allocator, value_arrays[annotation_index]);
             }
         }
-        sxml_allocator_release(decoder->allocator, value_arrays);
+        sxml_allocator_release(decoder->allocator, (void *)value_arrays);
     }
     sxml_allocator_release(decoder->allocator, annotations);
     return status;
@@ -1602,8 +1602,9 @@ sxml_status sxml_program_decode_ir_unit(sxml_program_decoder *decoder,
             }
             if (status == SXML_STATUS_OK && built_in_byte > (uint8_t)SXML_IR_BUILT_IN_RULE_FAIL) {
                 status = SXML_STATUS_MALFORMED_INPUT;
+            } else if (status == SXML_STATUS_OK) {
+                modes[mode_index].built_in_rule = (sxml_ir_built_in_rule)built_in_byte;
             }
-            modes[mode_index].built_in_rule = (sxml_ir_built_in_rule)built_in_byte;
             if (status == SXML_STATUS_OK) {
                 status =
                     sxml_program_read_uint32_var(&decoder->reader, &modes[mode_index].built_in_template.value);

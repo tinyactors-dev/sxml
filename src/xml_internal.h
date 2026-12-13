@@ -880,10 +880,12 @@ sxml_xml_incremental_parse_create(const sxml_xml_incremental_parse_request *requ
                                   sxml_xml_incremental_parse **parse);
 
 /* Sends events until the builder asks for a pause or the document ends
-   (end_document sent; *is_finished true, and every later resume does
-   nothing). Fails as sxml_xml_parser_parse does. */
-SXML_NODISCARD sxml_status sxml_xml_incremental_parse_resume(sxml_xml_incremental_parse *parse,
-                                                           bool *is_finished);
+   (end_document sent; sxml_xml_incremental_parse_is_finished true, and
+   every later resume does nothing). Fails as sxml_xml_parser_parse does. */
+SXML_NODISCARD sxml_status sxml_xml_incremental_parse_resume(sxml_xml_incremental_parse *parse);
+
+/* Whether the document of parse has ended: end_document is sent. */
+bool sxml_xml_incremental_parse_is_finished(const sxml_xml_incremental_parse *parse);
 
 /* From a builder event of parse: stop after the current construct. */
 void sxml_xml_incremental_parse_pause(sxml_xml_incremental_parse *parse);

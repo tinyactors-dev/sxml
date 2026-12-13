@@ -5181,9 +5181,14 @@ static sxml_status coerce_static_value(stylesheet_reader *reader, static_value_c
     return SXML_STATUS_OK;
 }
 
+/* Whether a static declaration is hidden by one of higher precedence. */
+typedef struct static_visibility {
+    bool is_hidden;
+} static_visibility;
+
 static sxml_status record_static_declaration(stylesheet_reader *reader,
                                              const static_declaration *declaration,
-                                             bool *is_hidden);
+                                             static_visibility *visibility);
 
 static sxml_status read_static_declaration(stylesheet_reader *reader, const declaration_input *input) {
     const sxml_xslt_ast *ast = reader->ast;
@@ -5331,7 +5336,7 @@ static sxml_status read_static_declaration(stylesheet_reader *reader, const decl
                                                             : "XTTE0570";
         status = coerce_static_value(reader, (static_value_coercion){.input = input, .error_code = code}, &value);
     }
-    bool is_hidden = false;
+    static_visibility visibility = {.is_hidden = false};
     if (status == SXML_STATUS_OK) {
         status = record_static_declaration(
             reader,
@@ -5341,9 +5346,9 @@ static sxml_status read_static_declaration(stylesheet_reader *reader, const decl
                                   .is_initialized = !is_supplied,
                                   .value = value,
                                   .source_span = input->facts->source_span},
-            &is_hidden);
+            &visibility);
     }
-    if (status == SXML_STATUS_OK && !is_hidden) {
+    if (status == SXML_STATUS_OK && !visibility.is_hidden) {
         status = sxml_xslt_static_scope_add_variable(
             reader->static_scope,
             &(sxml_xslt_static_variable){.variable_name = name, .value = value});
@@ -5441,13 +5446,13 @@ static bool are_static_values_identical(sxml_sequence first, sxml_sequence secon
    variables or both parameters, and identical values when initialized.
    An earlier declaration has lower precedence unless its module is the
    new one's or above it in the module tree (the new one is then in a
-   module that module imports or includes); *is_hidden is then true when
+   module that module imports or includes); is_hidden is then true when
    that precedence is higher, so the earlier one stays in scope. Then
    records declaration, whose value it retains. */
 static sxml_status record_static_declaration(stylesheet_reader *reader,
                                              const static_declaration *declaration,
-                                             bool *is_hidden) {
-    *is_hidden = false;
+                                             static_visibility *visibility) {
+    visibility->is_hidden = false;
     const static_declaration *earlier = reader->static_declarations.elements;
     const sxml_xslt_ast_module_index level = precedence_module_of(reader, declaration->module);
     for (size_t index = 0; index < reader->static_declarations.count; index += 1) {
@@ -5461,7 +5466,7 @@ static sxml_status record_static_declaration(stylesheet_reader *reader,
         if (is_module_at_or_above(reader, pair)) {
             /* The earlier one has the higher (or the same) precedence; of
                a higher one, it stays the one used (9.6). */
-            *is_hidden = *is_hidden || pair.ancestor.value != level.value;
+            visibility->is_hidden = visibility->is_hidden || pair.ancestor.value != level.value;
             continue;
         }
         const bool is_consistent =

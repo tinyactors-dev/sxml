@@ -1043,9 +1043,20 @@ static bool byte_view_contains(sxml_byte_view haystack, sxml_byte_view needle) {
     return false;
 }
 
+/* A compiled program and what its description should say. */
+typedef struct described_program {
+    sxml_program_view view;
+    sxml_program_language expected_language;
+    sxml_byte_view expected_language_name;
+    bool expected_has_ir;
+} described_program;
+
 static void verify_disassembly_for_view(sxml_test_state *state, sxml_processor *processor,
-                                        sxml_program_view view, sxml_program_language expected_lang,
-                                        sxml_byte_view expected_lang_name, bool expected_has_ir) {
+                                        const described_program *program) {
+    const sxml_program_view view = program->view;
+    const sxml_program_language expected_lang = program->expected_language;
+    const sxml_byte_view expected_lang_name = program->expected_language_name;
+    const bool expected_has_ir = program->expected_has_ir;
     const sxml_allocator allocator = sxml_default_allocator();
     sxml_program_description description;
     memset(&description, 0, sizeof(description));
@@ -1226,9 +1237,12 @@ static void test_describe_and_disassemble(sxml_test_state *state) {
                 .source_name = SXML_BYTE_VIEW_FROM_LITERAL("escape.xp"),
                 .error_record = &error_record},
             &expression) == SXML_STATUS_OK);
-    verify_disassembly_for_view(state, processor, sxml_xpath_expression_program(expression),
-                                SXML_PROGRAM_LANGUAGE_XPATH,
-                                SXML_BYTE_VIEW_FROM_LITERAL("xpath"), true);
+    verify_disassembly_for_view(
+        state, processor,
+        &(described_program){.view = sxml_xpath_expression_program(expression),
+                             .expected_language = SXML_PROGRAM_LANGUAGE_XPATH,
+                             .expected_language_name = SXML_BYTE_VIEW_FROM_LITERAL("xpath"),
+                             .expected_has_ir = true});
 
     /* Round-trip through .sxmlc: loaded program has has_ir == false and still disassembles. */
     sxml_output_buffer *xpath_image = make_output_buffer(state, allocator);
@@ -1244,9 +1258,12 @@ static void test_describe_and_disassemble(sxml_test_state *state) {
                 .processor = processor,
                 .image_bytes = sxml_output_buffer_get_bytes(xpath_image)},
             &loaded_expression) == SXML_STATUS_OK);
-    verify_disassembly_for_view(state, processor, sxml_xpath_expression_program(loaded_expression),
-                                SXML_PROGRAM_LANGUAGE_XPATH,
-                                SXML_BYTE_VIEW_FROM_LITERAL("xpath"), false);
+    verify_disassembly_for_view(
+        state, processor,
+        &(described_program){.view = sxml_xpath_expression_program(loaded_expression),
+                             .expected_language = SXML_PROGRAM_LANGUAGE_XPATH,
+                             .expected_language_name = SXML_BYTE_VIEW_FROM_LITERAL("xpath"),
+                             .expected_has_ir = false});
 
     /* Test omit_constants + omit_source_locations + single-function filter. */
     sxml_output_buffer *filtered_json = make_output_buffer(state, allocator);
@@ -1286,9 +1303,12 @@ static void test_describe_and_disassemble(sxml_test_state *state) {
                 .source_name = SXML_BYTE_VIEW_FROM_LITERAL("double.xq"),
                 .error_record = &error_record},
             &query) == SXML_STATUS_OK);
-    verify_disassembly_for_view(state, processor, sxml_xquery_query_program(query),
-                                SXML_PROGRAM_LANGUAGE_XQUERY,
-                                SXML_BYTE_VIEW_FROM_LITERAL("xquery"), true);
+    verify_disassembly_for_view(
+        state, processor,
+        &(described_program){.view = sxml_xquery_query_program(query),
+                             .expected_language = SXML_PROGRAM_LANGUAGE_XQUERY,
+                             .expected_language_name = SXML_BYTE_VIEW_FROM_LITERAL("xquery"),
+                             .expected_has_ir = true});
     sxml_xquery_query_destroy(query);
 
     /* 3. XSLT stylesheet. */
@@ -1308,9 +1328,12 @@ static void test_describe_and_disassemble(sxml_test_state *state) {
                 .source_name = SXML_BYTE_VIEW_FROM_LITERAL("ok.xsl"),
                 .error_record = &error_record},
             &stylesheet) == SXML_STATUS_OK);
-    verify_disassembly_for_view(state, processor, sxml_xslt_stylesheet_program(stylesheet),
-                                SXML_PROGRAM_LANGUAGE_XSLT,
-                                SXML_BYTE_VIEW_FROM_LITERAL("xslt"), true);
+    verify_disassembly_for_view(
+        state, processor,
+        &(described_program){.view = sxml_xslt_stylesheet_program(stylesheet),
+                             .expected_language = SXML_PROGRAM_LANGUAGE_XSLT,
+                             .expected_language_name = SXML_BYTE_VIEW_FROM_LITERAL("xslt"),
+                             .expected_has_ir = true});
     sxml_xslt_stylesheet_destroy(stylesheet);
 
     /* 4. Schematron schema. */
@@ -1331,9 +1354,12 @@ static void test_describe_and_disassemble(sxml_test_state *state) {
                 .document_uri = SXML_BYTE_VIEW_FROM_LITERAL("urn:check.sch"),
                 .error_record = &error_record},
             &schematron) == SXML_STATUS_OK);
-    verify_disassembly_for_view(state, processor, sxml_schematron_program(schematron),
-                                SXML_PROGRAM_LANGUAGE_SCHEMATRON,
-                                SXML_BYTE_VIEW_FROM_LITERAL("schematron"), true);
+    verify_disassembly_for_view(
+        state, processor,
+        &(described_program){.view = sxml_schematron_program(schematron),
+                             .expected_language = SXML_PROGRAM_LANGUAGE_SCHEMATRON,
+                             .expected_language_name = SXML_BYTE_VIEW_FROM_LITERAL("schematron"),
+                             .expected_has_ir = true});
     sxml_schematron_destroy(schematron);
 
     sxml_processor_destroy(processor);

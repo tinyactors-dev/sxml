@@ -37,11 +37,36 @@ typedef struct sxml_sort_request {
 /* Puts request->elements into the order of request->is_before. */
 void sxml_sort_in_place(const sxml_sort_request *request);
 
-/* Stable byte-wise sort for signed integers. Scratch holds count items. */
-void sxml_sort_integer_radix(int64_t *values, int64_t *scratch, size_t count,
-                             int64_t minimum, int64_t maximum);
+/* The inclusive range every sort key lies in. */
+typedef struct sxml_sort_key_range {
+    int64_t minimum;
+    int64_t maximum;
+} sxml_sort_key_range;
+
+typedef enum sxml_sort_direction {
+    SXML_SORT_ASCENDING,
+    SXML_SORT_DESCENDING,
+} sxml_sort_direction;
+
+/* count integers sorted in place in values; scratch holds count more. */
+typedef struct sxml_integer_sort_span {
+    int64_t *values;
+    int64_t *scratch;
+    size_t count;
+} sxml_integer_sort_span;
+
+/* Stable byte-wise sort for signed integers within range. */
+void sxml_sort_integer_radix(sxml_integer_sort_span span, sxml_sort_key_range range);
+
+/* count positions into keys, sorted in place in indices; scratch holds
+   count more. */
+typedef struct sxml_index_sort_span {
+    size_t *indices;
+    size_t *scratch;
+    size_t count;
+    const int64_t *keys;
+} sxml_index_sort_span;
 
 /* Sorts positions by their integer keys, preserving the order of ties. */
-void sxml_sort_integer_indices(size_t *indices, size_t *scratch, size_t count,
-                               const int64_t *keys, int64_t minimum, int64_t maximum,
-                               bool descending);
+void sxml_sort_integer_indices(const sxml_index_sort_span *span, sxml_sort_key_range range,
+                               sxml_sort_direction direction);

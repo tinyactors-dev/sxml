@@ -1093,7 +1093,8 @@ static sxml_status sxml_exi_end_element(sxml_exi_decoding *decoding, const sxml_
 /* xsi:type's value without Preserve.lexicalValues: a QName (7.1.7), as
    prefix:local text with a prefix bound to its URI, and the qname. */
 typedef struct sxml_exi_type_name {
-    sxml_byte_view value;
+    /* The prefixed name, in the decoded text. */
+    sxml_exi_text text;
     sxml_exi_qname qname;
 } sxml_exi_type_name;
 
@@ -1138,8 +1139,8 @@ static sxml_status sxml_exi_read_type_name(sxml_exi_decoding *decoding, sxml_exi
         status = sxml_exi_append_text(decoding, local);
     }
     if (status == SXML_STATUS_OK) {
-        type_name->value =
-            (sxml_byte_view){.bytes = decoding->text_bytes + start, .byte_count = decoding->text_byte_count - start};
+        type_name->text = (sxml_exi_text){.offset = start,
+                                          .byte_count = (uint32_t)(decoding->text_byte_count - start)};
         type_name->qname = type;
     }
     return status;
@@ -1251,8 +1252,7 @@ static sxml_status sxml_exi_attribute(sxml_exi_decoding *decoding, const sxml_ex
         /* xsi:type's value stays in the structure channel (9.2.1). */
         sxml_exi_type_name type_name = {0};
         status = sxml_exi_read_type_name(decoding, &type_name);
-        value.text = (sxml_exi_text){.offset = (size_t)(type_name.value.bytes - decoding->text_bytes),
-                                     .byte_count = (uint32_t)type_name.value.byte_count};
+        value.text = type_name.text;
         if (status == SXML_STATUS_OK) {
             sxml_exi_switch_to_type(decoding, type_name.qname);
         }
@@ -1640,8 +1640,7 @@ static sxml_status sxml_exi_read_schema_attribute(sxml_exi_decoding *decoding, c
         } else {
             sxml_exi_type_name type_name = {0};
             status = sxml_exi_read_type_name(decoding, &type_name);
-            held.value.text = (sxml_exi_text){.offset = (size_t)(type_name.value.bytes - decoding->text_bytes),
-                                              .byte_count = (uint32_t)type_name.value.byte_count};
+            held.value.text = type_name.text;
             if (status == SXML_STATUS_OK) {
                 sxml_exi_switch_to_type(decoding, type_name.qname);
             }
@@ -1674,8 +1673,7 @@ static sxml_status sxml_exi_read_schema_type(sxml_exi_decoding *decoding) {
     } else if (status == SXML_STATUS_OK) {
         sxml_exi_type_name type_name = {0};
         status = sxml_exi_read_type_name(decoding, &type_name);
-        held.value.text = (sxml_exi_text){.offset = (size_t)(type_name.value.bytes - decoding->text_bytes),
-                                          .byte_count = (uint32_t)type_name.value.byte_count};
+        held.value.text = type_name.text;
         if (status == SXML_STATUS_OK) {
             sxml_exi_switch_to_type(decoding, type_name.qname);
         }

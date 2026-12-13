@@ -307,7 +307,6 @@ typedef struct sxml_query_run {
     sxml_variable_declaration *declarations;
     sxml_variable_binding *bindings;
     size_t parameter_count;
-    bool has_context_item;
     sxml_item context_item;
     /* The file: prefix the run binds when the processor has no EXPath
        File (sxml_optional_feature_get_namespace_bindings); the processor
@@ -322,8 +321,6 @@ typedef struct sxml_query_run {
     sxml_cli_writer *result_writer;
     sxml_cli_writer output_writer;
     sxml_byte_view output_path;
-    /* --force: files that exist may be replaced. */
-    bool replaces_existing;
     /* Standard error as the library's stream, for the processor's trace
        sink (fn:trace, fn:message): sxml_query_run_trace_sink. */
     sxml_output_stream trace_stream;
@@ -334,19 +331,24 @@ typedef struct sxml_query_run {
     /* The languages --code-language loaded (D288), which the processor
        uses; released after it. */
     sxml_code_language_list code_languages;
-    /* Documents are read as EXI streams (sxml decode, --input-format=exi)
-       instead of XML text. */
-    bool reads_exi;
     /* The EXI options, for a command with SXML_QUERY_EXI_OPTIONS. */
     sxml_exi_options exi_options;
     /* The --schema of the EXI options, compiled; NULL without it. */
     sxml_schema *exi_schema;
-    /* When true, sxml_query_run_start leaves --output untouched (used by
-       `sxml bundle --format=exe`, which passes --output to the C compiler). */
-    bool skip_output_option;
     /* Fallback output file path when --output is not passed on the CLI
        (used by `sxml bundle SOURCE` to write <name>.fast or <name>.c). */
     sxml_byte_view default_output_path;
+    /* Whether context_item holds the context item. The flags come last,
+       together, so that no field needs padding. */
+    bool has_context_item;
+    /* --force: files that exist may be replaced. */
+    bool replaces_existing;
+    /* Documents are read as EXI streams (sxml decode, --input-format=exi)
+       instead of XML text. */
+    bool reads_exi;
+    /* When true, sxml_query_run_start leaves --output untouched (used by
+       `sxml bundle --format=exe`, which passes --output to the C compiler). */
+    bool skip_output_option;
 } sxml_query_run;
 
 /* Makes the processor (with --locations), reads --output and --force

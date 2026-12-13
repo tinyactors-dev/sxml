@@ -1574,7 +1574,8 @@ static void test_streams_source_reads_the_initial_mode(sxml_test_state *state) {
                 .principal_module_source = SXML_XSLT_PRINCIPAL_MODULE_SOURCE_TEXT,
                 .error_record = &test_fixture.error_record},
             &stylesheet);
-        bool streams = !expected[text_index];
+        sxml_xslt_source_access access = expected[text_index] ? SXML_XSLT_SOURCE_ACCESS_TREE
+                                                               : SXML_XSLT_SOURCE_ACCESS_STREAMED;
         if (status == SXML_STATUS_OK) {
             status = sxml_xslt_stylesheet_streams_source(
                 stylesheet,
@@ -1582,9 +1583,10 @@ static void test_streams_source_reads_the_initial_mode(sxml_test_state *state) {
                     .invocation_kind = text_index == 2U
                                            ? SXML_XSLT_INVOCATION_KIND_CALL_TEMPLATE
                                            : SXML_XSLT_INVOCATION_KIND_APPLY_TEMPLATES},
-                &streams);
+                &access);
         }
-        SXML_TEST_EXPECT(state, status == SXML_STATUS_OK && streams == expected[text_index]);
+        SXML_TEST_EXPECT(state, status == SXML_STATUS_OK &&
+                                    (access == SXML_XSLT_SOURCE_ACCESS_STREAMED) == expected[text_index]);
         sxml_xslt_stylesheet_destroy(stylesheet);
     }
     SXML_TEST_EXPECT(state, status == SXML_STATUS_OK);

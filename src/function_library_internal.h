@@ -247,6 +247,12 @@ typedef sxml_status (*sxml_native_function_call)(
  *     }
  */
 
+/* Whether a shortcut did the work, or left it to the general path. */
+typedef enum sxml_shortcut {
+    SXML_SHORTCUT_DECLINED,
+    SXML_SHORTCUT_TAKEN,
+} sxml_shortcut;
+
 /* What a native step asks for. */
 typedef enum sxml_native_step_kind {
     /* The call is complete: result holds its value. */

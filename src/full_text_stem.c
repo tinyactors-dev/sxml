@@ -119,6 +119,8 @@ typedef struct stem_machine {
     int32_t slice_end;
     bool is_backward;
     bool signal;
+    /* Whether the outermost routine returned: the program is done. */
+    bool is_done;
     int32_t *slots;
     int32_t *limit_slots;
     int32_t *integers;
@@ -460,7 +462,7 @@ typedef struct step {
     size_t *next;
 } step;
 
-static sxml_status control(stem_machine *machine, step current, bool *is_done) {
+static sxml_status control(stem_machine *machine, step current) {
     const uint16_t operand = current.operand;
     switch ((uint32_t)current.opcode) {
     case SXML_FULL_TEXT_STEM_JUMP:
@@ -486,7 +488,7 @@ static sxml_status control(stem_machine *machine, step current, bool *is_done) {
         break;
     case SXML_FULL_TEXT_STEM_RETURN:
         if (machine->return_depth == 0) {
-            *is_done = true;
+            machine->is_done = true;
             break;
         }
         machine->return_depth -= 1;
@@ -725,9 +727,10 @@ static bool is_valid(const stem_machine *machine, size_t address) {
 static sxml_status run(stem_machine *machine) {
     const sxml_full_text_stemmer_program *program = machine->program;
     size_t address = 0;
-    bool is_done = false;
+    machine->is_done = false;
     sxml_status status = SXML_STATUS_OK;
-    for (uint32_t step_count = 0; status == SXML_STATUS_OK && !is_done; step_count += 1) {
+    for (uint32_t step_count = 0; status == SXML_STATUS_OK && !machine->is_done;
+         step_count += 1) {
         if (step_count == SXML_FULL_TEXT_STEM_STEP_BOUND) {
             return SXML_STATUS_LIMIT_EXCEEDED;
         }
@@ -747,7 +750,7 @@ static sxml_status run(stem_machine *machine) {
         case SXML_FULL_TEXT_STEM_CALL:
         case SXML_FULL_TEXT_STEM_RETURN:
         case SXML_FULL_TEXT_STEM_AMONG_DISPATCH:
-            status = control(machine, current, &is_done);
+            status = control(machine, current);
             break;
         case SXML_FULL_TEXT_STEM_SAVE:
         case SXML_FULL_TEXT_STEM_RESTORE:

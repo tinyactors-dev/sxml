@@ -205,17 +205,23 @@ void sxml_uca_sort_entries(sxml_collation_element_table *table);
  * 3.13): codes is a list of reorder codes separated by commas, spaces or
  * hyphens ("Grek,digit"; "others" or "Zzzz" for every group not named;
  * "default" alone for none), compared without case. Writes
- * *is_honoured false, leaving table unchanged, for an unknown or
+ * *outcome SXML_UCA_REORDERING_REFUSED, leaving table unchanged, for an unknown or
  * repeated code or a root table without groups. Returns the allocator's
  * failures.
  */
+typedef enum sxml_uca_reordering_outcome {
+    /* An unknown or repeated code, or a root table without groups. */
+    SXML_UCA_REORDERING_REFUSED,
+    SXML_UCA_REORDERING_HONOURED,
+} sxml_uca_reordering_outcome;
+
 typedef struct sxml_uca_reordering_request {
     sxml_collation_element_table *table;
     sxml_byte_view codes;
 } sxml_uca_reordering_request;
 
 SXML_NODISCARD sxml_status sxml_uca_set_reordering(const sxml_uca_reordering_request *request,
-                                                   bool *is_honoured);
+                                                   sxml_uca_reordering_outcome *outcome);
 
 /* ---------------------------------------------------------- Tailorings */
 

@@ -795,7 +795,10 @@ static void sxml_exi_golden_read_keys(const char *path, sxml_exi_golden_key_list
     }
     char line[1024];
     while (fgets(line, sizeof line, stream) != NULL) {
-        line[strcspn(line, "\r\n")] = '\0';
+        const size_t line_length = strcspn(line, "\r\n");
+        if (line_length < sizeof line) {
+            line[line_length] = '\0';
+        }
         if (line[0] != '\0' && line[0] != '#') {
             sxml_exi_golden_add_key(list, line);
         }
@@ -974,8 +977,9 @@ int main(int argument_count, char **arguments) {
         sxml_exi_golden_finish(&run);
         return 2;
     }
+    /* The zeroed last byte ends the text. */
+    memset(text, 0, manifest.byte_count + 1);
     memcpy(text, manifest.bytes, manifest.byte_count);
-    text[manifest.byte_count] = '\0';
     sxml_exi_golden_release(manifest.bytes);
     if (is_self_check) {
         int self_check_status = sxml_exi_golden_self_check(&run, text);

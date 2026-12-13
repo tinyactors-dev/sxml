@@ -225,6 +225,7 @@ static const sxml_ast_parser_part sxml_xslt_pattern_parser_part = {
 
 sxml_status sxml_xslt_pattern_build_ast(const sxml_ast_build_request *request,
                                         sxml_ast **ast) {
+    // NOLINTNEXTLINE(bugprone-multi-level-implicit-pointer-conversion): tool misparse; NULL is the null pointer constant, not a void * converted to sxml_ast ** (the same test in xslt_value_template.c is not reported)
     if (request == NULL || ast == NULL) {
         return SXML_STATUS_INVALID_ARGUMENT;
     }
@@ -3992,11 +3993,15 @@ static sxml_status sxml_xslt_pattern_check_forbidden_functions(
 
 /* ------------------------------------------------------- Typed modes */
 
+typedef struct element_declaration_check {
+    bool is_declared;
+} element_declaration_check;
+
 /* Whether the element name test at test is declared in the in-scope
    schemas (a global element declaration, 3.13). */
 static sxml_status sxml_xslt_pattern_is_declared_element(
     const sxml_xslt_pattern_match_expression_request *request, sxml_ast_node_index test,
-    bool *is_declared) {
+    element_declaration_check *declaration) {
     const sxml_xpath_static_context *static_context = request->static_context;
     sxml_xpath_resolved_name resolved = {.namespace_uri = {0},
                                          .local_name = {.bytes = NULL, .byte_count = 0}};
@@ -4017,7 +4022,7 @@ static sxml_status sxml_xslt_pattern_is_declared_element(
     }
     if (status == SXML_STATUS_OK) {
         sxml_schema_scope_element element;
-        *is_declared = sxml_schema_scope_find_element(
+        declaration->is_declared = sxml_schema_scope_find_element(
             static_context->unit_static_context.in_scope_schemas, name, &element);
     }
     return status;
@@ -4028,8 +4033,15 @@ static sxml_status sxml_xslt_pattern_is_declared_element(
    EQNames on an axis of principal node kind element, outside predicates;
    XTSE3105 for one a strict mode finds undeclared. A walk on an explicit
    stack (D71) of at most the node count. */
+/* One mark per node of a pattern AST, by node index. */
+typedef struct schema_element_marks {
+    bool *tests;
+    size_t test_count;
+} schema_element_marks;
+
 static sxml_status sxml_xslt_pattern_mark_schema_element_tests(
-    const sxml_xslt_pattern_match_expression_request *request, bool *tests) {
+    const sxml_xslt_pattern_match_expression_request *request, schema_element_marks marks) {
+    bool *tests = marks.tests;
     const sxml_ast *ast = request->pattern_ast;
     void *memory = NULL;
     sxml_status status = sxml_allocator_allocate(
@@ -4078,9 +4090,9 @@ static sxml_status sxml_xslt_pattern_mark_schema_element_tests(
                 test_node->first_child.value != 0) {
                 break;
             }
-            bool is_declared = false;
-            status = sxml_xslt_pattern_is_declared_element(request, test, &is_declared);
-            if (status == SXML_STATUS_OK && !is_declared &&
+            element_declaration_check declaration = {.is_declared = false};
+            status = sxml_xslt_pattern_is_declared_element(request, test, &declaration);
+            if (status == SXML_STATUS_OK && !declaration.is_declared &&
                 request->typed_names == SXML_XSLT_PATTERN_TYPED_NAMES_STRICT) {
                 status = sxml_xpath_report_static_error(
                     &(sxml_xpath_static_error){
@@ -4092,7 +4104,7 @@ static sxml_status sxml_xslt_pattern_mark_schema_element_tests(
                             "no global element declaration has (XSLT 4.0, 6.9.4)")},
                     request->error_record);
             }
-            tests[test.value] = is_declared ||
+            tests[test.value] = declaration.is_declared ||
                                 request->typed_names == SXML_XSLT_PATTERN_TYPED_NAMES_STRICT;
             break;
         }
@@ -4153,7 +4165,9 @@ sxml_status sxml_xslt_pattern_build_match_expression(
         }
         builder.schema_element_tests = memory;
         memset(memory, 0, (size_t)pattern->node_count + 1U);
-        status = sxml_xslt_pattern_mark_schema_element_tests(request, builder.schema_element_tests);
+        status = sxml_xslt_pattern_mark_schema_element_tests(
+            request, (schema_element_marks){.tests = builder.schema_element_tests,
+                                            .test_count = (size_t)pattern->node_count + 1U});
     }
     /* Entry 0 of the prefixes means none. */
     uint32_t unused_prefix = 0;

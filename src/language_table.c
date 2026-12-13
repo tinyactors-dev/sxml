@@ -334,12 +334,17 @@ typedef struct name_lookup {
     sxml_byte_view element_type;
 } name_lookup;
 
-static sxml_byte_view find_name(const name_lookup *lookup, const char *middle,
-                                const char *width) {
+/* Which context and width of a name: the path's middle and its width. */
+typedef struct name_form {
+    const char *middle;
+    const char *width;
+} name_form;
+
+static sxml_byte_view find_name(const name_lookup *lookup, name_form form) {
     name_path path;
     make_name_path(&(name_path_parts){.calendar_type = lookup->calendar_type,
-                                      .middle = middle,
-                                      .width = width,
+                                      .middle = form.middle,
+                                      .width = form.width,
                                       .element = lookup->kind->element,
                                       .element_type = lookup->element_type},
                    &path);
@@ -357,28 +362,35 @@ static sxml_byte_view find_name(const name_lookup *lookup, const char *middle,
 static sxml_date_name lookup_name(const name_lookup *lookup) {
     const name_kind *kind = lookup->kind;
     return (sxml_date_name){
-        .name = find_name(lookup, kind->format_middle, kind->name_width),
-        .abbreviations = {find_name(lookup, kind->format_middle, kind->first_abbreviation_width),
+        .name = find_name(lookup, (name_form){kind->format_middle, kind->name_width}),
+        .abbreviations = {find_name(lookup, (name_form){kind->format_middle,
+                                                        kind->first_abbreviation_width}),
                           kind == &day_period_kind
                               ? (sxml_byte_view){.bytes = NULL, .byte_count = 0}
-                              : find_name(lookup, kind->stand_alone_middle,
-                                          kind->first_abbreviation_width)}};
+                              : find_name(lookup, (name_form){kind->stand_alone_middle,
+                                                              kind->first_abbreviation_width})}};
 }
 
 /* The era names of a calendar: eraAbbr, with eraNarrow as abbreviation
    (root aliases eraNames to eraAbbr). */
-static sxml_date_name lookup_era(sxml_cldr_file_chain chain, const char *calendar_type,
-                                 sxml_byte_view era_type) {
+/* Looks up the names of one era of a calendar. */
+typedef struct era_lookup {
+    sxml_cldr_file_chain chain;
+    const char *calendar_type;
+    sxml_byte_view era_type;
+} era_lookup;
+
+static sxml_date_name lookup_era(const era_lookup *lookup) {
     sxml_date_name name = {.name = {.bytes = NULL, .byte_count = 0}};
     const char *const widths[2] = {"eras/eraAbbr", "eras/eraNarrow"};
     for (size_t width_index = 0; width_index < 2; width_index += 1) {
         const sxml_byte_view pieces[7] = {
             SXML_BYTE_VIEW_FROM_LITERAL("dates/calendars/calendar[@type='"),
-            sxml_byte_view_from_c_string(calendar_type),
+            sxml_byte_view_from_c_string(lookup->calendar_type),
             SXML_BYTE_VIEW_FROM_LITERAL("']/"),
             sxml_byte_view_from_c_string(widths[width_index]),
             SXML_BYTE_VIEW_FROM_LITERAL("/era[@type='"),
-            era_type,
+            lookup->era_type,
             SXML_BYTE_VIEW_FROM_LITERAL("']")};
         name_path path = {.byte_count = 0};
         bool fits = true;
@@ -393,7 +405,7 @@ static sxml_date_name lookup_era(sxml_cldr_file_chain chain, const char *calenda
         sxml_byte_view value = {.bytes = NULL, .byte_count = 0};
         if (fits &&
             sxml_cldr_find_value(
-                &(sxml_cldr_lookup){.chain = chain,
+                &(sxml_cldr_lookup){.chain = lookup->chain,
                                     .path = {.bytes = path.bytes, .byte_count = path.byte_count}},
                 &value)) {
             if (width_index == 0) {
@@ -515,9 +527,10 @@ static sxml_status add_calendar_eras(const era_source *source, era_list *list) {
              era_number += 1) {
             uint8_t digits[4] = {(uint8_t)('0' + era_number % 10U)};
             status = add_era(list, (sxml_calendar_era){
-                                       .name = lookup_era(source->chain, source->calendar_type,
-                                                          (sxml_byte_view){.bytes = digits,
-                                                                           .byte_count = 1})});
+                                       .name = lookup_era(&(era_lookup){
+                                           .chain = source->chain,
+                                           .calendar_type = source->calendar_type,
+                                           .era_type = {.bytes = digits, .byte_count = 1}})});
         }
         return status;
     }
@@ -565,7 +578,10 @@ static sxml_status add_calendar_eras(const era_source *source, era_list *list) {
                                    .year = date.year,
                                    .month = date.month,
                                    .day = date.day,
-                                   .name = lookup_era(source->chain, source->calendar_type, era_type)});
+                                   .name = lookup_era(&(era_lookup){.chain = source->chain,
+                                                                    .calendar_type =
+                                                                        source->calendar_type,
+                                                                    .era_type = era_type})});
     }
     return status;
 }

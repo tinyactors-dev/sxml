@@ -2628,8 +2628,15 @@ static sxml_status sxml_streamed_before_start_tag(sxml_streamed_serialization *s
     return status;
 }
 
+/* Whether the pending element has children to come, or is empty. */
+typedef enum sxml_streamed_element_content {
+    SXML_STREAMED_ELEMENT_CONTENT_EMPTY,
+    SXML_STREAMED_ELEMENT_CONTENT_CHILDREN,
+} sxml_streamed_element_content;
+
 static sxml_status sxml_streamed_write_pending(sxml_streamed_serialization *serialization,
-                                               bool has_children) {
+                                               sxml_streamed_element_content content) {
+    const bool has_children = content == SXML_STREAMED_ELEMENT_CONTENT_CHILDREN;
     serialization->has_pending_element = false;
     sxml_status status = sxml_streamed_find_namespaces(serialization);
     if (status != SXML_STATUS_OK) {
@@ -2725,7 +2732,7 @@ static sxml_status sxml_streamed_before_content(sxml_streamed_serialization *ser
         status = sxml_streamed_flush_text(serialization);
     }
     if (status == SXML_STATUS_OK && serialization->has_pending_element) {
-        status = sxml_streamed_write_pending(serialization, true);
+        status = sxml_streamed_write_pending(serialization, SXML_STREAMED_ELEMENT_CONTENT_CHILDREN);
     }
     return status;
 }
@@ -2820,7 +2827,7 @@ static sxml_status sxml_streamed_on_end_element(void *state) {
         return status;
     }
     if (serialization->has_pending_element) {
-        return sxml_streamed_write_pending(serialization, false);
+        return sxml_streamed_write_pending(serialization, SXML_STREAMED_ELEMENT_CONTENT_EMPTY);
     }
     sxml_tree *window = sxml_streamed_top_window(serialization);
     if (window == NULL || serialization->writer.open_element_count == 0) {

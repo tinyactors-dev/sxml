@@ -816,8 +816,8 @@ static uint32_t literal_value(const sxml_xpath_lowerer *state, sxml_ast_node_ind
     return (uint32_t)value;
 }
 
-/* The decimal digits of value, in digits (at least 11 bytes). */
-static sxml_byte_view decimal_text(uint32_t value, uint8_t *digits) {
+/* The decimal digits of value, written to digits (at least 10 bytes). */
+static sxml_byte_view decimal_text(uint32_t value, sxml_memory_view digits) {
     uint8_t reversed[10];
     size_t digit_count = 0;
     do {
@@ -826,9 +826,9 @@ static sxml_byte_view decimal_text(uint32_t value, uint8_t *digits) {
         value /= 10U;
     } while (value != 0);
     for (size_t digit = 0; digit < digit_count; digit += 1) {
-        digits[digit] = reversed[digit_count - 1 - digit];
+        digits.bytes[digit] = reversed[digit_count - 1 - digit];
     }
-    return (sxml_byte_view){.bytes = digits, .byte_count = digit_count};
+    return (sxml_byte_view){.bytes = digits.bytes, .byte_count = digit_count};
 }
 
 /* The strings of one option's thesauri, as the match program's member
@@ -881,8 +881,8 @@ static void add_thesaurus(const sxml_xpath_lowerer *state, thesaurus_part part,
     }
     const size_t header = strings->string_count;
     uint8_t *digits = strings->digits + part.thesaurus_number * 33U;
-    strings->strings[header] = decimal_text(minimum, digits);
-    strings->strings[header + 1] = decimal_text(maximum, digits + 11);
+    strings->strings[header] = decimal_text(minimum, (sxml_memory_view){.bytes = digits, .byte_count = 11});
+    strings->strings[header + 1] = decimal_text(maximum, (sxml_memory_view){.bytes = digits + 11, .byte_count = 11});
     strings->string_count += 3;
     uint32_t pair_count = 0;
     for (size_t triple = 0; triple + 2 < part.list->word_count; triple += 3) {
@@ -895,7 +895,8 @@ static void add_thesaurus(const sxml_xpath_lowerer *state, thesaurus_part part,
         strings->string_count += 2;
         pair_count += 1;
     }
-    strings->strings[header + 2] = decimal_text(pair_count, digits + 22);
+    strings->strings[header + 2] = decimal_text(pair_count,
+                                                (sxml_memory_view){.bytes = digits + 22, .byte_count = 11});
 }
 
 /* Binds the thesauri of option (an FT_THESAURUS_OPTION) as an xs:string*

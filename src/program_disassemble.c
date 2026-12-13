@@ -23,15 +23,15 @@
  */
 
 enum {
-    DISASSEMBLY_CHUNK_CAPACITY = 2048U,
-    CONSTANT_PREVIEW_ITEM_LIMIT = 8U,
-    CONSTANT_PREVIEW_BYTE_LIMIT = 128U,
+    SXML_DISASSEMBLY_CHUNK_CAPACITY = 2048U,
+    SXML_CONSTANT_PREVIEW_ITEM_LIMIT = 8U,
+    SXML_CONSTANT_PREVIEW_BYTE_LIMIT = 128U,
 };
 
 typedef enum writer_escape_mode {
-    WRITER_ESCAPE_NONE = 0,
-    WRITER_ESCAPE_JSON = 1,
-    WRITER_ESCAPE_XML = 2,
+    SXML_WRITER_ESCAPE_NONE = 0,
+    SXML_WRITER_ESCAPE_JSON = 1,
+    SXML_WRITER_ESCAPE_XML = 2,
 } writer_escape_mode;
 
 typedef struct disassembly_writer {
@@ -43,7 +43,7 @@ typedef struct disassembly_writer {
     writer_escape_mode escape_mode;
     sxml_status status;
     size_t chunk_used;
-    uint8_t chunk[DISASSEMBLY_CHUNK_CAPACITY];
+    uint8_t chunk[SXML_DISASSEMBLY_CHUNK_CAPACITY];
 } disassembly_writer;
 
 /* ----------------------------------------------------- Stream chunking */
@@ -62,7 +62,7 @@ static void writer_put_raw_byte(disassembly_writer *writer, uint8_t byte) {
     if (writer->status != SXML_STATUS_OK) {
         return;
     }
-    if (writer->chunk_used == DISASSEMBLY_CHUNK_CAPACITY) {
+    if (writer->chunk_used == SXML_DISASSEMBLY_CHUNK_CAPACITY) {
         writer_flush(writer);
         if (writer->status != SXML_STATUS_OK) {
             return;
@@ -78,13 +78,13 @@ static void writer_put_raw_bytes(disassembly_writer *writer, sxml_byte_view byte
     }
     size_t offset = 0;
     while (offset < bytes.byte_count && writer->status == SXML_STATUS_OK) {
-        const size_t available = DISASSEMBLY_CHUNK_CAPACITY - writer->chunk_used;
+        const size_t available = SXML_DISASSEMBLY_CHUNK_CAPACITY - writer->chunk_used;
         const size_t remaining = bytes.byte_count - offset;
         const size_t copy_count = remaining < available ? remaining : available;
         memcpy(writer->chunk + writer->chunk_used, bytes.bytes + offset, copy_count);
         writer->chunk_used += copy_count;
         offset += copy_count;
-        if (writer->chunk_used == DISASSEMBLY_CHUNK_CAPACITY) {
+        if (writer->chunk_used == SXML_DISASSEMBLY_CHUNK_CAPACITY) {
             writer_flush(writer);
         }
     }
@@ -100,10 +100,10 @@ static void writer_put_bytes(disassembly_writer *writer, sxml_byte_view bytes) {
         return;
     }
     switch (writer->escape_mode) {
-    case WRITER_ESCAPE_NONE:
+    case SXML_WRITER_ESCAPE_NONE:
         writer_put_raw_bytes(writer, bytes);
         return;
-    case WRITER_ESCAPE_JSON:
+    case SXML_WRITER_ESCAPE_JSON:
         for (size_t offset = 0; offset < bytes.byte_count && writer->status == SXML_STATUS_OK;
              offset += 1U) {
             const uint8_t byte = bytes.bytes[offset];
@@ -142,7 +142,7 @@ static void writer_put_bytes(disassembly_writer *writer, sxml_byte_view bytes) {
             }
         }
         return;
-    case WRITER_ESCAPE_XML:
+    case SXML_WRITER_ESCAPE_XML:
         for (size_t offset = 0; offset < bytes.byte_count && writer->status == SXML_STATUS_OK;
              offset += 1U) {
             const uint8_t byte = bytes.bytes[offset];
@@ -210,10 +210,10 @@ static void writer_put_signed(disassembly_writer *writer, int64_t number) {
     writer_put_unsigned(writer, (uint64_t)number);
 }
 
-static void writer_put_padded_pc(disassembly_writer *writer, uint32_t pc) {
+static void writer_put_padded_pc(disassembly_writer *writer, uint32_t instruction_number) {
     uint8_t digits[12];
     size_t count = 0;
-    uint32_t remaining = pc;
+    uint32_t remaining = instruction_number;
     do {
         digits[count] = (uint8_t)('0' + (remaining % 10U));
         count += 1U;
@@ -529,7 +529,7 @@ sxml_status sxml_program_describe_function(sxml_program_view view, uint32_t func
     return SXML_STATUS_OK;
 }
 
-sxml_status sxml_program_describe_instruction(sxml_program_view view, uint32_t pc,
+sxml_status sxml_program_describe_instruction(sxml_program_view view, uint32_t instruction_number,
                                               sxml_program_instruction_description *description) {
     if (description == NULL) {
         return SXML_STATUS_INVALID_ARGUMENT;
@@ -539,13 +539,13 @@ sxml_status sxml_program_describe_instruction(sxml_program_view view, uint32_t p
         return SXML_STATUS_INVALID_ARGUMENT;
     }
     const sxml_bytecode_program *program = unit->bytecode;
-    if (pc == 0 || pc >= program->instruction_count) {
+    if (instruction_number == 0 || instruction_number >= program->instruction_count) {
         return SXML_STATUS_INVALID_ARGUMENT;
     }
-    const sxml_bytecode_instruction instruction = program->instructions[pc];
-    const sxml_bytecode_span_entry span = sxml_bytecode_lookup_span(program, pc);
+    const sxml_bytecode_instruction instruction = program->instructions[instruction_number];
+    const sxml_bytecode_span_entry span = sxml_bytecode_lookup_span(program, instruction_number);
     *description = (sxml_program_instruction_description){
-        .pc = pc,
+        .pc = instruction_number,
         .opcode = instruction.opcode,
         .flags = instruction.flags,
         .destination = instruction.destination,
@@ -676,7 +676,7 @@ static void write_sequence_type_summary(disassembly_writer *writer,
 static void write_quoted_preview(disassembly_writer *writer, sxml_byte_view text) {
     writer_put_bytes(writer, SXML_BYTE_VIEW_FROM_LITERAL("\""));
     const size_t limit =
-        text.byte_count > CONSTANT_PREVIEW_BYTE_LIMIT ? CONSTANT_PREVIEW_BYTE_LIMIT : text.byte_count;
+        text.byte_count > SXML_CONSTANT_PREVIEW_BYTE_LIMIT ? SXML_CONSTANT_PREVIEW_BYTE_LIMIT : text.byte_count;
     for (size_t offset = 0; offset < limit; offset += 1U) {
         const uint8_t byte = text.bytes[offset];
         switch (byte) {
@@ -796,7 +796,7 @@ static void write_constant_preview(disassembly_writer *writer, uint32_t constant
         writer_put_bytes(writer, SXML_BYTE_VIEW_FROM_LITERAL("("));
     }
     const uint64_t limit =
-        item_count > CONSTANT_PREVIEW_ITEM_LIMIT ? CONSTANT_PREVIEW_ITEM_LIMIT : item_count;
+        item_count > SXML_CONSTANT_PREVIEW_ITEM_LIMIT ? SXML_CONSTANT_PREVIEW_ITEM_LIMIT : item_count;
     for (uint64_t item_index = 0; item_index < limit; item_index += 1U) {
         if (item_index > 0) {
             writer_put_bytes(writer, SXML_BYTE_VIEW_FROM_LITERAL(", "));
@@ -1467,7 +1467,7 @@ static void emit_text(disassembly_writer *writer, sxml_program_view view,
                       const sxml_program_disassembly_options *options) {
     sxml_program_description summary = {0};
     (void)sxml_program_describe(view, &summary);
-    writer->escape_mode = WRITER_ESCAPE_NONE;
+    writer->escape_mode = SXML_WRITER_ESCAPE_NONE;
 
     writer_put_raw_bytes(writer, SXML_BYTE_VIEW_FROM_LITERAL("; sxml bytecode (language="));
     writer_put_raw_bytes(writer, language_name(summary.language));
@@ -1566,10 +1566,10 @@ static void emit_text(disassembly_writer *writer, sxml_program_view view,
 
         const uint32_t limit_pc =
             function_description.first_pc + function_description.instruction_count;
-        for (uint32_t pc = function_description.first_pc; pc < limit_pc; pc += 1U) {
-            const sxml_bytecode_instruction instruction = writer->program->instructions[pc];
+        for (uint32_t instruction_number = function_description.first_pc; instruction_number < limit_pc; instruction_number += 1U) {
+            const sxml_bytecode_instruction instruction = writer->program->instructions[instruction_number];
             writer_put_raw_bytes(writer, SXML_BYTE_VIEW_FROM_LITERAL("  "));
-            writer_put_padded_pc(writer, pc);
+            writer_put_padded_pc(writer, instruction_number);
             writer_put_raw_bytes(writer, SXML_BYTE_VIEW_FROM_LITERAL("  "));
             write_instruction_text(writer, instruction);
             if (!options->omit_constants && instruction.opcode == SXML_BYTECODE_LOAD_ATOM) {
@@ -1581,7 +1581,7 @@ static void emit_text(disassembly_writer *writer, sxml_program_view view,
             }
             if (!options->omit_source_locations) {
                 const sxml_bytecode_span_entry span =
-                    sxml_bytecode_lookup_span(writer->program, pc);
+                    sxml_bytecode_lookup_span(writer->program, instruction_number);
                 if (span.source_span.line_number > 0) {
                     write_text_source_suffix(writer, resolve_source_name(writer->unit, span.module_number),
                                              span.source_span);
@@ -1596,9 +1596,9 @@ static void emit_text(disassembly_writer *writer, sxml_program_view view,
 
 static void json_put_string(disassembly_writer *writer, sxml_byte_view value) {
     writer_put_raw_byte(writer, '"');
-    writer->escape_mode = WRITER_ESCAPE_JSON;
+    writer->escape_mode = SXML_WRITER_ESCAPE_JSON;
     writer_put_bytes(writer, value);
-    writer->escape_mode = WRITER_ESCAPE_NONE;
+    writer->escape_mode = SXML_WRITER_ESCAPE_NONE;
     writer_put_raw_byte(writer, '"');
 }
 
@@ -1630,7 +1630,7 @@ static void emit_json(disassembly_writer *writer, sxml_program_view view,
                       const sxml_program_disassembly_options *options) {
     sxml_program_description summary = {0};
     (void)sxml_program_describe(view, &summary);
-    writer->escape_mode = WRITER_ESCAPE_NONE;
+    writer->escape_mode = SXML_WRITER_ESCAPE_NONE;
 
     writer_put_raw_byte(writer, '{');
     json_put_key(writer, SXML_BYTE_VIEW_FROM_LITERAL("language"));
@@ -1661,9 +1661,9 @@ static void emit_json(disassembly_writer *writer, sxml_program_view view,
             writer_put_raw_bytes(writer, SXML_BYTE_VIEW_FROM_LITERAL("{\"index\":"));
             writer_put_unsigned(writer, constant_index);
             writer_put_raw_bytes(writer, SXML_BYTE_VIEW_FROM_LITERAL(",\"value\":\""));
-            writer->escape_mode = WRITER_ESCAPE_JSON;
+            writer->escape_mode = SXML_WRITER_ESCAPE_JSON;
             write_constant_preview(writer, constant_index);
-            writer->escape_mode = WRITER_ESCAPE_NONE;
+            writer->escape_mode = SXML_WRITER_ESCAPE_NONE;
             writer_put_raw_bytes(writer, SXML_BYTE_VIEW_FROM_LITERAL("\"}"));
         }
     }
@@ -1754,13 +1754,13 @@ static void emit_json(disassembly_writer *writer, sxml_program_view view,
         writer_put_raw_bytes(writer, SXML_BYTE_VIEW_FROM_LITERAL(",\"instructions\":["));
         const uint32_t limit_pc =
             function_description.first_pc + function_description.instruction_count;
-        for (uint32_t pc = function_description.first_pc; pc < limit_pc; pc += 1U) {
-            if (pc > function_description.first_pc) {
+        for (uint32_t instruction_number = function_description.first_pc; instruction_number < limit_pc; instruction_number += 1U) {
+            if (instruction_number > function_description.first_pc) {
                 writer_put_raw_byte(writer, ',');
             }
-            const sxml_bytecode_instruction instruction = writer->program->instructions[pc];
+            const sxml_bytecode_instruction instruction = writer->program->instructions[instruction_number];
             writer_put_raw_bytes(writer, SXML_BYTE_VIEW_FROM_LITERAL("{\"pc\":"));
-            writer_put_unsigned(writer, pc);
+            writer_put_unsigned(writer, instruction_number);
             writer_put_raw_bytes(writer, SXML_BYTE_VIEW_FROM_LITERAL(",\"opcode\":"));
             writer_put_unsigned(writer, instruction.opcode);
             writer_put_raw_bytes(writer, SXML_BYTE_VIEW_FROM_LITERAL(",\"mnemonic\":"));
@@ -1774,17 +1774,17 @@ static void emit_json(disassembly_writer *writer, sxml_program_view view,
             writer_put_raw_bytes(writer, SXML_BYTE_VIEW_FROM_LITERAL(",\"branch_target_pc\":"));
             writer_put_unsigned(writer, instruction_branch_target(writer->program, instruction));
             writer_put_raw_bytes(writer, SXML_BYTE_VIEW_FROM_LITERAL(",\"operands\":\""));
-            writer->escape_mode = WRITER_ESCAPE_JSON;
+            writer->escape_mode = SXML_WRITER_ESCAPE_JSON;
             write_instruction_operands(writer, instruction);
-            writer->escape_mode = WRITER_ESCAPE_NONE;
+            writer->escape_mode = SXML_WRITER_ESCAPE_NONE;
             writer_put_raw_bytes(writer, SXML_BYTE_VIEW_FROM_LITERAL("\",\"text\":\""));
-            writer->escape_mode = WRITER_ESCAPE_JSON;
+            writer->escape_mode = SXML_WRITER_ESCAPE_JSON;
             write_instruction_text(writer, instruction);
-            writer->escape_mode = WRITER_ESCAPE_NONE;
+            writer->escape_mode = SXML_WRITER_ESCAPE_NONE;
             writer_put_raw_byte(writer, '"');
             if (!options->omit_source_locations) {
                 const sxml_bytecode_span_entry span =
-                    sxml_bytecode_lookup_span(writer->program, pc);
+                    sxml_bytecode_lookup_span(writer->program, instruction_number);
                 if (span.source_span.line_number > 0) {
                     json_put_source_field(
                         writer, resolve_source_name(writer->unit, span.module_number),
@@ -1805,9 +1805,9 @@ static void xml_put_attribute(disassembly_writer *writer, sxml_byte_view name,
     writer_put_raw_byte(writer, ' ');
     writer_put_raw_bytes(writer, name);
     writer_put_raw_bytes(writer, SXML_BYTE_VIEW_FROM_LITERAL("=\""));
-    writer->escape_mode = WRITER_ESCAPE_XML;
+    writer->escape_mode = SXML_WRITER_ESCAPE_XML;
     writer_put_bytes(writer, value);
-    writer->escape_mode = WRITER_ESCAPE_NONE;
+    writer->escape_mode = SXML_WRITER_ESCAPE_NONE;
     writer_put_raw_byte(writer, '"');
 }
 
@@ -1837,7 +1837,7 @@ static void emit_xml(disassembly_writer *writer, sxml_program_view view,
                      const sxml_program_disassembly_options *options) {
     sxml_program_description summary = {0};
     (void)sxml_program_describe(view, &summary);
-    writer->escape_mode = WRITER_ESCAPE_NONE;
+    writer->escape_mode = SXML_WRITER_ESCAPE_NONE;
 
     writer_put_raw_bytes(writer, SXML_BYTE_VIEW_FROM_LITERAL("<sxml-program"));
     xml_put_attribute(writer, SXML_BYTE_VIEW_FROM_LITERAL("language"),
@@ -1866,9 +1866,9 @@ static void emit_xml(disassembly_writer *writer, sxml_program_view view,
             xml_put_unsigned_attribute(writer, SXML_BYTE_VIEW_FROM_LITERAL("index"),
                                        constant_index);
             writer_put_raw_byte(writer, '>');
-            writer->escape_mode = WRITER_ESCAPE_XML;
+            writer->escape_mode = SXML_WRITER_ESCAPE_XML;
             write_constant_preview(writer, constant_index);
-            writer->escape_mode = WRITER_ESCAPE_NONE;
+            writer->escape_mode = SXML_WRITER_ESCAPE_NONE;
             writer_put_raw_bytes(writer, SXML_BYTE_VIEW_FROM_LITERAL("</constant>\n"));
         }
     }
@@ -1947,10 +1947,10 @@ static void emit_xml(disassembly_writer *writer, sxml_program_view view,
 
         const uint32_t limit_pc =
             function_description.first_pc + function_description.instruction_count;
-        for (uint32_t pc = function_description.first_pc; pc < limit_pc; pc += 1U) {
-            const sxml_bytecode_instruction instruction = writer->program->instructions[pc];
+        for (uint32_t instruction_number = function_description.first_pc; instruction_number < limit_pc; instruction_number += 1U) {
+            const sxml_bytecode_instruction instruction = writer->program->instructions[instruction_number];
             writer_put_raw_bytes(writer, SXML_BYTE_VIEW_FROM_LITERAL("      <instruction"));
-            xml_put_unsigned_attribute(writer, SXML_BYTE_VIEW_FROM_LITERAL("pc"), pc);
+            xml_put_unsigned_attribute(writer, SXML_BYTE_VIEW_FROM_LITERAL("pc"), instruction_number);
             xml_put_unsigned_attribute(writer, SXML_BYTE_VIEW_FROM_LITERAL("opcode"),
                                        instruction.opcode);
             xml_put_attribute(writer, SXML_BYTE_VIEW_FROM_LITERAL("mnemonic"),
@@ -1964,13 +1964,13 @@ static void emit_xml(disassembly_writer *writer, sxml_program_view view,
             xml_put_unsigned_attribute(writer, SXML_BYTE_VIEW_FROM_LITERAL("branch-target-pc"),
                                        instruction_branch_target(writer->program, instruction));
             writer_put_raw_bytes(writer, SXML_BYTE_VIEW_FROM_LITERAL(" operands=\""));
-            writer->escape_mode = WRITER_ESCAPE_XML;
+            writer->escape_mode = SXML_WRITER_ESCAPE_XML;
             write_instruction_operands(writer, instruction);
-            writer->escape_mode = WRITER_ESCAPE_NONE;
+            writer->escape_mode = SXML_WRITER_ESCAPE_NONE;
             writer_put_raw_byte(writer, '"');
             if (!options->omit_source_locations) {
                 const sxml_bytecode_span_entry span =
-                    sxml_bytecode_lookup_span(writer->program, pc);
+                    sxml_bytecode_lookup_span(writer->program, instruction_number);
                 if (span.source_span.line_number > 0) {
                     xml_put_source_attributes(
                         writer, resolve_source_name(writer->unit, span.module_number),
@@ -1978,9 +1978,9 @@ static void emit_xml(disassembly_writer *writer, sxml_program_view view,
                 }
             }
             writer_put_raw_byte(writer, '>');
-            writer->escape_mode = WRITER_ESCAPE_XML;
+            writer->escape_mode = SXML_WRITER_ESCAPE_XML;
             write_instruction_text(writer, instruction);
-            writer->escape_mode = WRITER_ESCAPE_NONE;
+            writer->escape_mode = SXML_WRITER_ESCAPE_NONE;
             writer_put_raw_bytes(writer, SXML_BYTE_VIEW_FROM_LITERAL("</instruction>\n"));
         }
         writer_put_raw_bytes(writer, SXML_BYTE_VIEW_FROM_LITERAL("    </function>\n"));
@@ -2000,7 +2000,7 @@ static void writer_initialize(disassembly_writer *writer, const sxml_ir_unit *un
         unit->item_heap != NULL ? sxml_item_heap_get_name_pool(unit->item_heap) : NULL;
     writer->type_registry =
         unit->item_heap != NULL ? sxml_item_heap_get_type_registry(unit->item_heap) : NULL;
-    writer->escape_mode = WRITER_ESCAPE_NONE;
+    writer->escape_mode = SXML_WRITER_ESCAPE_NONE;
     writer->status = SXML_STATUS_OK;
 }
 
@@ -2039,18 +2039,18 @@ sxml_status sxml_program_disassemble(sxml_program_view view,
     return writer.status;
 }
 
-sxml_status sxml_program_disassemble_instruction(sxml_program_view view, uint32_t pc,
+sxml_status sxml_program_disassemble_instruction(sxml_program_view view, uint32_t instruction_number,
                                                  sxml_output_stream output_stream) {
     if (output_stream.operations == NULL) {
         return SXML_STATUS_INVALID_ARGUMENT;
     }
     const sxml_ir_unit *unit = resolve_unit(view);
-    if (unit == NULL || pc == 0 || pc >= unit->bytecode->instruction_count) {
+    if (unit == NULL || instruction_number == 0 || instruction_number >= unit->bytecode->instruction_count) {
         return SXML_STATUS_INVALID_ARGUMENT;
     }
     disassembly_writer writer;
     writer_initialize(&writer, unit, output_stream);
-    write_instruction_text(&writer, unit->bytecode->instructions[pc]);
+    write_instruction_text(&writer, unit->bytecode->instructions[instruction_number]);
     writer_flush(&writer);
     return writer.status;
 }

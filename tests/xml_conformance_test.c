@@ -87,10 +87,11 @@ static sxml_byte_view read_file(const char *path) {
             bytes = grown;
             capacity *= 2;
         }
-        const size_t read_count =
-            fread(bytes + byte_count, 1, capacity - byte_count, file);
+        const size_t wanted_count = capacity - byte_count;
+        const size_t read_count = fread(bytes + byte_count, 1, wanted_count, file);
         byte_count += read_count;
-        if (read_count == 0) {
+        /* A short read is the end of the file or an error. */
+        if (read_count < wanted_count) {
             break;
         }
     }
@@ -769,7 +770,9 @@ static sxml_status run_suite(conformance_run *run,
 
 /* ------------------------------------------------------------- Case */
 
-static void run_conformance_suite(sxml_test_state *state, const bool *uses_direct_reader) {
+/* Runs the suite into run, which the caller zeroes except for
+   uses_direct_reader. */
+static void run_conformance_suite(sxml_test_state *state, conformance_run *run) {
     char suite_directory[SXML_TEST_PATH_BYTE_COUNT];
     directory_of(__FILE__, suite_directory);
     join_path(suite_directory,
@@ -782,57 +785,54 @@ static void run_conformance_suite(sxml_test_state *state, const bool *uses_direc
         return;
     }
     (void)fclose(file);
-    conformance_run run;
-    memset(&run, 0, sizeof run);
-    run.uses_direct_reader = *uses_direct_reader;
     const sxml_allocator allocator = sxml_default_allocator();
     SXML_TEST_REQUIRE(
         state, sxml_name_pool_create(
                    allocator,
                    &(sxml_name_pool_configuration){.allocator = allocator,
                                                    .maximum_byte_count = 0},
-                   &run.name_pool) == SXML_STATUS_OK);
+                   &run->name_pool) == SXML_STATUS_OK);
     SXML_TEST_REQUIRE(state, sxml_type_registry_create(
                                  allocator,
                                  &(sxml_type_registry_configuration){
                                      .allocator = allocator,
-                                     .name_pool = run.name_pool,
+                                     .name_pool = run->name_pool,
                                      .maximum_registered_type_count = 0},
-                                 &run.registry) == SXML_STATUS_OK);
+                                 &run->registry) == SXML_STATUS_OK);
     SXML_TEST_REQUIRE(state,
                       sxml_item_heap_create(allocator,
                                             &(sxml_item_heap_configuration){
                                                 .allocator = allocator,
-                                                .name_pool = run.name_pool,
-                                                .type_registry = run.registry,
+                                                .name_pool = run->name_pool,
+                                                .type_registry = run->registry,
                                                 .maximum_byte_count = 0},
-                                            &run.item_heap) == SXML_STATUS_OK);
+                                            &run->item_heap) == SXML_STATUS_OK);
     const sxml_xml_parser_configuration configuration = {
         .allocator = allocator,
-        .name_pool = run.name_pool,
+        .name_pool = run->name_pool,
         .limits = {.maximum_depth = 0,
                    .maximum_entity_expansion_byte_count = 1 << 20}};
     SXML_TEST_REQUIRE(state, sxml_xml_parser_create(allocator, &configuration,
-                                                    &run.document_parser) ==
+                                                    &run->document_parser) ==
                                  SXML_STATUS_OK);
     SXML_TEST_REQUIRE(state, sxml_xml_parser_create(allocator, &configuration,
-                                                    &run.catalog_parser) ==
+                                                    &run->catalog_parser) ==
                                  SXML_STATUS_OK);
     SXML_TEST_REQUIRE(state,
                       sxml_processor_create(
                           allocator,
                           &(sxml_processor_configuration){.allocator = allocator},
-                          &run.processor) == SXML_STATUS_OK);
+                          &run->processor) == SXML_STATUS_OK);
     SXML_TEST_REQUIRE(
         state, sxml_xml_parser_create(
                    allocator,
                    &(sxml_xml_parser_configuration){
                        .allocator = allocator,
-                       .name_pool = sxml_processor_get_name_pool(run.processor),
+                       .name_pool = sxml_processor_get_name_pool(run->processor),
                        .limits = configuration.limits},
-                   &run.validating_parser) == SXML_STATUS_OK);
-    SXML_TEST_EXPECT(state, run_suite(&run, suite_directory) == SXML_STATUS_OK);
-    const conformance_counts *counts = &run.counts;
+                   &run->validating_parser) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, run_suite(run, suite_directory) == SXML_STATUS_OK);
+    const conformance_counts *counts = &run->counts;
     printf("valid %u/%u, invalid %u/%u, not-wf %u/%u; NAMESPACE=\"no\": %u "
            "of %u refused as not namespace-well-formed\n",
            counts->valid_passed, counts->valid_total, counts->invalid_passed,
@@ -844,7 +844,7 @@ static void run_conformance_suite(sxml_test_state *state, const bool *uses_direc
     SXML_TEST_EXPECT(state, counts->valid_total == 601);
     SXML_TEST_EXPECT(state, counts->invalid_total == 175);
     SXML_TEST_EXPECT(state, counts->not_well_formed_total == 948);
-    const conformance_counts *external = &run.external_counts;
+    const conformance_counts *external = &run->external_counts;
     printf("external entities: valid %u/%u, invalid %u/%u, not-wf %u/%u, "
            "error %u\n",
            external->valid_passed, external->valid_total,
@@ -857,15 +857,15 @@ static void run_conformance_suite(sxml_test_state *state, const bool *uses_direc
     SXML_TEST_EXPECT(state, external->invalid_total == 54);
     SXML_TEST_EXPECT(state, external->not_well_formed_total == 66);
     SXML_TEST_EXPECT(state, external->error_total == 18);
-    const conformance_counts *version_1_1 = &run.version_1_1_counts;
+    const conformance_counts *version_1_1 = &run->version_1_1_counts;
     printf("XML 1.1: valid %u/%u, invalid %u/%u, not-wf %u/%u, error %u\n",
            version_1_1->valid_passed, version_1_1->valid_total,
            version_1_1->invalid_passed, version_1_1->invalid_total,
            version_1_1->not_well_formed_passed,
            version_1_1->not_well_formed_total, version_1_1->error_total);
     SXML_TEST_EXPECT(state, version_1_1->failure_count == 0);
-    const validation_counts *standalone = &run.standalone_validation;
-    const validation_counts *external_validation = &run.external_validation;
+    const validation_counts *standalone = &run->standalone_validation;
+    const validation_counts *external_validation = &run->external_validation;
     printf("DTD validation, standalone: valid %u/%u, invalid %u/%u; external "
            "entities: valid %u/%u, invalid %u/%u\n",
            standalone->valid_passed, standalone->valid_total,
@@ -877,23 +877,23 @@ static void run_conformance_suite(sxml_test_state *state, const bool *uses_direc
     SXML_TEST_EXPECT(state, external_validation->failure_count == 0);
     SXML_TEST_EXPECT(state, standalone->invalid_total == 173);
     SXML_TEST_EXPECT(state, external_validation->invalid_total == 54);
-    sxml_xml_parser_destroy(run.validating_parser);
-    sxml_processor_destroy(run.processor);
-    sxml_xml_parser_destroy(run.catalog_parser);
-    sxml_xml_parser_destroy(run.document_parser);
-    sxml_item_heap_destroy(run.item_heap);
-    sxml_type_registry_destroy(run.registry);
-    sxml_name_pool_destroy(run.name_pool);
+    sxml_xml_parser_destroy(run->validating_parser);
+    sxml_processor_destroy(run->processor);
+    sxml_xml_parser_destroy(run->catalog_parser);
+    sxml_xml_parser_destroy(run->document_parser);
+    sxml_item_heap_destroy(run->item_heap);
+    sxml_type_registry_destroy(run->registry);
+    sxml_name_pool_destroy(run->name_pool);
 }
 
 static void test_conformance_suite(sxml_test_state *state) {
-    const bool uses_direct_reader = false;
-    run_conformance_suite(state, &uses_direct_reader);
+    conformance_run run = {.uses_direct_reader = false};
+    run_conformance_suite(state, &run);
 }
 
 static void test_direct_conformance_suite(sxml_test_state *state) {
-    const bool uses_direct_reader = true;
-    run_conformance_suite(state, &uses_direct_reader);
+    conformance_run run = {.uses_direct_reader = true};
+    run_conformance_suite(state, &run);
 }
 
 static const sxml_test_case xml_conformance_test_cases[] = {

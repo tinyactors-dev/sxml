@@ -472,7 +472,7 @@ static void test_queries_round_trip(sxml_test_state *state) {
 
 static void test_cursor_high_position_under_heap_limit(sxml_test_state *state) {
     fixture test_fixture;
-    const sxml_status status = fixture_create_with_heap_limit(0, 1024U * 1024U, &test_fixture);
+    const sxml_status status = fixture_create_with_heap_limit(0, (size_t)1024U * 1024U, &test_fixture);
     SXML_TEST_EXPECT(state, status == SXML_STATUS_OK);
     if (status == SXML_STATUS_OK) {
         query_run run = {.expression_text = TEXT("generate(1, fn { . + 1 })[1000000]")};
@@ -849,20 +849,20 @@ static void test_register_report_and_fallback(sxml_test_state *state) {
         {TEXT("<catalog><rows><row><amount>42</amount><amount>43</amount></row></rows></catalog>"),
          {0}, TEXT("XPTY0004")},
     };
-    for (size_t i = 0; i < SXML_TEST_COUNT(tests); ++i) {
+    for (size_t test_index = 0; test_index < SXML_TEST_COUNT(tests); ++test_index) {
         sxml_item document;
         SXML_TEST_REQUIRE(state, sxml_processor_parse_document(
-            test_fixture.processor, &(sxml_xml_parse_request){.input = tests[i].document},
+            test_fixture.processor, &(sxml_xml_parse_request){.input = tests[test_index].document},
             &document) == SXML_STATUS_OK);
         query_run run = {.expression_text = expression, .dynamic_context = {
             .has_context_value = true, .context_value = sxml_sequence_from_item(document)}};
         const sxml_status status = run_query(&test_fixture, &run);
-        if (tests[i].error.byte_count == 0) {
+        if (tests[test_index].error.byte_count == 0) {
             SXML_TEST_EXPECT(state, status == SXML_STATUS_OK);
-            SXML_TEST_EXPECT(state, output_is(&test_fixture, tests[i].output));
+            SXML_TEST_EXPECT(state, output_is(&test_fixture, tests[test_index].output));
         } else {
             SXML_TEST_EXPECT(state, status != SXML_STATUS_OK);
-            SXML_TEST_EXPECT(state, error_code_is(&run, tests[i].error));
+            SXML_TEST_EXPECT(state, error_code_is(&run, tests[test_index].error));
         }
         sxml_item_release(document);
     }
@@ -925,23 +925,23 @@ static void test_register_keyed_and_scalar_plans(sxml_test_state *state) {
               "declare option output:method 'text'; count(/site/people/person[@id = 'A'])"),
          "Ordinary IR", TEXT("1")},
     };
-    for (size_t i = 0; i < SXML_TEST_COUNT(tests); ++i) {
+    for (size_t test_index = 0; test_index < SXML_TEST_COUNT(tests); ++test_index) {
         sxml_xquery_query *compiled = NULL;
         SXML_TEST_REQUIRE(state, sxml_xquery_query_create(
             fixture_allocator(&test_fixture),
             &(sxml_xquery_query_configuration){.processor = test_fixture.processor,
-                .expression_text = tests[i].query}, &compiled) == SXML_STATUS_OK);
+                .expression_text = tests[test_index].query}, &compiled) == SXML_STATUS_OK);
         char plan[1024] = {0};
         size_t size = 0;
         SXML_TEST_EXPECT(state, sxml_xquery_query_write_plan(compiled,
             (sxml_memory_view){.bytes = (uint8_t *)plan, .byte_count = sizeof(plan) - 1},
             &size) == SXML_STATUS_OK);
-        SXML_TEST_EXPECT(state, strstr(plan, tests[i].instruction) != NULL);
+        SXML_TEST_EXPECT(state, strstr(plan, tests[test_index].instruction) != NULL);
         sxml_xquery_query_destroy(compiled);
-        query_run run = {.expression_text = tests[i].query, .dynamic_context = {
+        query_run run = {.expression_text = tests[test_index].query, .dynamic_context = {
             .has_context_value = true, .context_value = sxml_sequence_from_item(document)}};
         SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
-        SXML_TEST_EXPECT(state, output_is(&test_fixture, tests[i].expected));
+        SXML_TEST_EXPECT(state, output_is(&test_fixture, tests[test_index].expected));
     }
     sxml_item_release(document);
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));

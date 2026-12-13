@@ -11,9 +11,14 @@
  * Thread safety: as sxml_map_put.
  */
 
+typedef enum sxml_map_key_presence {
+    SXML_MAP_KEY_ABSENT,
+    SXML_MAP_KEY_PRESENT,
+} sxml_map_key_presence;
+
 /* Tests for a key without reading the matching entry's value or position. */
 SXML_NODISCARD sxml_status sxml_map_has_key(sxml_item map, sxml_item key,
-                                            bool *found);
+                                            sxml_map_key_presence *presence);
 
 /* Result of a zero-allocation UTF-8 string key probe (D339). */
 typedef struct sxml_map_string_lookup {
@@ -66,12 +71,24 @@ SXML_NODISCARD sxml_status sxml_map_put_if_absent(sxml_item_heap *item_heap,
                                                  const sxml_map_update *update,
                                                  sxml_item *map);
 
+/* What a put does with an entry that already has the key. */
+typedef enum sxml_map_existing_entry {
+    /* The new value replaces the old, at the old position. */
+    SXML_MAP_EXISTING_ENTRY_REPLACED,
+    SXML_MAP_EXISTING_ENTRY_KEPT,
+} sxml_map_existing_entry;
+
+typedef struct sxml_map_assembly_entry {
+    sxml_item key;
+    sxml_sequence value;
+    sxml_map_existing_entry existing_entry;
+} sxml_map_assembly_entry;
+
 /* Updates a private assembly accumulator with borrowed key and value.
    The caller owns *map and must release it without reading it if this
    operation fails. Any map shared with a caller is preserved. */
 SXML_NODISCARD sxml_status sxml_map_assembly_put(sxml_item_heap *item_heap, sxml_item *map,
-                                                sxml_item key, sxml_sequence value,
-                                                bool keeps_existing);
+                                                const sxml_map_assembly_entry *entry);
 
 bool sxml_map_has_private_assembly(sxml_item_heap *heap, sxml_item map);
 

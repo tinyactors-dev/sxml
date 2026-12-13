@@ -438,10 +438,15 @@ typedef struct sxml_concatenation_view {
 /* Borrows the concatenation's flat parts without reading their items. */
 bool sxml_sequence_read_concatenation(sxml_sequence sequence, sxml_concatenation_view *view);
 
+typedef struct sxml_packed_integer_output {
+    sxml_sequence sequence;
+    int64_t *values;
+} sxml_packed_integer_output;
+
 /* Allocates an owned sequence and writable storage for count >= 2 inline
    xs:integer values. The caller fills every value before publishing it. */
 SXML_NODISCARD sxml_status sxml_sequence_allocate_packed_integers(
-    sxml_item_heap *heap, size_t count, sxml_sequence *sequence, int64_t **integers);
+    sxml_item_heap *heap, size_t count, sxml_packed_integer_output *output);
 
 /* Reads the inclusive bounds of a stored range, in ascending order. */
 bool sxml_sequence_read_integer_range(sxml_sequence sequence, sxml_integer_range *range);
@@ -492,7 +497,8 @@ typedef struct sxml_integer_modular_total {
 
 /* Bounded exact reductions on a validated integer formula. */
 bool sxml_integer_modular_sum(sxml_integer_formula formula, sxml_integer_modular_total *sum);
-bool sxml_integer_formula_extreme(sxml_integer_formula formula, bool largest, int64_t *best);
+bool sxml_integer_formula_largest(sxml_integer_formula formula, int64_t *best);
+bool sxml_integer_formula_smallest(sxml_integer_formula formula, int64_t *best);
 
 /* Reads an integer vector stored as a progression with a non-unit step. */
 bool sxml_sequence_read_integer_progression(sxml_sequence sequence, sxml_integer_progression *values);

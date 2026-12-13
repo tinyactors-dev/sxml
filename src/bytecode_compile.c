@@ -85,12 +85,12 @@ static sxml_status grow_table(sxml_allocator allocator, const bytecode_array_gro
 /* ----------------------------------------------------- Compiler state */
 
 typedef enum compile_action_kind {
-    COMPILE_ACTION_EMIT_EXPRESSION,
-    COMPILE_ACTION_PATCH_BRANCH_SLOT,
-    COMPILE_ACTION_PATCH_BRANCH_ATOM,
-    COMPILE_ACTION_EMIT_JOIN_JUMP,
-    COMPILE_ACTION_PATCH_JOIN_JUMP,
-    COMPILE_ACTION_PATCH_PLAN_SKIP,
+    SXML_COMPILE_ACTION_EMIT_EXPRESSION,
+    SXML_COMPILE_ACTION_PATCH_BRANCH_SLOT,
+    SXML_COMPILE_ACTION_PATCH_BRANCH_ATOM,
+    SXML_COMPILE_ACTION_EMIT_JOIN_JUMP,
+    SXML_COMPILE_ACTION_PATCH_JOIN_JUMP,
+    SXML_COMPILE_ACTION_PATCH_PLAN_SKIP,
 } compile_action_kind;
 
 typedef struct compile_action {
@@ -102,21 +102,21 @@ typedef struct compile_action {
 } compile_action;
 
 typedef enum region_patch_kind {
-    REGION_PATCH_MAP_BODY,
-    REGION_PATCH_FILTER_PREDICATE,
-    REGION_PATCH_FILTER_INDEX_KEY,
-    REGION_PATCH_FILTER_INDEX_PROBE,
-    REGION_PATCH_QUANTIFIED_CONDITION,
-    REGION_PATCH_SORT_KEY,
-    REGION_PATCH_TRY_BODY,
-    REGION_PATCH_TRY_FINALLY,
-    REGION_PATCH_CATCH_HANDLER,
-    REGION_PATCH_NODE_CONTENT,
-    REGION_PATCH_STREAM_PREDICATE,
-    REGION_PATCH_STREAM_BODY,
-    REGION_PATCH_MERGE_ORDER,
-    REGION_PATCH_MERGE_BODY,
-    REGION_PATCH_DEFER_BOUND,
+    SXML_REGION_PATCH_MAP_BODY,
+    SXML_REGION_PATCH_FILTER_PREDICATE,
+    SXML_REGION_PATCH_FILTER_INDEX_KEY,
+    SXML_REGION_PATCH_FILTER_INDEX_PROBE,
+    SXML_REGION_PATCH_QUANTIFIED_CONDITION,
+    SXML_REGION_PATCH_SORT_KEY,
+    SXML_REGION_PATCH_TRY_BODY,
+    SXML_REGION_PATCH_TRY_FINALLY,
+    SXML_REGION_PATCH_CATCH_HANDLER,
+    SXML_REGION_PATCH_NODE_CONTENT,
+    SXML_REGION_PATCH_STREAM_PREDICATE,
+    SXML_REGION_PATCH_STREAM_BODY,
+    SXML_REGION_PATCH_MERGE_ORDER,
+    SXML_REGION_PATCH_MERGE_BODY,
+    SXML_REGION_PATCH_DEFER_BOUND,
 } region_patch_kind;
 
 typedef struct pending_region {
@@ -126,10 +126,10 @@ typedef struct pending_region {
 } pending_region;
 
 typedef enum pc_patch_kind {
-    PC_PATCH_SWITCH_DEFAULT,
-    PC_PATCH_SWITCH_CASE,
-    PC_PATCH_PLAN_FORWARD_CONTINUATION,
-    PC_PATCH_PLAN_REGISTER_CONTINUATION,
+    SXML_PC_PATCH_SWITCH_DEFAULT,
+    SXML_PC_PATCH_SWITCH_CASE,
+    SXML_PC_PATCH_PLAN_FORWARD_CONTINUATION,
+    SXML_PC_PATCH_PLAN_REGISTER_CONTINUATION,
 } pc_patch_kind;
 
 typedef struct pending_switch_patch {
@@ -281,7 +281,7 @@ static sxml_status queue_switch_patch(bytecode_compiler *compiler, pending_switc
     return SXML_STATUS_OK;
 }
 
-static sxml_status record_span(bytecode_compiler *compiler, uint32_t pc,
+static sxml_status record_span(bytecode_compiler *compiler, uint32_t instruction_number,
                                const sxml_ir_expression *expression) {
     const sxml_ir_source_span span = expression->source_span;
     if (span.line_number == 0) {
@@ -303,13 +303,13 @@ static sxml_status record_span(bytecode_compiler *compiler, uint32_t pc,
     /* Never emit two span entries with the same pc (keep the latest/most
        specific span for that instruction). */
     if (compiler->program->span_count > 0 &&
-        compiler->program->spans[compiler->program->span_count - 1U].pc == pc) {
+        compiler->program->spans[compiler->program->span_count - 1U].pc == instruction_number) {
         compiler->program->spans[compiler->program->span_count - 1U] = (sxml_bytecode_span_entry){
-            .pc = pc, .module_number = module_number, .source_span = span};
+            .pc = instruction_number, .module_number = module_number, .source_span = span};
     } else {
         uint32_t ignored = 0;
         const sxml_bytecode_span_entry entry = {
-            .pc = pc, .module_number = module_number, .source_span = span};
+            .pc = instruction_number, .module_number = module_number, .source_span = span};
         SXML_BC_APPEND(compiler, spans, span, sxml_bytecode_span_entry, entry, &ignored);
     }
     return SXML_STATUS_OK;
@@ -317,11 +317,11 @@ static sxml_status record_span(bytecode_compiler *compiler, uint32_t pc,
 
 static sxml_status emit_instruction(bytecode_compiler *compiler,
                                     sxml_bytecode_instruction instruction, uint32_t *emitted_pc) {
-    uint32_t pc = 0;
+    uint32_t instruction_number = 0;
     SXML_BC_APPEND(compiler, instructions, instruction, sxml_bytecode_instruction,
-                   instruction, &pc);
+                   instruction, &instruction_number);
     if (emitted_pc != NULL) {
-        *emitted_pc = pc;
+        *emitted_pc = instruction_number;
     }
     return SXML_STATUS_OK;
 }
@@ -365,7 +365,7 @@ static sxml_status compile_stream_chain(bytecode_compiler *compiler,
             compiler->program->streams[previous_stream_index].child_stream_index = stream_index;
         }
         sxml_status status = queue_region(
-            compiler, (pending_region){.patch_kind = REGION_PATCH_STREAM_PREDICATE,
+            compiler, (pending_region){.patch_kind = SXML_REGION_PATCH_STREAM_PREDICATE,
                                        .descriptor_index = stream_index,
                                        .expression = expression->stream.predicate});
         if (status != SXML_STATUS_OK) {
@@ -378,7 +378,7 @@ static sxml_status compile_stream_chain(bytecode_compiler *compiler,
             /* Also compile body_index as a region in case direct STREAM execution
                pushes stream.body normally. */
             status = queue_region(compiler,
-                                  (pending_region){.patch_kind = REGION_PATCH_STREAM_BODY,
+                                  (pending_region){.patch_kind = SXML_REGION_PATCH_STREAM_BODY,
                                                    .descriptor_index = stream_index,
                                                    .expression = body_index});
             if (status != SXML_STATUS_OK) {
@@ -388,7 +388,7 @@ static sxml_status compile_stream_chain(bytecode_compiler *compiler,
             current_index = body_index;
         } else {
             status = queue_region(compiler,
-                                  (pending_region){.patch_kind = REGION_PATCH_STREAM_BODY,
+                                  (pending_region){.patch_kind = SXML_REGION_PATCH_STREAM_BODY,
                                                    .descriptor_index = stream_index,
                                                    .expression = body_index});
             if (status != SXML_STATUS_OK) {
@@ -592,7 +592,7 @@ static sxml_status emit_expression_action(bytecode_compiler *compiler, compile_a
         if (has_forward_path && expression->forward_path->continuation.value != 0) {
             status = queue_switch_patch(
                 compiler,
-                (pending_switch_patch){.kind = PC_PATCH_PLAN_FORWARD_CONTINUATION,
+                (pending_switch_patch){.kind = SXML_PC_PATCH_PLAN_FORWARD_CONTINUATION,
                                        .descriptor_index = hook_index,
                                        .case_offset = 0,
                                        .target_expression = expression->forward_path->continuation});
@@ -604,7 +604,7 @@ static sxml_status emit_expression_action(bytecode_compiler *compiler, compile_a
             status = queue_switch_patch(
                 compiler,
                 (pending_switch_patch){
-                    .kind = PC_PATCH_PLAN_REGISTER_CONTINUATION,
+                    .kind = SXML_PC_PATCH_PLAN_REGISTER_CONTINUATION,
                     .descriptor_index = hook_index,
                     .case_offset = 0,
                     .target_expression = expression->register_plan->continuation});
@@ -621,7 +621,7 @@ static sxml_status emit_expression_action(bytecode_compiler *compiler, compile_a
         if (status != SXML_STATUS_OK) {
             return status;
         }
-        status = push_action(compiler, (compile_action){.kind = COMPILE_ACTION_PATCH_PLAN_SKIP,
+        status = push_action(compiler, (compile_action){.kind = SXML_COMPILE_ACTION_PATCH_PLAN_SKIP,
                                                         .patch_index = hook_index});
         if (status != SXML_STATUS_OK) {
             return status;
@@ -669,7 +669,7 @@ static sxml_status emit_expression_action(bytecode_compiler *compiler, compile_a
                 NULL);
             if (status == SXML_STATUS_OK) {
                 status = queue_switch_patch(
-                    compiler, (pending_switch_patch){.kind = PC_PATCH_SWITCH_DEFAULT,
+                    compiler, (pending_switch_patch){.kind = SXML_PC_PATCH_SWITCH_DEFAULT,
                                                      .descriptor_index = switch_index,
                                                      .case_offset = 0,
                                                      .target_expression = dispatch->default_branch});
@@ -678,7 +678,7 @@ static sxml_status emit_expression_action(bytecode_compiler *compiler, compile_a
                  case_index += 1U) {
                 status = queue_switch_patch(
                     compiler,
-                    (pending_switch_patch){.kind = PC_PATCH_SWITCH_CASE,
+                    (pending_switch_patch){.kind = SXML_PC_PATCH_SWITCH_CASE,
                                            .descriptor_index = switch_index,
                                            .case_offset = (uint32_t)case_index,
                                            .target_expression = dispatch->cases[case_index].branch});
@@ -707,7 +707,7 @@ static sxml_status emit_expression_action(bytecode_compiler *compiler, compile_a
             SXML_BC_APPEND(compiler, defers, defer, sxml_bytecode_defer, defer_descriptor,
                            &defer_index);
             status = queue_region(compiler,
-                                  (pending_region){.patch_kind = REGION_PATCH_DEFER_BOUND,
+                                  (pending_region){.patch_kind = SXML_REGION_PATCH_DEFER_BOUND,
                                                    .descriptor_index = defer_index,
                                                    .expression = let->bound_expression});
             if (status == SXML_STATUS_OK) {
@@ -723,7 +723,7 @@ static sxml_status emit_expression_action(bytecode_compiler *compiler, compile_a
             }
             if (status == SXML_STATUS_OK) {
                 status = push_action(compiler,
-                                     (compile_action){.kind = COMPILE_ACTION_EMIT_EXPRESSION,
+                                     (compile_action){.kind = SXML_COMPILE_ACTION_EMIT_EXPRESSION,
                                                       .expression = let->body,
                                                       .destination = destination,
                                                       .flags = flags});
@@ -731,7 +731,7 @@ static sxml_status emit_expression_action(bytecode_compiler *compiler, compile_a
             return status;
         }
         if (let->returns_bound_value) {
-            return push_action(compiler, (compile_action){.kind = COMPILE_ACTION_EMIT_EXPRESSION,
+            return push_action(compiler, (compile_action){.kind = SXML_COMPILE_ACTION_EMIT_EXPRESSION,
                                                           .expression = let->bound_expression,
                                                           .destination = destination,
                                                           .flags = flags});
@@ -743,12 +743,12 @@ static sxml_status emit_expression_action(bytecode_compiler *compiler, compile_a
             let->is_content && (destination == 0 || (flags & SXML_BYTECODE_FLAG_CONTENT) != 0);
         const uint8_t bound_flags = (uint8_t)(inherits_content ? SXML_BYTECODE_FLAG_CONTENT : 0U);
         /* Push body first, then bound_expression (LIFO stack -> bound runs first). */
-        status = push_action(compiler, (compile_action){.kind = COMPILE_ACTION_EMIT_EXPRESSION,
+        status = push_action(compiler, (compile_action){.kind = SXML_COMPILE_ACTION_EMIT_EXPRESSION,
                                                         .expression = let->body,
                                                         .destination = destination,
                                                         .flags = flags});
         if (status == SXML_STATUS_OK) {
-            status = push_action(compiler, (compile_action){.kind = COMPILE_ACTION_EMIT_EXPRESSION,
+            status = push_action(compiler, (compile_action){.kind = SXML_COMPILE_ACTION_EMIT_EXPRESSION,
                                                             .expression = let->bound_expression,
                                                             .destination =
                                                                 (uint16_t)let->variable.value,
@@ -760,7 +760,7 @@ static sxml_status emit_expression_action(bytecode_compiler *compiler, compile_a
     case SXML_IR_EXPRESSION_KIND_CONDITIONAL: {
         const sxml_ir_conditional *conditional = &expression->conditional;
         uint32_t patch_index = 0;
-        compile_action_kind branch_patch_kind = COMPILE_ACTION_PATCH_BRANCH_ATOM;
+        compile_action_kind branch_patch_kind = SXML_COMPILE_ACTION_PATCH_BRANCH_ATOM;
         if (conditional->condition.atom_kind == SXML_IR_ATOM_KIND_SLOT &&
             conditional->condition.slot.value <= UINT16_MAX) {
             status = emit_instruction(
@@ -770,7 +770,7 @@ static sxml_status emit_expression_action(bytecode_compiler *compiler, compile_a
                                             .destination = (uint16_t)conditional->condition.slot.value,
                                             .operand = 0},
                 &patch_index);
-            branch_patch_kind = COMPILE_ACTION_PATCH_BRANCH_SLOT;
+            branch_patch_kind = SXML_COMPILE_ACTION_PATCH_BRANCH_SLOT;
         } else {
             const sxml_bytecode_branch branch = {.condition = conditional->condition, .else_pc = 0};
             SXML_BC_APPEND(compiler, branches, branch, sxml_bytecode_branch, branch,
@@ -782,14 +782,14 @@ static sxml_status emit_expression_action(bytecode_compiler *compiler, compile_a
                                             .destination = 0,
                                             .operand = patch_index},
                 NULL);
-            branch_patch_kind = COMPILE_ACTION_PATCH_BRANCH_ATOM;
+            branch_patch_kind = SXML_COMPILE_ACTION_PATCH_BRANCH_ATOM;
         }
         if (status != SXML_STATUS_OK) {
             return status;
         }
         if (destination == 0) {
             /* Tail conditional: both branches return/deliver directly. */
-            status = push_action(compiler, (compile_action){.kind = COMPILE_ACTION_EMIT_EXPRESSION,
+            status = push_action(compiler, (compile_action){.kind = SXML_COMPILE_ACTION_EMIT_EXPRESSION,
                                                             .expression = conditional->else_branch,
                                                             .destination = 0,
                                                             .flags = flags});
@@ -800,7 +800,7 @@ static sxml_status emit_expression_action(bytecode_compiler *compiler, compile_a
             }
             if (status == SXML_STATUS_OK) {
                 status = push_action(compiler,
-                                     (compile_action){.kind = COMPILE_ACTION_EMIT_EXPRESSION,
+                                     (compile_action){.kind = SXML_COMPILE_ACTION_EMIT_EXPRESSION,
                                                       .expression = conditional->then_branch,
                                                       .destination = 0,
                                                       .flags = flags});
@@ -813,10 +813,10 @@ static sxml_status emit_expression_action(bytecode_compiler *compiler, compile_a
         if (status == SXML_STATUS_OK) {
             status = push_action(
                 compiler,
-                (compile_action){.kind = COMPILE_ACTION_PATCH_JOIN_JUMP, .patch_index = join_slot});
+                (compile_action){.kind = SXML_COMPILE_ACTION_PATCH_JOIN_JUMP, .patch_index = join_slot});
         }
         if (status == SXML_STATUS_OK) {
-            status = push_action(compiler, (compile_action){.kind = COMPILE_ACTION_EMIT_EXPRESSION,
+            status = push_action(compiler, (compile_action){.kind = SXML_COMPILE_ACTION_EMIT_EXPRESSION,
                                                             .expression = conditional->else_branch,
                                                             .destination = destination,
                                                             .flags = flags});
@@ -828,10 +828,10 @@ static sxml_status emit_expression_action(bytecode_compiler *compiler, compile_a
         if (status == SXML_STATUS_OK) {
             status = push_action(
                 compiler,
-                (compile_action){.kind = COMPILE_ACTION_EMIT_JOIN_JUMP, .patch_index = join_slot});
+                (compile_action){.kind = SXML_COMPILE_ACTION_EMIT_JOIN_JUMP, .patch_index = join_slot});
         }
         if (status == SXML_STATUS_OK) {
-            status = push_action(compiler, (compile_action){.kind = COMPILE_ACTION_EMIT_EXPRESSION,
+            status = push_action(compiler, (compile_action){.kind = SXML_COMPILE_ACTION_EMIT_EXPRESSION,
                                                             .expression = conditional->then_branch,
                                                             .destination = destination,
                                                             .flags = flags});
@@ -849,7 +849,7 @@ static sxml_status emit_expression_action(bytecode_compiler *compiler, compile_a
             NULL);
         if (status == SXML_STATUS_OK) {
             status = push_action(compiler,
-                                 (compile_action){.kind = COMPILE_ACTION_EMIT_EXPRESSION,
+                                 (compile_action){.kind = SXML_COMPILE_ACTION_EMIT_EXPRESSION,
                                                   .expression = expression->global_read.body,
                                                   .destination = destination,
                                                   .flags = flags});
@@ -1110,7 +1110,7 @@ static sxml_status emit_expression_action(bytecode_compiler *compiler, compile_a
                                                   .source_body = map->body};
         SXML_BC_APPEND(compiler, maps, map, sxml_bytecode_map, map_descriptor,
                        &descriptor_index);
-        status = queue_region(compiler, (pending_region){.patch_kind = REGION_PATCH_MAP_BODY,
+        status = queue_region(compiler, (pending_region){.patch_kind = SXML_REGION_PATCH_MAP_BODY,
                                                          .descriptor_index = descriptor_index,
                                                          .expression = map->body});
         if (status == SXML_STATUS_OK) {
@@ -1142,18 +1142,18 @@ static sxml_status emit_expression_action(bytecode_compiler *compiler, compile_a
         SXML_BC_APPEND(compiler, filters, filter, sxml_bytecode_filter, filter_descriptor,
                        &descriptor_index);
         status = queue_region(compiler,
-                              (pending_region){.patch_kind = REGION_PATCH_FILTER_PREDICATE,
+                              (pending_region){.patch_kind = SXML_REGION_PATCH_FILTER_PREDICATE,
                                                .descriptor_index = descriptor_index,
                                                .expression = filter->predicate});
         if (status == SXML_STATUS_OK && filter->index.key.value != 0) {
             status = queue_region(compiler,
-                                  (pending_region){.patch_kind = REGION_PATCH_FILTER_INDEX_KEY,
+                                  (pending_region){.patch_kind = SXML_REGION_PATCH_FILTER_INDEX_KEY,
                                                    .descriptor_index = descriptor_index,
                                                    .expression = filter->index.key});
         }
         if (status == SXML_STATUS_OK && filter->index.probe.value != 0) {
             status = queue_region(compiler,
-                                  (pending_region){.patch_kind = REGION_PATCH_FILTER_INDEX_PROBE,
+                                  (pending_region){.patch_kind = SXML_REGION_PATCH_FILTER_INDEX_PROBE,
                                                    .descriptor_index = descriptor_index,
                                                    .expression = filter->index.probe});
         }
@@ -1179,7 +1179,7 @@ static sxml_status emit_expression_action(bytecode_compiler *compiler, compile_a
         SXML_BC_APPEND(compiler, quantifieds, quantified, sxml_bytecode_quantified,
                        descriptor, &descriptor_index);
         status = queue_region(compiler,
-                              (pending_region){.patch_kind = REGION_PATCH_QUANTIFIED_CONDITION,
+                              (pending_region){.patch_kind = SXML_REGION_PATCH_QUANTIFIED_CONDITION,
                                                .descriptor_index = descriptor_index,
                                                .expression = quantified->condition});
         if (status == SXML_STATUS_OK) {
@@ -1209,7 +1209,7 @@ static sxml_status emit_expression_action(bytecode_compiler *compiler, compile_a
                                                            .source_key = source_key.key};
             SXML_BC_APPEND(compiler, sort_keys, sort_key, sxml_bytecode_sort_key,
                            key_descriptor, &appended_index);
-            status = queue_region(compiler, (pending_region){.patch_kind = REGION_PATCH_SORT_KEY,
+            status = queue_region(compiler, (pending_region){.patch_kind = SXML_REGION_PATCH_SORT_KEY,
                                                              .descriptor_index = appended_index,
                                                              .expression = source_key.key});
             if (status != SXML_STATUS_OK) {
@@ -1246,7 +1246,7 @@ static sxml_status emit_expression_action(bytecode_compiler *compiler, compile_a
             SXML_BC_APPEND(compiler, catch_clauses, catch_clause,
                            sxml_bytecode_catch_clause, clause, &appended_index);
             status = queue_region(compiler,
-                                  (pending_region){.patch_kind = REGION_PATCH_CATCH_HANDLER,
+                                  (pending_region){.patch_kind = SXML_REGION_PATCH_CATCH_HANDLER,
                                                    .descriptor_index = appended_index,
                                                    .expression = source_clause.handler});
             if (status != SXML_STATUS_OK) {
@@ -1261,12 +1261,12 @@ static sxml_status emit_expression_action(bytecode_compiler *compiler, compile_a
             .finally_pc = 0};
         SXML_BC_APPEND(compiler, try_catches, try_catch, sxml_bytecode_try_catch,
                        descriptor, &descriptor_index);
-        status = queue_region(compiler, (pending_region){.patch_kind = REGION_PATCH_TRY_BODY,
+        status = queue_region(compiler, (pending_region){.patch_kind = SXML_REGION_PATCH_TRY_BODY,
                                                          .descriptor_index = descriptor_index,
                                                          .expression = try_catch->body});
         if (status == SXML_STATUS_OK && try_catch->finally_body.value != 0) {
             status = queue_region(compiler,
-                                  (pending_region){.patch_kind = REGION_PATCH_TRY_FINALLY,
+                                  (pending_region){.patch_kind = SXML_REGION_PATCH_TRY_FINALLY,
                                                    .descriptor_index = descriptor_index,
                                                    .expression = try_catch->finally_body});
         }
@@ -1309,7 +1309,7 @@ static sxml_status emit_expression_action(bytecode_compiler *compiler, compile_a
         SXML_BC_APPEND(compiler, nodes, node, sxml_bytecode_node, descriptor,
                        &descriptor_index);
         if (node->content.value != 0) {
-            status = queue_region(compiler, (pending_region){.patch_kind = REGION_PATCH_NODE_CONTENT,
+            status = queue_region(compiler, (pending_region){.patch_kind = SXML_REGION_PATCH_NODE_CONTENT,
                                                              .descriptor_index = descriptor_index,
                                                              .expression = node->content});
         }
@@ -1382,11 +1382,11 @@ static sxml_status emit_expression_action(bytecode_compiler *compiler, compile_a
             .body_pc = 0};
         SXML_BC_APPEND(compiler, merges, merge, sxml_bytecode_merge, descriptor,
                        &descriptor_index);
-        status = queue_region(compiler, (pending_region){.patch_kind = REGION_PATCH_MERGE_ORDER,
+        status = queue_region(compiler, (pending_region){.patch_kind = SXML_REGION_PATCH_MERGE_ORDER,
                                                          .descriptor_index = descriptor_index,
                                                          .expression = merge->order});
         if (status == SXML_STATUS_OK) {
-            status = queue_region(compiler, (pending_region){.patch_kind = REGION_PATCH_MERGE_BODY,
+            status = queue_region(compiler, (pending_region){.patch_kind = SXML_REGION_PATCH_MERGE_BODY,
                                                              .descriptor_index = descriptor_index,
                                                              .expression = merge->body});
         }
@@ -1410,18 +1410,18 @@ static sxml_status drain_actions(bytecode_compiler *compiler) {
         compiler->action_count -= 1U;
         const compile_action action = compiler->actions[compiler->action_count];
         switch (action.kind) {
-        case COMPILE_ACTION_EMIT_EXPRESSION:
+        case SXML_COMPILE_ACTION_EMIT_EXPRESSION:
             status = emit_expression_action(compiler, action);
             break;
-        case COMPILE_ACTION_PATCH_BRANCH_SLOT:
+        case SXML_COMPILE_ACTION_PATCH_BRANCH_SLOT:
             compiler->program->instructions[action.patch_index].operand =
                 compiler->program->instruction_count;
             break;
-        case COMPILE_ACTION_PATCH_BRANCH_ATOM:
+        case SXML_COMPILE_ACTION_PATCH_BRANCH_ATOM:
             compiler->program->branches[action.patch_index].else_pc =
                 compiler->program->instruction_count;
             break;
-        case COMPILE_ACTION_EMIT_JOIN_JUMP: {
+        case SXML_COMPILE_ACTION_EMIT_JOIN_JUMP: {
             uint32_t jump_pc = 0;
             status = emit_instruction(compiler,
                                       (sxml_bytecode_instruction){.opcode = SXML_BYTECODE_JUMP,
@@ -1434,13 +1434,13 @@ static sxml_status drain_actions(bytecode_compiler *compiler) {
             }
             break;
         }
-        case COMPILE_ACTION_PATCH_JOIN_JUMP: {
+        case SXML_COMPILE_ACTION_PATCH_JOIN_JUMP: {
             const uint32_t jump_pc = compiler->join_jump_pcs[action.patch_index];
             compiler->program->instructions[jump_pc].operand =
                 compiler->program->instruction_count;
             break;
         }
-        case COMPILE_ACTION_PATCH_PLAN_SKIP:
+        case SXML_COMPILE_ACTION_PATCH_PLAN_SKIP:
             compiler->program->plan_hooks[action.patch_index].skip_pc =
                 compiler->program->instruction_count;
             break;
@@ -1452,49 +1452,49 @@ static sxml_status drain_actions(bytecode_compiler *compiler) {
 static void apply_region_pc(sxml_bytecode_program *program, pending_region region,
                             uint32_t entry_pc) {
     switch (region.patch_kind) {
-    case REGION_PATCH_MAP_BODY:
+    case SXML_REGION_PATCH_MAP_BODY:
         program->maps[region.descriptor_index].body_pc = entry_pc;
         break;
-    case REGION_PATCH_FILTER_PREDICATE:
+    case SXML_REGION_PATCH_FILTER_PREDICATE:
         program->filters[region.descriptor_index].predicate_pc = entry_pc;
         break;
-    case REGION_PATCH_FILTER_INDEX_KEY:
+    case SXML_REGION_PATCH_FILTER_INDEX_KEY:
         program->filters[region.descriptor_index].index_key_pc = entry_pc;
         break;
-    case REGION_PATCH_FILTER_INDEX_PROBE:
+    case SXML_REGION_PATCH_FILTER_INDEX_PROBE:
         program->filters[region.descriptor_index].index_probe_pc = entry_pc;
         break;
-    case REGION_PATCH_QUANTIFIED_CONDITION:
+    case SXML_REGION_PATCH_QUANTIFIED_CONDITION:
         program->quantifieds[region.descriptor_index].condition_pc = entry_pc;
         break;
-    case REGION_PATCH_SORT_KEY:
+    case SXML_REGION_PATCH_SORT_KEY:
         program->sort_keys[region.descriptor_index].key_pc = entry_pc;
         break;
-    case REGION_PATCH_TRY_BODY:
+    case SXML_REGION_PATCH_TRY_BODY:
         program->try_catches[region.descriptor_index].body_pc = entry_pc;
         break;
-    case REGION_PATCH_TRY_FINALLY:
+    case SXML_REGION_PATCH_TRY_FINALLY:
         program->try_catches[region.descriptor_index].finally_pc = entry_pc;
         break;
-    case REGION_PATCH_CATCH_HANDLER:
+    case SXML_REGION_PATCH_CATCH_HANDLER:
         program->catch_clauses[region.descriptor_index].handler_pc = entry_pc;
         break;
-    case REGION_PATCH_NODE_CONTENT:
+    case SXML_REGION_PATCH_NODE_CONTENT:
         program->nodes[region.descriptor_index].content_pc = entry_pc;
         break;
-    case REGION_PATCH_STREAM_PREDICATE:
+    case SXML_REGION_PATCH_STREAM_PREDICATE:
         program->streams[region.descriptor_index].predicate_pc = entry_pc;
         break;
-    case REGION_PATCH_STREAM_BODY:
+    case SXML_REGION_PATCH_STREAM_BODY:
         program->streams[region.descriptor_index].body_pc = entry_pc;
         break;
-    case REGION_PATCH_MERGE_ORDER:
+    case SXML_REGION_PATCH_MERGE_ORDER:
         program->merges[region.descriptor_index].order_pc = entry_pc;
         break;
-    case REGION_PATCH_MERGE_BODY:
+    case SXML_REGION_PATCH_MERGE_BODY:
         program->merges[region.descriptor_index].body_pc = entry_pc;
         break;
-    case REGION_PATCH_DEFER_BOUND:
+    case SXML_REGION_PATCH_DEFER_BOUND:
         program->defers[region.descriptor_index].bound_pc = entry_pc;
         break;
     }
@@ -1514,7 +1514,7 @@ static sxml_status resolve_pending_switches(bytecode_compiler *compiler, uint32_
         } else {
             target_pc = compiler->program->instruction_count;
             status = push_action(compiler,
-                                 (compile_action){.kind = COMPILE_ACTION_EMIT_EXPRESSION,
+                                 (compile_action){.kind = SXML_COMPILE_ACTION_EMIT_EXPRESSION,
                                                   .expression = patch.target_expression,
                                                   .destination = 0,
                                                   .flags = 0});
@@ -1524,21 +1524,21 @@ static sxml_status resolve_pending_switches(bytecode_compiler *compiler, uint32_
         }
         if (status == SXML_STATUS_OK) {
             switch (patch.kind) {
-            case PC_PATCH_SWITCH_DEFAULT:
+            case SXML_PC_PATCH_SWITCH_DEFAULT:
                 compiler->program->switches[patch.descriptor_index].default_pc = target_pc;
                 break;
-            case PC_PATCH_SWITCH_CASE: {
+            case SXML_PC_PATCH_SWITCH_CASE: {
                 const sxml_bytecode_switch *switch_entry =
                     &compiler->program->switches[patch.descriptor_index];
                 compiler->program->switch_cases[switch_entry->first_case_index + patch.case_offset]
                     .target_pc = target_pc;
                 break;
             }
-            case PC_PATCH_PLAN_FORWARD_CONTINUATION:
+            case SXML_PC_PATCH_PLAN_FORWARD_CONTINUATION:
                 compiler->program->plan_hooks[patch.descriptor_index].forward_continuation_pc =
                     target_pc;
                 break;
-            case PC_PATCH_PLAN_REGISTER_CONTINUATION:
+            case SXML_PC_PATCH_PLAN_REGISTER_CONTINUATION:
                 compiler->program->plan_hooks[patch.descriptor_index].register_continuation_pc =
                     target_pc;
                 break;
@@ -1568,7 +1568,7 @@ static sxml_status compile_function(bytecode_compiler *compiler, uint32_t functi
 
     const uint32_t first_pc = compiler->program->instruction_count;
     sxml_status status = push_action(compiler,
-                                     (compile_action){.kind = COMPILE_ACTION_EMIT_EXPRESSION,
+                                     (compile_action){.kind = SXML_COMPILE_ACTION_EMIT_EXPRESSION,
                                                       .expression = function->body,
                                                       .destination = 0,
                                                       .flags = 0});
@@ -1588,7 +1588,7 @@ static sxml_status compile_function(bytecode_compiler *compiler, uint32_t functi
         const uint32_t patch_start = compiler->switch_patch_count;
         apply_region_pc(compiler->program, region, region_entry_pc);
         compiler->current_stamp += 1U;
-        status = push_action(compiler, (compile_action){.kind = COMPILE_ACTION_EMIT_EXPRESSION,
+        status = push_action(compiler, (compile_action){.kind = SXML_COMPILE_ACTION_EMIT_EXPRESSION,
                                                         .expression = region.expression,
                                                         .destination = 0,
                                                         .flags = 0});
@@ -1598,7 +1598,7 @@ static sxml_status compile_function(bytecode_compiler *compiler, uint32_t functi
         if (status == SXML_STATUS_OK && patch_start < compiler->switch_patch_count) {
             status = resolve_pending_switches(compiler, patch_start);
         }
-        if (status == SXML_STATUS_OK && region.patch_kind == REGION_PATCH_MAP_BODY) {
+        if (status == SXML_STATUS_OK && region.patch_kind == SXML_REGION_PATCH_MAP_BODY) {
             compiler->program->maps[region.descriptor_index].body_end_pc =
                 compiler->program->instruction_count;
         }
@@ -1657,8 +1657,8 @@ void sxml_bytecode_program_destroy(sxml_bytecode_program *program) {
 }
 
 sxml_bytecode_span_entry sxml_bytecode_lookup_span(const sxml_bytecode_program *program,
-                                                   uint32_t pc) {
-    if (program == NULL || program->span_count == 0 || pc == 0) {
+                                                   uint32_t instruction_number) {
+    if (program == NULL || program->span_count == 0 || instruction_number == 0) {
         return (sxml_bytecode_span_entry){0};
     }
     uint32_t low = 0;
@@ -1666,10 +1666,10 @@ sxml_bytecode_span_entry sxml_bytecode_lookup_span(const sxml_bytecode_program *
     while (low < high) {
         const uint32_t middle = low + (high - low) / 2U;
         const uint32_t entry_pc = program->spans[middle].pc;
-        if (entry_pc == pc) {
+        if (entry_pc == instruction_number) {
             return program->spans[middle];
         }
-        if (entry_pc < pc) {
+        if (entry_pc < instruction_number) {
             low = middle + 1U;
         } else {
             high = middle;

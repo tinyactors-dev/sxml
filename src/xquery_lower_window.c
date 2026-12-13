@@ -212,7 +212,7 @@ sxml_status sxml_xquery_bind_grouping_keys(sxml_xpath_lowerer *lowerer,
         const sxml_ast_node_index declaration =
             child_of(state, specification, SXML_AST_FIELD_TYPE);
         if (status == SXML_STATUS_OK && declaration.value != 0) {
-            sxml_sequence_type declared_type = {0};
+            sxml_sequence_type declared_type = {.item_type = {0}, .occurrence = SXML_OCCURRENCE_EXACTLY_ONE};
             status = sxml_xpath_lowerer_resolve_sequence_type(
                 state, child_of(state, declaration, SXML_AST_FIELD_TYPE), &declared_type);
             if (status == SXML_STATUS_OK) {

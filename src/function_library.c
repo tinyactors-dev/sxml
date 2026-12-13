@@ -54,7 +54,7 @@ typedef struct indexed_row {
     variadic_types *variadic_types;
 } indexed_row;
 
-enum { SIGNATURE_TYPE_CACHE_SLOTS = 64 };
+enum { SXML_SIGNATURE_TYPE_CACHE_SLOTS = 64 };
 
 typedef struct signature_type_cache_entry {
     /* Borrowed from a native row, which outlives the library. */
@@ -247,7 +247,7 @@ sxml_status sxml_function_library_initialize(
     }
     if (status == SXML_STATUS_OK) {
         status = sxml_size_add(rows_byte_count,
-            SIGNATURE_TYPE_CACHE_SLOTS * sizeof(signature_type_cache_entry), &byte_count);
+            SXML_SIGNATURE_TYPE_CACHE_SLOTS * sizeof(signature_type_cache_entry), &byte_count);
     }
     if (status != SXML_STATUS_OK) {
         return status;
@@ -277,7 +277,7 @@ sxml_status sxml_function_library_initialize(
                    "signature cache is aligned after the indexed rows");
     placed->signature_types = (signature_type_cache_entry *)((uint8_t *)rows + rows_byte_count);
     memset(placed->signature_types, 0,
-           SIGNATURE_TYPE_CACHE_SLOTS * sizeof(signature_type_cache_entry));
+           SXML_SIGNATURE_TYPE_CACHE_SLOTS * sizeof(signature_type_cache_entry));
     status = index_rows(placed, configuration);
     if (status == SXML_STATUS_OK) {
         /* Before any row is resolved, so rows may name them (D133). */
@@ -452,7 +452,7 @@ static bool canonical_signature_type(const sxml_function_library *library, sxml_
 
 static sxml_status resolve_signature_type(sxml_function_library *library, sxml_byte_view text,
                                           sxml_sequence_type *type) {
-    const size_t slot = sxml_hash_table_bytes(0, text) & (SIGNATURE_TYPE_CACHE_SLOTS - 1);
+    const size_t slot = sxml_hash_table_bytes(0, text) & (SXML_SIGNATURE_TYPE_CACHE_SLOTS - 1);
     signature_type_cache_entry *cached = &library->signature_types[slot];
     if (cached->text.bytes != NULL && sxml_byte_view_equals(cached->text, text)) {
         *type = cached->type;
@@ -856,15 +856,16 @@ static const sxml_static_error unresolved_collation_error = {
    running unit's static context first (XPath 4.0, section 2.2.1, the
    mapping from URI to collation), then the collations sxml knows, as the
    evaluation's processor serves them (a UCA URI through its UCA collation
-   feature, D213). *is_found is false for a URI sxml does not support. */
+   feature, D213). resolution->is_supported is false for a URI sxml does
+   not support. */
 typedef struct known_collation_request {
     const sxml_function_call *call;
     const sxml_ir_static_context *context;
     sxml_byte_view collation_uri;
 } known_collation_request;
 
-static sxml_status find_known_collation(known_collation_request request, bool *is_found,
-                                        sxml_collation *collation) {
+static sxml_status find_known_collation(known_collation_request request,
+                                        sxml_collation_resolution *known) {
     sxml_byte_view collation_uri = request.collation_uri;
     if (request.context != NULL) {
         const sxml_collation_binding_view bindings = request.context->collation_bindings;
@@ -887,9 +888,9 @@ static sxml_status find_known_collation(known_collation_request request, bool *i
             .processor = environment == NULL ? NULL : environment->processor,
             .collation_uri = collation_uri},
         &resolution);
-    *is_found = status == SXML_STATUS_OK && resolution.is_supported;
-    if (*is_found) {
-        *collation = resolution.collation;
+    known->is_supported = status == SXML_STATUS_OK && resolution.is_supported;
+    if (known->is_supported) {
+        known->collation = resolution.collation;
     }
     return status;
 }
@@ -915,16 +916,19 @@ sxml_status sxml_function_library_find_collation(const sxml_function_call *call,
         collation_uri = default_uri;
     }
     if (sxml_uri_has_scheme(collation_uri)) {
-        bool is_found = false;
+        sxml_collation_resolution known = {.is_supported = false};
         const sxml_status status = find_known_collation(
             (known_collation_request){
                 .call = call, .context = context, .collation_uri = collation_uri},
-            &is_found, collation);
+            &known);
         if (status != SXML_STATUS_OK) {
             return status;
         }
-        return is_found ? SXML_STATUS_OK
-                        : sxml_function_library_report(call, &unsupported_collation_error);
+        if (!known.is_supported) {
+            return sxml_function_library_report(call, &unsupported_collation_error);
+        }
+        *collation = known.collation;
+        return SXML_STATUS_OK;
     }
     /* A relative URI reference: resolved against the static base URI. */
     const sxml_byte_view base_uri = call->dynamic_context == NULL
@@ -943,16 +947,19 @@ sxml_status sxml_function_library_find_collation(const sxml_function_call *call,
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    bool is_found = false;
+    sxml_collation_resolution known = {.is_supported = false};
     status = find_known_collation(
         (known_collation_request){.call = call, .context = context, .collation_uri = resolution.uri},
-        &is_found, collation);
+        &known);
     sxml_allocator_release(allocator, resolution.memory);
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    return is_found ? SXML_STATUS_OK
-                    : sxml_function_library_report(call, &unsupported_collation_error);
+    if (!known.is_supported) {
+        return sxml_function_library_report(call, &unsupported_collation_error);
+    }
+    *collation = known.collation;
+    return SXML_STATUS_OK;
 }
 
 sxml_status sxml_function_library_resolve_collation(const sxml_function_call *call,

@@ -865,9 +865,16 @@ static sxml_status build_dfa(token_builder *token) {
     return status;
 }
 
-/* Compiles nonterminal as a token; *is_token says whether it became
+/* Whether a nonterminal became a token, or its automaton is too large. */
+typedef enum token_compilation {
+    SXML_TOKEN_COMPILATION_REFUSED,
+    SXML_TOKEN_COMPILATION_DONE,
+} token_compilation;
+
+/* Compiles nonterminal as a token; *compilation says whether it became
    one. */
-static sxml_status compile_token(token_finder *finder, uint32_t nonterminal, bool *is_token) {
+static sxml_status compile_token(token_finder *finder, uint32_t nonterminal,
+                                 token_compilation *compilation) {
     const sxml_allocator allocator = finder->allocator;
     token_builder builder = {
         .finder = finder,
@@ -885,7 +892,9 @@ static sxml_status compile_token(token_finder *finder, uint32_t nonterminal, boo
     if (status == SXML_STATUS_OK && !builder.is_too_large) {
         status = build_dfa(&builder);
     }
-    *is_token = status == SXML_STATUS_OK && !builder.is_too_large;
+    *compilation = status == SXML_STATUS_OK && !builder.is_too_large
+                       ? SXML_TOKEN_COMPILATION_DONE
+                       : SXML_TOKEN_COMPILATION_REFUSED;
     sxml_xml_array_release(&builder.edges);
     sxml_xml_array_release(&builder.tasks);
     sxml_allocator_release(allocator, builder.edge_starts);
@@ -937,9 +946,9 @@ static sxml_status compile_tokens(token_finder *finder) {
                     continue;
                 }
                 const uint32_t token_index = (uint32_t)tables->tokens.element_count;
-                bool is_token = false;
-                status = compile_token(finder, symbol->target, &is_token);
-                if (status == SXML_STATUS_OK && is_token) {
+                token_compilation compilation = SXML_TOKEN_COMPILATION_REFUSED;
+                status = compile_token(finder, symbol->target, &compilation);
+                if (status == SXML_STATUS_OK && compilation == SXML_TOKEN_COMPILATION_DONE) {
                     tables->tokens_by_nonterminal[symbol->target] = token_index;
                 } else if (status == SXML_STATUS_OK) {
                     finder->is_candidate[symbol->target] = false;

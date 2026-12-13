@@ -22,11 +22,13 @@ static bool valid_source(sxml_storage_source source) {
         ((ops->borrow == NULL) == (ops->return_loan == NULL));
 }
 
-sxml_status sxml_storage_reader_create(sxml_allocator allocator, sxml_storage_source source,
-                                       size_t maximum_bytes, sxml_storage_reader **reader) {
-    if (reader == NULL || !valid_source(source)) {
+sxml_status sxml_storage_reader_create(sxml_allocator allocator,
+                                       const sxml_storage_reader_configuration *configuration,
+                                       sxml_storage_reader **reader) {
+    if (reader == NULL || configuration == NULL || !valid_source(configuration->source)) {
         return SXML_STATUS_INVALID_ARGUMENT;
     }
+    const sxml_storage_source source = configuration->source;
     void *memory = NULL;
     const sxml_status status = sxml_allocator_allocate(allocator,
         (sxml_allocation_request){.byte_count = sizeof(sxml_storage_reader),
@@ -36,7 +38,7 @@ sxml_status sxml_storage_reader_create(sxml_allocator allocator, sxml_storage_so
     }
     sxml_storage_reader *created = memory;
     *created = (sxml_storage_reader){.source = source, .allocator = allocator,
-        .maximum_bytes = maximum_bytes};
+        .maximum_bytes = configuration->maximum_bytes};
     if (source.operations->retain != NULL) {
         source.operations->retain(source.state);
     }
@@ -133,9 +135,11 @@ static sxml_status poll_copy(sxml_storage_reader *reader) {
         const uint64_t ticket = reader->ticket;
         reader->ticket = 0;
         const sxml_status status = source.operations->read(source.state,
-            reader->range.offset + reader->copied,
-            (sxml_memory_view){.bytes = reader->buffer + reader->copied, .byte_count = remaining},
-            ticket, &reply);
+            (sxml_storage_read_request){
+                .offset = reader->range.offset + reader->copied,
+                .destination = {.bytes = reader->buffer + reader->copied, .byte_count = remaining},
+                .ticket = ticket},
+            &reply);
         if (status != SXML_STATUS_OK) {
             return status;
         }
@@ -184,10 +188,15 @@ struct sxml_storage_writer {
     bool finished;
 };
 
-sxml_status sxml_storage_writer_create(sxml_allocator allocator, sxml_storage_sink sink,
-                                       uint64_t maximum_bytes, sxml_storage_writer **writer) {
+sxml_status sxml_storage_writer_create(sxml_allocator allocator,
+                                       const sxml_storage_writer_configuration *configuration,
+                                       sxml_storage_writer **writer) {
+    if (writer == NULL || configuration == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    const sxml_storage_sink sink = configuration->sink;
     const sxml_storage_sink_operations *ops = sink.operations;
-    if (writer == NULL || ops == NULL || ops->append == NULL || ops->publish == NULL || ops->close == NULL) {
+    if (ops == NULL || ops->append == NULL || ops->publish == NULL || ops->close == NULL) {
         return SXML_STATUS_INVALID_ARGUMENT;
     }
     void *memory = NULL;
@@ -197,7 +206,7 @@ sxml_status sxml_storage_writer_create(sxml_allocator allocator, sxml_storage_si
     if (status == SXML_STATUS_OK) {
         sxml_storage_writer *created = memory;
         *created = (sxml_storage_writer){.allocator = allocator, .sink = sink,
-            .maximum_bytes = maximum_bytes};
+            .maximum_bytes = configuration->maximum_bytes};
         *writer = created;
     }
     return status;

@@ -164,7 +164,7 @@ static void test_tar_streaming_and_safety(sxml_test_state *state) {
     sxml_tar_writer_destroy(writer);
 
     const sxml_byte_view archive = sxml_output_buffer_get_bytes(archive_buffer);
-    SXML_TEST_EXPECT(state, archive.byte_count >= 512U * 6U);
+    SXML_TEST_EXPECT(state, archive.byte_count >= (size_t)512U * 6U);
     SXML_TEST_EXPECT(state, archive.byte_count % 512U == 0U);
 
     /* Read back via 13-byte chunked reader, skipping entry 1 and reading entry 2. */
@@ -473,23 +473,20 @@ static void test_multilanguage_bundle_tar_and_gzip(sxml_test_state *state) {
     sxml_schematron_destroy(sch);
 
     /* Compile XPath expression fetching the EXI XML document. */
-    sxml_xpath_expression *xp = NULL;
-    SXML_TEST_EXPECT(
-        state,
-        sxml_xpath_expression_create(
-            allocator,
-            &(sxml_xpath_expression_configuration){
-                .processor = compiler,
-                .expression_text = SXML_BYTE_VIEW_FROM_LITERAL(
-                    "fn:doc('fast://invoice-pipeline/data/order.xml')"),
-                .error_record = &error_record},
-            &xp) == SXML_STATUS_OK);
+    sxml_xpath_expression *expression = NULL;
+    SXML_TEST_EXPECT(state, sxml_xpath_expression_create(
+                                allocator,
+                                &(sxml_xpath_expression_configuration){
+                                    .processor = compiler,
+                                    .expression_text = SXML_BYTE_VIEW_FROM_LITERAL(
+                                        "fn:doc('fast://invoice-pipeline/data/order.xml')"),
+                                    .error_record = &error_record},
+                                &expression) == SXML_STATUS_OK);
     sxml_output_buffer *xp_sxmlc = make_buffer(state, allocator);
-    SXML_TEST_EXPECT(
-        state,
-        sxml_xpath_expression_save(xp, sxml_output_buffer_as_output_stream(xp_sxmlc)) ==
-            SXML_STATUS_OK);
-    sxml_xpath_expression_destroy(xp);
+    SXML_TEST_EXPECT(state, sxml_xpath_expression_save(
+                                expression, sxml_output_buffer_as_output_stream(xp_sxmlc)) ==
+                                SXML_STATUS_OK);
+    sxml_xpath_expression_destroy(expression);
 
     /* Encode order.xml as EXI with $EXI cookie + options header! */
     const sxml_byte_view order_xml = SXML_BYTE_VIEW_FROM_LITERAL(
@@ -575,21 +572,20 @@ static void test_multilanguage_bundle_tar_and_gzip(sxml_test_state *state) {
     const sxml_bundle_compression compressions[2] = {
         SXML_BUNDLE_COMPRESSION_NONE, SXML_BUNDLE_COMPRESSION_GZIP};
     sxml_output_buffer *targets[2] = {tar_archive, tgz_archive};
-    for (size_t pass = 0; pass < 2U; pass += 1U) {
+    for (size_t archive_index = 0; archive_index < 2U; archive_index += 1U) {
         SXML_TEST_EXPECT(
-            state,
-            sxml_bundle_write(&(sxml_bundle_write_request){
-                .allocator = allocator,
-                .output_stream = sxml_output_buffer_as_output_stream(targets[pass]),
-                .compression = compressions[pass],
-                .name = SXML_BYTE_VIEW_FROM_LITERAL("invoice-pipeline"),
-                .base_uri = SXML_BYTE_VIEW_FROM_LITERAL("fast://invoice-pipeline/"),
-                .entrypoint_uri = SXML_BYTE_VIEW_FROM_LITERAL("main.xq"),
-                .entrypoint_language = SXML_PROGRAM_LANGUAGE_XQUERY,
-                .required_features = required_features,
-                .required_feature_count = 2U,
-                .entries = entries,
-                .entry_count = 7U}) == SXML_STATUS_OK);
+            state, sxml_bundle_write(&(sxml_bundle_write_request){
+                       .allocator = allocator,
+                       .output_stream = sxml_output_buffer_as_output_stream(targets[archive_index]),
+                       .compression = compressions[archive_index],
+                       .name = SXML_BYTE_VIEW_FROM_LITERAL("invoice-pipeline"),
+                       .base_uri = SXML_BYTE_VIEW_FROM_LITERAL("fast://invoice-pipeline/"),
+                       .entrypoint_uri = SXML_BYTE_VIEW_FROM_LITERAL("main.xq"),
+                       .entrypoint_language = SXML_PROGRAM_LANGUAGE_XQUERY,
+                       .required_features = required_features,
+                       .required_feature_count = 2U,
+                       .entries = entries,
+                       .entry_count = 7U}) == SXML_STATUS_OK);
     }
 
     const sxml_byte_view tar_bytes = sxml_output_buffer_get_bytes(tar_archive);
@@ -682,16 +678,16 @@ static void test_fail_fast_inspect_and_limits(sxml_test_state *state) {
     /* Create a 128 KiB pseudo-random (incompressible) payload so the .tar.gz
        is genuinely large (>128 KiB compressed) and fail-fast inspect proves it
        stops right after fast.xml without reading the body. */
-    enum { payload_size = 128U * 1024U };
+    enum { SXML_TEST_PAYLOAD_BYTE_COUNT = 128U * 1024U };
     void *blob_memory = NULL;
-    SXML_TEST_EXPECT(
-        state,
-        sxml_allocator_allocate(
-            allocator, (sxml_allocation_request){.byte_count = payload_size, .alignment = 1U},
-            &blob_memory) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, sxml_allocator_allocate(
+                                allocator,
+                                (sxml_allocation_request){
+                                    .byte_count = SXML_TEST_PAYLOAD_BYTE_COUNT, .alignment = 1U},
+                                &blob_memory) == SXML_STATUS_OK);
     uint8_t *blob = blob_memory;
     uint32_t lcg = 0x12345678U;
-    for (size_t index = 0; index < payload_size; index += 1U) {
+    for (size_t index = 0; index < SXML_TEST_PAYLOAD_BYTE_COUNT; index += 1U) {
         lcg = lcg * 1664525U + 1013904223U;
         blob[index] = (uint8_t)(lcg >> 24U);
     }
@@ -701,7 +697,7 @@ static void test_fail_fast_inspect_and_limits(sxml_test_state *state) {
         .uri = SXML_BYTE_VIEW_FROM_LITERAL("urn:app:huge.bin"),
         .kind = SXML_BUNDLE_ENTRY_KIND_BINARY,
         .encoding = SXML_BUNDLE_ENTRY_ENCODING_RAW,
-        .content = {.bytes = blob, .byte_count = payload_size},
+        .content = {.bytes = blob, .byte_count = SXML_TEST_PAYLOAD_BYTE_COUNT},
     };
     sxml_output_buffer *tgz_buffer = make_buffer(state, allocator);
     SXML_TEST_EXPECT(
@@ -714,7 +710,7 @@ static void test_fail_fast_inspect_and_limits(sxml_test_state *state) {
             .entries = &big_entry,
             .entry_count = 1U}) == SXML_STATUS_OK);
     const sxml_byte_view tgz_bytes = sxml_output_buffer_get_bytes(tgz_buffer);
-    SXML_TEST_EXPECT(state, tgz_bytes.byte_count > 100U * 1024U);
+    SXML_TEST_EXPECT(state, tgz_bytes.byte_count > (size_t)100U * 1024U);
 
     /* Inspect via 256-byte chunked reader: MUST stop well before reading 10% of archive! */
     counting_chunk_reader reader = {
@@ -727,7 +723,7 @@ static void test_fail_fast_inspect_and_limits(sxml_test_state *state) {
                 .allocator = allocator,
                 .reader = {.state = &reader, .operations = &counting_chunk_operations}},
             &inspected) == SXML_STATUS_OK);
-    SXML_TEST_EXPECT(state, reader.total_bytes_read < 16U * 1024U);
+    SXML_TEST_EXPECT(state, reader.total_bytes_read < (size_t)16U * 1024U);
     sxml_bundle_info info = {0};
     SXML_TEST_EXPECT(state, sxml_bundle_get_info(inspected, &info) == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, info.is_compressed == 1U);
@@ -739,12 +735,12 @@ static void test_fail_fast_inspect_and_limits(sxml_test_state *state) {
 
     /* Enforce maximum_uncompressed_byte_count (zip-bomb guard). */
     sxml_bundle *limited = NULL;
-    SXML_TEST_EXPECT(
-        state,
-        sxml_bundle_open(&(sxml_bundle_open_request){.allocator = allocator,
-                                                     .bytes = tgz_bytes,
-                                                     .maximum_uncompressed_byte_count = 16U * 1024U},
-                         &limited) == SXML_STATUS_LIMIT_EXCEEDED);
+    SXML_TEST_EXPECT(state,
+                     sxml_bundle_open(&(sxml_bundle_open_request){.allocator = allocator,
+                                                                  .bytes = tgz_bytes,
+                                                                  .maximum_uncompressed_byte_count =
+                                                                      (size_t)16U * 1024U},
+                                      &limited) == SXML_STATUS_LIMIT_EXCEEDED);
     SXML_TEST_EXPECT(state, limited == NULL);
 
     /* Reject a tar archive whose first entry is NOT fast.xml. */
@@ -790,20 +786,20 @@ static void test_shebang_preamble_view_and_stream(sxml_test_state *state) {
          .content = SXML_BYTE_VIEW_FROM_LITERAL("hello from executable fast")},
     };
     const sxml_byte_view shebang = SXML_BYTE_VIEW_FROM_LITERAL("#!/usr/bin/env sxml\n");
-    for (size_t mode = 0; mode < 2U; mode += 1U) {
+    for (size_t compression_index = 0; compression_index < 2U; compression_index += 1U) {
         sxml_output_buffer *buffer = make_buffer(state, allocator);
         SXML_TEST_EXPECT(
             state, sxml_output_stream_write(sxml_output_buffer_as_output_stream(buffer), shebang) ==
                        SXML_STATUS_OK);
-        SXML_TEST_EXPECT(
-            state, sxml_bundle_write(&(sxml_bundle_write_request){
-                       .allocator = allocator,
-                       .output_stream = sxml_output_buffer_as_output_stream(buffer),
-                       .compression = mode == 0U ? SXML_BUNDLE_COMPRESSION_NONE
-                                                 : SXML_BUNDLE_COMPRESSION_GZIP,
-                       .name = SXML_BYTE_VIEW_FROM_LITERAL("exec-app"),
-                       .entries = entries,
-                       .entry_count = 1U}) == SXML_STATUS_OK);
+        SXML_TEST_EXPECT(state,
+                         sxml_bundle_write(&(sxml_bundle_write_request){
+                             .allocator = allocator,
+                             .output_stream = sxml_output_buffer_as_output_stream(buffer),
+                             .compression = compression_index == 0U ? SXML_BUNDLE_COMPRESSION_NONE
+                                                                    : SXML_BUNDLE_COMPRESSION_GZIP,
+                             .name = SXML_BYTE_VIEW_FROM_LITERAL("exec-app"),
+                             .entries = entries,
+                             .entry_count = 1U}) == SXML_STATUS_OK);
         const sxml_byte_view bytes = sxml_output_buffer_get_bytes(buffer);
 
         /* Borrowed view open (zero-copy when uncompressed) + inspect. */

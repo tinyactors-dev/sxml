@@ -253,6 +253,9 @@ typedef struct sxml_exi_signed {
 } sxml_exi_signed;
 
 static sxml_byte_view sxml_exi_magnitude(const sxml_exi_buffer *buffer, sxml_exi_signed number) {
+    if (buffer->bytes == NULL) {
+        return (sxml_byte_view){.bytes = NULL, .byte_count = 0};
+    }
     return (sxml_byte_view){.bytes = buffer->bytes + number.offset, .byte_count = number.digit_count};
 }
 

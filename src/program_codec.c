@@ -572,7 +572,7 @@ void sxml_program_encoder_release(sxml_program_encoder *encoder) {
     sxml_allocator_release(encoder->allocator, encoder->prefixes);
     sxml_allocator_release(encoder->allocator, encoder->names);
     sxml_allocator_release(encoder->allocator, encoder->custom_types);
-    sxml_allocator_release(encoder->allocator, encoder->native_functions);
+    sxml_allocator_release(encoder->allocator, (void *)encoder->native_functions);
     sxml_allocator_release(encoder->allocator, encoder->native_symbols);
     sxml_binary_writer_release(&encoder->body);
     memset(encoder, 0, sizeof(*encoder));
@@ -1093,7 +1093,6 @@ static sxml_status write_custom_type_entry(const sxml_program_encoder *encoder,
     switch (description.variety) {
     case SXML_TYPE_VARIETY_ANY_SIMPLE:
     case SXML_TYPE_VARIETY_ANY_ITEM:
-        break;
     case SXML_TYPE_VARIETY_ATOMIC:
         break;
     case SXML_TYPE_VARIETY_COMPLEX:
@@ -2349,24 +2348,24 @@ sxml_status sxml_program_decoder_start(sxml_program_decoder *decoder,
 /* ------------------------------------------------- XDM sequence codec */
 
 typedef enum program_sequence_tag {
-    PROGRAM_SEQUENCE_TAG_EMPTY = 0,
-    PROGRAM_SEQUENCE_TAG_SINGLE_ITEM = 1,
-    PROGRAM_SEQUENCE_TAG_INTEGER_RANGE = 2,
-    PROGRAM_SEQUENCE_TAG_DESCENDING_INTEGER_RANGE = 3,
-    PROGRAM_SEQUENCE_TAG_ITEM_LIST = 4,
+    SXML_PROGRAM_SEQUENCE_TAG_EMPTY = 0,
+    SXML_PROGRAM_SEQUENCE_TAG_SINGLE_ITEM = 1,
+    SXML_PROGRAM_SEQUENCE_TAG_INTEGER_RANGE = 2,
+    SXML_PROGRAM_SEQUENCE_TAG_DESCENDING_INTEGER_RANGE = 3,
+    SXML_PROGRAM_SEQUENCE_TAG_ITEM_LIST = 4,
 } program_sequence_tag;
 
 typedef enum program_item_tag {
-    PROGRAM_ITEM_TAG_ATOMIC = 0,
-    PROGRAM_ITEM_TAG_MAP = 1,
-    PROGRAM_ITEM_TAG_RECORD = 2,
-    PROGRAM_ITEM_TAG_ARRAY = 3,
-    PROGRAM_ITEM_TAG_NATIVE_FUNCTION = 4,
+    SXML_PROGRAM_ITEM_TAG_ATOMIC = 0,
+    SXML_PROGRAM_ITEM_TAG_MAP = 1,
+    SXML_PROGRAM_ITEM_TAG_RECORD = 2,
+    SXML_PROGRAM_ITEM_TAG_ARRAY = 3,
+    SXML_PROGRAM_ITEM_TAG_NATIVE_FUNCTION = 4,
 } program_item_tag;
 
 typedef enum xdm_encode_frame_kind {
-    XDM_ENCODE_FRAME_SEQUENCE,
-    XDM_ENCODE_FRAME_ITEM,
+    SXML_XDM_ENCODE_FRAME_SEQUENCE,
+    SXML_XDM_ENCODE_FRAME_ITEM,
 } xdm_encode_frame_kind;
 
 typedef struct xdm_encode_frame {
@@ -2420,7 +2419,7 @@ static sxml_status encode_atomic_item(sxml_program_encoder *encoder, sxml_item i
     status = sxml_program_encoder_intern_type(encoder, sxml_item_get_type_annotation(item),
                                               &type_id);
     if (status == SXML_STATUS_OK) {
-        status = sxml_binary_write_uint8(&encoder->body, (uint8_t)PROGRAM_ITEM_TAG_ATOMIC);
+        status = sxml_binary_write_uint8(&encoder->body, (uint8_t)SXML_PROGRAM_ITEM_TAG_ATOMIC);
     }
     if (status == SXML_STATUS_OK) {
         status = sxml_binary_write_varuint(&encoder->body, type_id);
@@ -2512,20 +2511,20 @@ static sxml_status encode_xdm_work(sxml_program_encoder *encoder, xdm_encode_sta
     while (status == SXML_STATUS_OK && stack->frame_count > 0) {
         stack->frame_count -= 1U;
         const xdm_encode_frame frame = stack->frames[stack->frame_count];
-        if (frame.kind == XDM_ENCODE_FRAME_SEQUENCE) {
+        if (frame.kind == SXML_XDM_ENCODE_FRAME_SEQUENCE) {
             const sxml_sequence_representation representation =
                 sxml_sequence_get_representation(frame.sequence);
             if (representation == SXML_SEQUENCE_REPRESENTATION_EMPTY) {
-                status = sxml_binary_write_uint8(&encoder->body, (uint8_t)PROGRAM_SEQUENCE_TAG_EMPTY);
+                status = sxml_binary_write_uint8(&encoder->body, (uint8_t)SXML_PROGRAM_SEQUENCE_TAG_EMPTY);
                 continue;
             }
             if (representation == SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM) {
                 status = sxml_binary_write_uint8(&encoder->body,
-                                                 (uint8_t)PROGRAM_SEQUENCE_TAG_SINGLE_ITEM);
+                                                 (uint8_t)SXML_PROGRAM_SEQUENCE_TAG_SINGLE_ITEM);
                 if (status == SXML_STATUS_OK) {
                     status = push_encode_frame(
                         encoder->allocator, stack,
-                        (xdm_encode_frame){.kind = XDM_ENCODE_FRAME_ITEM,
+                        (xdm_encode_frame){.kind = SXML_XDM_ENCODE_FRAME_ITEM,
                                            .item = frame.sequence.content});
                 }
                 continue;
@@ -2539,8 +2538,8 @@ static sxml_status encode_xdm_work(sxml_program_encoder *encoder, xdm_encode_sta
                 }
                 const uint8_t tag =
                     representation == SXML_SEQUENCE_REPRESENTATION_INTEGER_RANGE
-                        ? (uint8_t)PROGRAM_SEQUENCE_TAG_INTEGER_RANGE
-                        : (uint8_t)PROGRAM_SEQUENCE_TAG_DESCENDING_INTEGER_RANGE;
+                        ? (uint8_t)SXML_PROGRAM_SEQUENCE_TAG_INTEGER_RANGE
+                        : (uint8_t)SXML_PROGRAM_SEQUENCE_TAG_DESCENDING_INTEGER_RANGE;
                 status = sxml_binary_write_uint8(&encoder->body, tag);
                 if (status == SXML_STATUS_OK) {
                     status = sxml_binary_write_varsint(&encoder->body, range.first_integer);
@@ -2557,7 +2556,7 @@ static sxml_status encode_xdm_work(sxml_program_encoder *encoder, xdm_encode_sta
             }
             if (status == SXML_STATUS_OK) {
                 status =
-                    sxml_binary_write_uint8(&encoder->body, (uint8_t)PROGRAM_SEQUENCE_TAG_ITEM_LIST);
+                    sxml_binary_write_uint8(&encoder->body, (uint8_t)SXML_PROGRAM_SEQUENCE_TAG_ITEM_LIST);
             }
             if (status == SXML_STATUS_OK) {
                 status = sxml_binary_write_varuint(&encoder->body, item_count);
@@ -2573,7 +2572,7 @@ static sxml_status encode_xdm_work(sxml_program_encoder *encoder, xdm_encode_sta
                 if (status == SXML_STATUS_OK) {
                     status = push_encode_frame(
                         encoder->allocator, stack,
-                        (xdm_encode_frame){.kind = XDM_ENCODE_FRAME_ITEM, .item = item});
+                        (xdm_encode_frame){.kind = SXML_XDM_ENCODE_FRAME_ITEM, .item = item});
                 }
             }
             continue;
@@ -2597,7 +2596,7 @@ static sxml_status encode_xdm_work(sxml_program_encoder *encoder, xdm_encode_sta
                 }
                 if (status == SXML_STATUS_OK) {
                     status =
-                        sxml_binary_write_uint8(&encoder->body, (uint8_t)PROGRAM_ITEM_TAG_RECORD);
+                        sxml_binary_write_uint8(&encoder->body, (uint8_t)SXML_PROGRAM_ITEM_TAG_RECORD);
                 }
                 if (status == SXML_STATUS_OK) {
                     status = sxml_binary_write_varuint(&encoder->body, type_id);
@@ -2614,7 +2613,7 @@ static sxml_status encode_xdm_work(sxml_program_encoder *encoder, xdm_encode_sta
                     if (status == SXML_STATUS_OK) {
                         status = push_encode_frame(
                             encoder->allocator, stack,
-                            (xdm_encode_frame){.kind = XDM_ENCODE_FRAME_SEQUENCE,
+                            (xdm_encode_frame){.kind = SXML_XDM_ENCODE_FRAME_SEQUENCE,
                                                .sequence = field_value});
                     }
                 }
@@ -2622,7 +2621,7 @@ static sxml_status encode_xdm_work(sxml_program_encoder *encoder, xdm_encode_sta
                 size_t entry_count = 0;
                 status = sxml_map_get_size(item, &entry_count);
                 if (status == SXML_STATUS_OK) {
-                    status = sxml_binary_write_uint8(&encoder->body, (uint8_t)PROGRAM_ITEM_TAG_MAP);
+                    status = sxml_binary_write_uint8(&encoder->body, (uint8_t)SXML_PROGRAM_ITEM_TAG_MAP);
                 }
                 if (status == SXML_STATUS_OK) {
                     status = sxml_binary_write_varuint(&encoder->body, entry_count);
@@ -2638,13 +2637,13 @@ static sxml_status encode_xdm_work(sxml_program_encoder *encoder, xdm_encode_sta
                     if (status == SXML_STATUS_OK) {
                         status = push_encode_frame(
                             encoder->allocator, stack,
-                            (xdm_encode_frame){.kind = XDM_ENCODE_FRAME_SEQUENCE,
+                            (xdm_encode_frame){.kind = SXML_XDM_ENCODE_FRAME_SEQUENCE,
                                                .sequence = entry.value});
                     }
                     if (status == SXML_STATUS_OK) {
                         status = push_encode_frame(
                             encoder->allocator, stack,
-                            (xdm_encode_frame){.kind = XDM_ENCODE_FRAME_ITEM, .item = entry.key});
+                            (xdm_encode_frame){.kind = SXML_XDM_ENCODE_FRAME_ITEM, .item = entry.key});
                     }
                 }
             }
@@ -2654,7 +2653,7 @@ static sxml_status encode_xdm_work(sxml_program_encoder *encoder, xdm_encode_sta
             size_t member_count = 0;
             status = sxml_array_get_size(item, &member_count);
             if (status == SXML_STATUS_OK) {
-                status = sxml_binary_write_uint8(&encoder->body, (uint8_t)PROGRAM_ITEM_TAG_ARRAY);
+                status = sxml_binary_write_uint8(&encoder->body, (uint8_t)SXML_PROGRAM_ITEM_TAG_ARRAY);
             }
             if (status == SXML_STATUS_OK) {
                 status = sxml_binary_write_varuint(&encoder->body, member_count);
@@ -2667,7 +2666,7 @@ static sxml_status encode_xdm_work(sxml_program_encoder *encoder, xdm_encode_sta
                 if (status == SXML_STATUS_OK) {
                     status = push_encode_frame(
                         encoder->allocator, stack,
-                        (xdm_encode_frame){.kind = XDM_ENCODE_FRAME_SEQUENCE, .sequence = member});
+                        (xdm_encode_frame){.kind = SXML_XDM_ENCODE_FRAME_SEQUENCE, .sequence = member});
                 }
             }
             break;
@@ -2699,7 +2698,7 @@ static sxml_status encode_xdm_work(sxml_program_encoder *encoder, xdm_encode_sta
             }
             if (status == SXML_STATUS_OK) {
                 status = sxml_binary_write_uint8(&encoder->body,
-                                                 (uint8_t)PROGRAM_ITEM_TAG_NATIVE_FUNCTION);
+                                                 (uint8_t)SXML_PROGRAM_ITEM_TAG_NATIVE_FUNCTION);
             }
             if (status == SXML_STATUS_OK) {
                 status = sxml_binary_write_varuint(&encoder->body, name_id);
@@ -2725,7 +2724,7 @@ sxml_status sxml_program_encode_sequence(sxml_program_encoder *encoder, sxml_seq
     xdm_encode_stack stack = {.frames = NULL, .frame_count = 0, .frame_capacity = 0};
     sxml_status status = push_encode_frame(
         encoder->allocator, &stack,
-        (xdm_encode_frame){.kind = XDM_ENCODE_FRAME_SEQUENCE, .sequence = sequence});
+        (xdm_encode_frame){.kind = SXML_XDM_ENCODE_FRAME_SEQUENCE, .sequence = sequence});
     if (status == SXML_STATUS_OK) {
         status = encode_xdm_work(encoder, &stack);
     }
@@ -2737,7 +2736,7 @@ sxml_status sxml_program_encode_item(sxml_program_encoder *encoder, sxml_item it
     xdm_encode_stack stack = {.frames = NULL, .frame_count = 0, .frame_capacity = 0};
     sxml_status status =
         push_encode_frame(encoder->allocator, &stack,
-                          (xdm_encode_frame){.kind = XDM_ENCODE_FRAME_ITEM, .item = item});
+                          (xdm_encode_frame){.kind = SXML_XDM_ENCODE_FRAME_ITEM, .item = item});
     if (status == SXML_STATUS_OK) {
         status = encode_xdm_work(encoder, &stack);
     }
@@ -2748,11 +2747,11 @@ sxml_status sxml_program_encode_item(sxml_program_encoder *encoder, sxml_item it
 /* Iterative XDM decoder (zero C recursion, D71). */
 
 typedef enum xdm_decode_frame_kind {
-    XDM_DECODE_FRAME_SEQUENCE_SINGLE,
-    XDM_DECODE_FRAME_SEQUENCE_LIST,
-    XDM_DECODE_FRAME_MAP,
-    XDM_DECODE_FRAME_RECORD,
-    XDM_DECODE_FRAME_ARRAY,
+    SXML_XDM_DECODE_FRAME_SEQUENCE_SINGLE,
+    SXML_XDM_DECODE_FRAME_SEQUENCE_LIST,
+    SXML_XDM_DECODE_FRAME_MAP,
+    SXML_XDM_DECODE_FRAME_RECORD,
+    SXML_XDM_DECODE_FRAME_ARRAY,
 } xdm_decode_frame_kind;
 
 typedef struct xdm_decode_frame {
@@ -2962,8 +2961,8 @@ static sxml_status decode_atomic_item(sxml_program_decoder *decoder, sxml_item *
 }
 
 typedef enum xdm_decode_target {
-    XDM_DECODE_TARGET_SEQUENCE,
-    XDM_DECODE_TARGET_ITEM,
+    SXML_XDM_DECODE_TARGET_SEQUENCE,
+    SXML_XDM_DECODE_TARGET_ITEM,
 } xdm_decode_target;
 
 typedef struct xdm_decode_result {
@@ -2975,7 +2974,7 @@ typedef struct xdm_decode_result {
 static sxml_status decode_xdm_value(sxml_program_decoder *decoder, xdm_decode_target target,
                                     xdm_decode_result *result) {
     xdm_decode_stack stack = {.frames = NULL, .frame_count = 0, .frame_capacity = 0};
-    bool reading_sequence = target == XDM_DECODE_TARGET_SEQUENCE;
+    bool reading_sequence = target == SXML_XDM_DECODE_TARGET_SEQUENCE;
     bool has_value = false;
     bool value_is_sequence = false;
     sxml_sequence current_sequence = sxml_sequence_empty();
@@ -2990,24 +2989,24 @@ static sxml_status decode_xdm_value(sxml_program_decoder *decoder, xdm_decode_ta
                 if (status != SXML_STATUS_OK) {
                     break;
                 }
-                if (tag == (uint8_t)PROGRAM_SEQUENCE_TAG_EMPTY) {
+                if (tag == (uint8_t)SXML_PROGRAM_SEQUENCE_TAG_EMPTY) {
                     current_sequence = sxml_sequence_empty();
                     value_is_sequence = true;
                     has_value = true;
-                } else if (tag == (uint8_t)PROGRAM_SEQUENCE_TAG_SINGLE_ITEM) {
+                } else if (tag == (uint8_t)SXML_PROGRAM_SEQUENCE_TAG_SINGLE_ITEM) {
                     status = push_decode_frame(
                         decoder->allocator, &stack,
-                        (xdm_decode_frame){.kind = XDM_DECODE_FRAME_SEQUENCE_SINGLE});
+                        (xdm_decode_frame){.kind = SXML_XDM_DECODE_FRAME_SEQUENCE_SINGLE});
                     reading_sequence = false;
-                } else if (tag == (uint8_t)PROGRAM_SEQUENCE_TAG_INTEGER_RANGE ||
-                           tag == (uint8_t)PROGRAM_SEQUENCE_TAG_DESCENDING_INTEGER_RANGE) {
+                } else if (tag == (uint8_t)SXML_PROGRAM_SEQUENCE_TAG_INTEGER_RANGE ||
+                           tag == (uint8_t)SXML_PROGRAM_SEQUENCE_TAG_DESCENDING_INTEGER_RANGE) {
                     sxml_integer_range range = {.first_integer = 0, .last_integer = 0};
                     status = sxml_binary_read_varsint(&decoder->reader, &range.first_integer);
                     if (status == SXML_STATUS_OK) {
                         status = sxml_binary_read_varsint(&decoder->reader, &range.last_integer);
                     }
                     if (status == SXML_STATUS_OK) {
-                        status = tag == (uint8_t)PROGRAM_SEQUENCE_TAG_INTEGER_RANGE
+                        status = tag == (uint8_t)SXML_PROGRAM_SEQUENCE_TAG_INTEGER_RANGE
                                      ? sxml_sequence_make_integer_range(
                                            decoder->processor->item_heap, range, &current_sequence)
                                      : sxml_sequence_make_descending_integer_range(
@@ -3015,7 +3014,7 @@ static sxml_status decode_xdm_value(sxml_program_decoder *decoder, xdm_decode_ta
                     }
                     value_is_sequence = true;
                     has_value = true;
-                } else if (tag == (uint8_t)PROGRAM_SEQUENCE_TAG_ITEM_LIST) {
+                } else if (tag == (uint8_t)SXML_PROGRAM_SEQUENCE_TAG_ITEM_LIST) {
                     uint64_t count = 0;
                     status = sxml_binary_read_varuint(&decoder->reader, &count);
                     if (status == SXML_STATUS_OK && count > SXML_PROGRAM_MAX_TABLE_ENTRIES) {
@@ -3036,7 +3035,7 @@ static sxml_status decode_xdm_value(sxml_program_decoder *decoder, xdm_decode_ta
                         if (status == SXML_STATUS_OK) {
                             status = push_decode_frame(
                                 decoder->allocator, &stack,
-                                (xdm_decode_frame){.kind = XDM_DECODE_FRAME_SEQUENCE_LIST,
+                                (xdm_decode_frame){.kind = SXML_XDM_DECODE_FRAME_SEQUENCE_LIST,
                                                    .expected_count = (size_t)count,
                                                    .items = (sxml_item *)memory});
                             if (status != SXML_STATUS_OK) {
@@ -3054,11 +3053,11 @@ static sxml_status decode_xdm_value(sxml_program_decoder *decoder, xdm_decode_ta
                 if (status != SXML_STATUS_OK) {
                     break;
                 }
-                if (tag == (uint8_t)PROGRAM_ITEM_TAG_ATOMIC) {
+                if (tag == (uint8_t)SXML_PROGRAM_ITEM_TAG_ATOMIC) {
                     status = decode_atomic_item(decoder, &current_item);
                     value_is_sequence = false;
                     has_value = true;
-                } else if (tag == (uint8_t)PROGRAM_ITEM_TAG_NATIVE_FUNCTION) {
+                } else if (tag == (uint8_t)SXML_PROGRAM_ITEM_TAG_NATIVE_FUNCTION) {
                     uint32_t name_id = 0;
                     uint32_t signature_id = 0;
                     uint32_t symbol_id = 0;
@@ -3100,7 +3099,7 @@ static sxml_status decode_xdm_value(sxml_program_decoder *decoder, xdm_decode_ta
                     }
                     value_is_sequence = false;
                     has_value = true;
-                } else if (tag == (uint8_t)PROGRAM_ITEM_TAG_MAP) {
+                } else if (tag == (uint8_t)SXML_PROGRAM_ITEM_TAG_MAP) {
                     uint64_t entry_count = 0;
                     status = sxml_binary_read_varuint(&decoder->reader, &entry_count);
                     if (status == SXML_STATUS_OK && entry_count > SXML_PROGRAM_MAX_TABLE_ENTRIES) {
@@ -3125,7 +3124,7 @@ static sxml_status decode_xdm_value(sxml_program_decoder *decoder, xdm_decode_ta
                         if (status == SXML_STATUS_OK) {
                             status = push_decode_frame(
                                 decoder->allocator, &stack,
-                                (xdm_decode_frame){.kind = XDM_DECODE_FRAME_MAP,
+                                (xdm_decode_frame){.kind = SXML_XDM_DECODE_FRAME_MAP,
                                                    .expected_count = (size_t)entry_count,
                                                    .map_entries = (sxml_map_entry *)memory});
                             if (status != SXML_STATUS_OK) {
@@ -3134,7 +3133,7 @@ static sxml_status decode_xdm_value(sxml_program_decoder *decoder, xdm_decode_ta
                         }
                         reading_sequence = false;
                     }
-                } else if (tag == (uint8_t)PROGRAM_ITEM_TAG_RECORD) {
+                } else if (tag == (uint8_t)SXML_PROGRAM_ITEM_TAG_RECORD) {
                     uint32_t type_id = 0;
                     uint64_t field_count = 0;
                     sxml_type_identifier record_type = {.index = SXML_TYPE_NONE};
@@ -3168,7 +3167,7 @@ static sxml_status decode_xdm_value(sxml_program_decoder *decoder, xdm_decode_ta
                         if (status == SXML_STATUS_OK) {
                             status = push_decode_frame(
                                 decoder->allocator, &stack,
-                                (xdm_decode_frame){.kind = XDM_DECODE_FRAME_RECORD,
+                                (xdm_decode_frame){.kind = SXML_XDM_DECODE_FRAME_RECORD,
                                                    .expected_count = (size_t)field_count,
                                                    .record_type = record_type,
                                                    .sequences = (sxml_sequence *)memory});
@@ -3178,7 +3177,7 @@ static sxml_status decode_xdm_value(sxml_program_decoder *decoder, xdm_decode_ta
                         }
                         reading_sequence = true;
                     }
-                } else if (tag == (uint8_t)PROGRAM_ITEM_TAG_ARRAY) {
+                } else if (tag == (uint8_t)SXML_PROGRAM_ITEM_TAG_ARRAY) {
                     uint64_t member_count = 0;
                     status = sxml_binary_read_varuint(&decoder->reader, &member_count);
                     if (status == SXML_STATUS_OK && member_count > SXML_PROGRAM_MAX_TABLE_ENTRIES) {
@@ -3202,7 +3201,7 @@ static sxml_status decode_xdm_value(sxml_program_decoder *decoder, xdm_decode_ta
                         if (status == SXML_STATUS_OK) {
                             status = push_decode_frame(
                                 decoder->allocator, &stack,
-                                (xdm_decode_frame){.kind = XDM_DECODE_FRAME_ARRAY,
+                                (xdm_decode_frame){.kind = SXML_XDM_DECODE_FRAME_ARRAY,
                                                    .expected_count = (size_t)member_count,
                                                    .sequences = (sxml_sequence *)memory});
                             if (status != SXML_STATUS_OK) {
@@ -3229,12 +3228,12 @@ static sxml_status decode_xdm_value(sxml_program_decoder *decoder, xdm_decode_ta
 
         xdm_decode_frame *parent = &stack.frames[stack.frame_count - 1U];
         switch (parent->kind) {
-        case XDM_DECODE_FRAME_SEQUENCE_SINGLE:
+        case SXML_XDM_DECODE_FRAME_SEQUENCE_SINGLE:
             current_sequence = sxml_sequence_from_item(current_item);
             value_is_sequence = true;
             stack.frame_count -= 1U;
             break;
-        case XDM_DECODE_FRAME_SEQUENCE_LIST:
+        case SXML_XDM_DECODE_FRAME_SEQUENCE_LIST:
             parent->items[parent->filled_count] = current_item;
             parent->filled_count += 1U;
             if (parent->filled_count == parent->expected_count) {
@@ -3250,7 +3249,7 @@ static sxml_status decode_xdm_value(sxml_program_decoder *decoder, xdm_decode_ta
                 reading_sequence = false;
             }
             break;
-        case XDM_DECODE_FRAME_MAP:
+        case SXML_XDM_DECODE_FRAME_MAP:
             if (!parent->expects_map_value) {
                 parent->map_entries[parent->filled_count].key = current_item;
                 parent->expects_map_value = true;
@@ -3281,7 +3280,7 @@ static sxml_status decode_xdm_value(sxml_program_decoder *decoder, xdm_decode_ta
                 }
             }
             break;
-        case XDM_DECODE_FRAME_RECORD:
+        case SXML_XDM_DECODE_FRAME_RECORD:
             parent->sequences[parent->filled_count] = current_sequence;
             parent->filled_count += 1U;
             if (parent->filled_count == parent->expected_count) {
@@ -3303,7 +3302,7 @@ static sxml_status decode_xdm_value(sxml_program_decoder *decoder, xdm_decode_ta
                 reading_sequence = true;
             }
             break;
-        case XDM_DECODE_FRAME_ARRAY:
+        case SXML_XDM_DECODE_FRAME_ARRAY:
             parent->sequences[parent->filled_count] = current_sequence;
             parent->filled_count += 1U;
             if (parent->filled_count == parent->expected_count) {
@@ -3340,7 +3339,7 @@ static sxml_status decode_xdm_value(sxml_program_decoder *decoder, xdm_decode_ta
 sxml_status sxml_program_decode_sequence(sxml_program_decoder *decoder, sxml_sequence *sequence) {
     xdm_decode_result result;
     memset(&result, 0, sizeof(result));
-    const sxml_status status = decode_xdm_value(decoder, XDM_DECODE_TARGET_SEQUENCE, &result);
+    const sxml_status status = decode_xdm_value(decoder, SXML_XDM_DECODE_TARGET_SEQUENCE, &result);
     if (status == SXML_STATUS_OK) {
         *sequence = result.sequence;
     }
@@ -3350,7 +3349,7 @@ sxml_status sxml_program_decode_sequence(sxml_program_decoder *decoder, sxml_seq
 sxml_status sxml_program_decode_item(sxml_program_decoder *decoder, sxml_item *item) {
     xdm_decode_result result;
     memset(&result, 0, sizeof(result));
-    const sxml_status status = decode_xdm_value(decoder, XDM_DECODE_TARGET_ITEM, &result);
+    const sxml_status status = decode_xdm_value(decoder, SXML_XDM_DECODE_TARGET_ITEM, &result);
     if (status == SXML_STATUS_OK) {
         *item = result.item;
     }

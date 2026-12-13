@@ -579,8 +579,12 @@ typedef struct property_check {
     sxml_map_entry entry;
 } property_check;
 
-static sxml_status check_property(const property_check *check, bool *is_met) {
-    *is_met = false;
+typedef struct property_match {
+    bool is_met;
+} property_match;
+
+static sxml_status check_property(const property_check *check, property_match *match) {
+    match->is_met = false;
     sxml_atomic_datum key;
     memset(&key, 0, sizeof(key));
     sxml_status status = sxml_atomic_item_get_datum(check->entry.key, &key);
@@ -601,7 +605,7 @@ static sxml_status check_property(const property_check *check, bool *is_met) {
         return SXML_STATUS_OK;
     }
     if (sxml_byte_view_equals(parts.local_name, SXML_BYTE_VIEW_FROM_LITERAL("version"))) {
-        *is_met = true;
+        match->is_met = true;
         return SXML_STATUS_OK;
     }
     const sxml_system_property_view properties = sxml_system_properties();
@@ -636,7 +640,7 @@ static sxml_status check_property(const property_check *check, bool *is_met) {
         status = append_property_value(&actual_text, actual);
     }
     if (status == SXML_STATUS_OK) {
-        *is_met = sxml_byte_view_equals(sxml_function_library_text_view(&requested_text),
+        match->is_met = sxml_byte_view_equals(sxml_function_library_text_view(&requested_text),
                                         sxml_function_library_text_view(&actual_text));
     }
     sxml_function_library_text_release(&requested_text);
@@ -662,11 +666,11 @@ static sxml_status check_processor(const sxml_function_call *call, const transfo
          entry_index += 1) {
         property_check check = {.call = call, .entry = {.key = {.representation = 0}}};
         status = sxml_map_get_entry(map, entry_index, &check.entry);
-        bool is_met = false;
+        property_match match = {.is_met = false};
         if (status == SXML_STATUS_OK) {
-            status = check_property(&check, &is_met);
+            status = check_property(&check, &match);
         }
-        if (status == SXML_STATUS_OK && !is_met) {
+        if (status == SXML_STATUS_OK && !match.is_met) {
             status = sxml_function_library_report(call, &no_processor_error);
         }
     }

@@ -90,32 +90,43 @@ static inline uint64_t radix_value(const void *source, size_t index, const int64
                                    : keys[((const size_t *)source)[index]]);
 }
 
-static inline void radix_sort(void *values, void *scratch, size_t count, const int64_t *keys,
-                              int64_t minimum, int64_t maximum, bool descending) {
+/* Integers (keys NULL) or positions into keys, with as much scratch. */
+typedef struct radix_sort_span {
+    void *values;
+    void *scratch;
+    size_t count;
+    const int64_t *keys;
+} radix_sort_span;
+
+static inline void radix_sort(radix_sort_span span, sxml_sort_key_range range, sxml_sort_direction direction) {
+    const bool descending = direction == SXML_SORT_DESCENDING;
+    const size_t count = span.count;
+    const int64_t *keys = span.keys;
+    void *values = span.values;
     const uint64_t invert = descending ? UINT64_MAX : 0;
-    const uint64_t base = (uint64_t)(descending ? maximum : minimum) ^ invert;
-    uint64_t width = (uint64_t)maximum - (uint64_t)minimum;
+    const uint64_t base = (uint64_t)(descending ? range.maximum : range.minimum) ^ invert;
+    uint64_t width = (uint64_t)range.maximum - (uint64_t)range.minimum;
     void *source = values;
-    void *destination = scratch;
+    void *destination = span.scratch;
     for (unsigned shift = 0; width != 0; width >>= 8, shift += 8) {
         size_t positions[256] = {0};
-        for (size_t i = 0; i < count; ++i) {
-            const uint64_t key = (radix_value(source, i, keys) ^ invert) - base;
+        for (size_t entry_index = 0; entry_index < count; ++entry_index) {
+            const uint64_t key = (radix_value(source, entry_index, keys) ^ invert) - base;
             positions[(key >> shift) & UINT64_C(255)] += 1;
         }
         size_t start = 0;
-        for (size_t i = 0; i < 256; ++i) {
-            const size_t length = positions[i];
-            positions[i] = start;
+        for (size_t bucket = 0; bucket < 256; ++bucket) {
+            const size_t length = positions[bucket];
+            positions[bucket] = start;
             start += length;
         }
-        for (size_t i = 0; i < count; ++i) {
-            const uint64_t key = (radix_value(source, i, keys) ^ invert) - base;
+        for (size_t entry_index = 0; entry_index < count; ++entry_index) {
+            const uint64_t key = (radix_value(source, entry_index, keys) ^ invert) - base;
             const size_t position = positions[(key >> shift) & UINT64_C(255)]++;
             if (keys == NULL) {
-                ((int64_t *)destination)[position] = ((const int64_t *)source)[i];
+                ((int64_t *)destination)[position] = ((const int64_t *)source)[entry_index];
             } else {
-                ((size_t *)destination)[position] = ((const size_t *)source)[i];
+                ((size_t *)destination)[position] = ((const size_t *)source)[entry_index];
             }
         }
         void *previous = source;
@@ -128,13 +139,14 @@ static inline void radix_sort(void *values, void *scratch, size_t count, const i
     }
 }
 
-void sxml_sort_integer_radix(int64_t *values, int64_t *scratch, size_t count,
-                             int64_t minimum, int64_t maximum) {
-    radix_sort(values, scratch, count, NULL, minimum, maximum, false);
+void sxml_sort_integer_radix(sxml_integer_sort_span span, sxml_sort_key_range range) {
+    radix_sort((radix_sort_span){.values = span.values, .scratch = span.scratch, .count = span.count},
+               range, SXML_SORT_ASCENDING);
 }
 
-void sxml_sort_integer_indices(size_t *indices, size_t *scratch, size_t count,
-                               const int64_t *keys, int64_t minimum, int64_t maximum,
-                               bool descending) {
-    radix_sort(indices, scratch, count, keys, minimum, maximum, descending);
+void sxml_sort_integer_indices(const sxml_index_sort_span *span, sxml_sort_key_range range,
+                               sxml_sort_direction direction) {
+    radix_sort((radix_sort_span){.values = span->indices, .scratch = span->scratch, .count = span->count,
+                                 .keys = span->keys},
+               range, direction);
 }

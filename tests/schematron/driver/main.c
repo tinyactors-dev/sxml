@@ -93,7 +93,8 @@ static void text_append(text_buffer *buffer, sxml_byte_view text) {
         memcpy(bytes + buffer->byte_count, text.bytes, text.byte_count);
     }
     buffer->byte_count += text.byte_count;
-    bytes[buffer->byte_count] = '\0';
+    /* Growth keeps a byte past the text for its end. */
+    memset(bytes + buffer->byte_count, 0, 1);
 }
 
 static void text_append_c(text_buffer *buffer, const char *text) {
@@ -144,8 +145,10 @@ static bool read_file(const char *path, text_buffer *contents) {
     /* Small: WASI's default stack is 64 KB, and the wasm build runs this
        driver too. */
     char block[4096];
-    size_t count = 0;
-    while ((count = fread(block, 1, sizeof block, file)) > 0) {
+    /* A short block is the end of the file or an error. */
+    size_t count = sizeof block;
+    while (count == sizeof block) {
+        count = fread(block, 1, sizeof block, file);
         text_append(contents, (sxml_byte_view){.bytes = (const uint8_t *)block, .byte_count = count});
     }
     const bool has_failed = ferror(file) != 0;

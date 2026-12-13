@@ -376,10 +376,13 @@ SXML_NODISCARD sxml_status sxml_regex_matcher_find(
     sxml_regex_matcher *matcher, const sxml_regex_search_request *request,
     sxml_regex_search_result *result);
 
-/* Tests for a matching segment. Can use a bounded state-set search where
-   only existence matters. This leaves no current match or captures. */
-SXML_NODISCARD sxml_status sxml_regex_matcher_test(
-    sxml_regex_matcher *matcher, const sxml_regex_search_request *request, bool *is_found);
+/* Tests for a matching segment: result->is_found says whether there is
+   one, and result->matching_segment stays 0 and 0. Can use a bounded
+   state-set search where only existence matters. This leaves no current
+   match or captures. */
+SXML_NODISCARD sxml_status sxml_regex_matcher_test(sxml_regex_matcher *matcher,
+                                                   const sxml_regex_search_request *request,
+                                                   sxml_regex_search_result *result);
 
 /*
  * Writes to *result the next disjoint matching segment in the regex input

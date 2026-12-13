@@ -977,12 +977,12 @@ static void test_register_join_counts(sxml_test_state *state) {
          "return sum(for $p in $site/site/people/person "
          "return count($auctions[local:buyer(.) = local:id($p)]))", "error:XPTY0004"},
     };
-    for (size_t i = 0; i < SXML_TEST_COUNT(cases); ++i) {
+    for (size_t case_index = 0; case_index < SXML_TEST_COUNT(cases); ++case_index) {
         static fixture test_fixture;
         static query_outcome outcome;
         SXML_TEST_REQUIRE(state, fixture_create(0, &test_fixture) == SXML_STATUS_OK);
-        evaluate_query(&test_fixture, cases[i].query, &outcome);
-        SXML_TEST_EXPECT(state, strcmp(outcome.text, cases[i].expected) == 0);
+        evaluate_query(&test_fixture, cases[case_index].query, &outcome);
+        SXML_TEST_EXPECT(state, strcmp(outcome.text, cases[case_index].expected) == 0);
         SXML_TEST_EXPECT(state, fixture_released_everything(&test_fixture));
         fixture_destroy(&test_fixture);
     }
@@ -1000,8 +1000,8 @@ static void test_register_path_cursor(sxml_test_state *state) {
     SXML_TEST_REQUIRE(state, fixture_create(0, &test_fixture) == SXML_STATUS_OK);
     SXML_TEST_REQUIRE(state, compile_query(&test_fixture, query, &outcome) == SXML_STATUS_OK);
     bool deferred_axis = false;
-    for (uint32_t i = 1; i < outcome.unit->expression_count; ++i) {
-        const sxml_ir_expression *expression = &outcome.unit->expressions[i];
+    for (uint32_t expression_index = 1; expression_index < outcome.unit->expression_count; ++expression_index) {
+        const sxml_ir_expression *expression = &outcome.unit->expressions[expression_index];
         if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_LET && expression->let.is_deferred) {
             const sxml_ir_expression *producer =
                 sxml_ir_unit_get_expression(outcome.unit, expression->let.bound_expression);

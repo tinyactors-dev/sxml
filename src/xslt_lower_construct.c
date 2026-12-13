@@ -1045,10 +1045,12 @@ typedef enum mark_choice {
    parameter in the templates called (D188). sxml treats the cdata
    attribute alike (11.4.3: its effect is implementation-defined, and
    "likely" only when the text node is not used to construct a temporary
-   tree; D274), so a variable's tree keeps XDM's one text node. */
-static mark_choice mark_choice_of(const text_instruction_locals *locals, bool is_asked) {
+   tree; D274), so a variable's tree keeps XDM's one text node. The
+   choice for a mark the instruction asks for; one not asked for is
+   SXML_MARK_ABSENT. */
+static mark_choice mark_choice_of(const text_instruction_locals *locals) {
     const sxml_xslt_lowering *lowering = locals->head.lowering;
-    if (!is_asked || sxml_xslt_lowering_is_in_temporary_output_state(lowering, locals->head.node)) {
+    if (sxml_xslt_lowering_is_in_temporary_output_state(lowering, locals->head.node)) {
         return SXML_MARK_ABSENT;
     }
     sxml_ir_atom tunnel_parameters = {0};
@@ -1125,12 +1127,14 @@ static sxml_status finish_text_node(sxml_xpath_lowering_machine *machine,
     text_node_request plain_request = {.text = text,
                                        .mark =
                                            (uint32_t)SXML_IR_CONSTRUCTION_DISABLES_OUTPUT_ESCAPING,
-                                       .choice = mark_choice_of(locals, asks_unescaped(locals)),
+                                       .choice = asks_unescaped(locals) ? mark_choice_of(locals)
+                                                                        : SXML_MARK_ABSENT,
                                        .is_temporary = {0}};
     text_node_request cdata_request = {
         .text = text,
         .mark = (uint32_t)SXML_IR_CONSTRUCTION_CDATA_SECTION,
-        .choice = mark_choice_of(locals, locals->is_cdata_section || locals->has_computed_cdata),
+        .choice = locals->is_cdata_section || locals->has_computed_cdata ? mark_choice_of(locals)
+                                                                          : SXML_MARK_ABSENT,
         .is_temporary = {0}};
     sxml_status status = SXML_STATUS_OK;
     if (plain_request.choice == SXML_MARK_PRESENT_UNLESS_TEMPORARY ||

@@ -418,9 +418,9 @@ bool sxml_sequence_read_stored_count(sxml_sequence sequence, uint64_t *count) {
         sxml_concatenation_cell_from_cell(sxml_item_get_cell(sequence.content));
     const size_t resolved = stored->resolved_part_count;
     uint64_t total = resolved == 0 ? 0 : stored->parts[resolved - 1].part_end;
-    for (size_t i = resolved; i < stored->part_count; ++i) {
+    for (size_t index = resolved; index < stored->part_count; ++index) {
         uint64_t length;
-        if (!sxml_sequence_read_direct_count(stored->parts[i].sequence, &length) ||
+        if (!sxml_sequence_read_direct_count(stored->parts[index].sequence, &length) ||
             length > UINT64_MAX - total) {
             return false;
         }
@@ -1042,8 +1042,8 @@ static sxml_status make_concatenation_slice(sxml_item_heap *heap, const sxml_ite
         status = sxml_sequence_concatenate(heap,
             (sxml_sequence_view){.sequences = parts, .sequence_count = part_count}, sequence);
     }
-    for (size_t i = 0; i < prepared; ++i) {
-        sxml_sequence_release(parts[i]);
+    for (size_t index = 0; index < prepared; ++index) {
+        sxml_sequence_release(parts[index]);
     }
     if (parts != inline_parts) {
         sxml_allocator_release(allocator, parts);

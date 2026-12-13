@@ -1,4 +1,5 @@
-#define _POSIX_C_SOURCE 200809L
+/* POSIX fixes the name of its feature-test macro. */
+#define _POSIX_C_SOURCE 200809L /* NOLINT(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp,readability-identifier-naming) */
 #include "bench.h"
 #include "native.h"
 #include "sxml/xquery.h"
@@ -8,31 +9,57 @@
 
 static void check(sxml_status status, sxml_error_record error) {
     if (status != SXML_STATUS_OK) {
-        fprintf(stderr, "SXML error %u: %.*s\n", status, (int)error.diagnostic.description.byte_count,
+        (void)fprintf(stderr, "SXML error %u: %.*s\n", status, (int)error.diagnostic.description.byte_count,
                 error.diagnostic.description.bytes ? (const char *)error.diagnostic.description.bytes : "");
         exit(EXIT_FAILURE);
     }
 }
 
+/* The bytes of the file at path, from the default allocator; release
+   them with release_file. */
 static sxml_byte_view read_file(const char *path) {
     FILE *source = fopen(path, "rb");
     if (!source || fseek(source, 0, SEEK_END)) fail(path);
     const long length = ftell(source);
     if (length <= 0 || fseek(source, 0, SEEK_SET)) fail(path);
-    uint8_t *bytes = malloc((size_t)length);
-    if (!bytes || fread(bytes, 1, (size_t)length, source) != (size_t)length) fail(path);
-    fclose(source);
-    return (sxml_byte_view){bytes, (size_t)length};
+    void *memory = NULL;
+    if (sxml_allocator_allocate(sxml_default_allocator(),
+                                (sxml_allocation_request){.byte_count = (size_t)length, .alignment = 1},
+                                &memory) != SXML_STATUS_OK ||
+        fread(memory, 1, (size_t)length, source) != (size_t)length) {
+        fail(path);
+    }
+    (void)fclose(source);
+    return (sxml_byte_view){memory, (size_t)length};
+}
+
+static void release_file(sxml_byte_view contents) {
+    sxml_allocator_release(sxml_default_allocator(), (void *)contents.bytes);
 }
 
 static sxml_byte_view view(const char *text) {
     return (sxml_byte_view){(const uint8_t *)text, strlen(text)};
 }
 
-static void run(sxml_processor *processor, sxml_item document, const char *directory,
-                const char *source_directory, const char *name, int warmup, int count) {
+/* What every query of a run shares: the processor and document, where the
+   results go and the queries come from, and the warm-up and measured runs. */
+typedef struct query_runs {
+    sxml_processor *processor;
+    sxml_item document;
+    const char *directory;
+    const char *source_directory;
+    int warmup;
+    int count;
+} query_runs;
+
+static void run(const query_runs *runs, const char *name) {
+    sxml_processor *processor = runs->processor;
+    const sxml_item document = runs->document;
+    const char *directory = runs->directory;
+    const int warmup = runs->warmup;
+    const int count = runs->count;
     char path[4096];
-    snprintf(path, sizeof path, "%s/%s.xq", source_directory, name);
+    (void)snprintf(path, sizeof path, "%s/%s.xq", runs->source_directory, name);
     const sxml_byte_view source = read_file(path);
     sxml_error_record error = {0};
     sxml_xquery_query *query = NULL;
@@ -41,9 +68,9 @@ static void run(sxml_processor *processor, sxml_item document, const char *direc
         &(sxml_xquery_query_configuration){.processor = processor, .expression_text = source,
                                          .source_name = view(name), .error_record = &error}, &query);
     check(status, error);
-    sample(name, "prepare", 0, now_ns() - prepare_begin);
-    free((void *)source.bytes);
-    snprintf(path, sizeof path, "%s/%s.sxml.txt", directory, name);
+    sample((bench_sample){.name = name, .phase = "prepare", .run = 0, .elapsed_nanoseconds = now_ns() - prepare_begin});
+    release_file(source);
+    (void)snprintf(path, sizeof path, "%s/%s.sxml.txt", directory, name);
     FILE *output = fopen(path, "w");
     if (!output) fail(path);
     FILE *ids = NULL;
@@ -52,7 +79,7 @@ static void run(sxml_processor *processor, sxml_item document, const char *direc
         .dynamic_context = {.has_context_value = true, .context_value = sxml_sequence_from_item(document)},
         .error_record = &error};
     if (strcmp(name, "lookup") == 0) {
-        snprintf(path, sizeof path, "%s/ids.txt", directory);
+        (void)snprintf(path, sizeof path, "%s/ids.txt", directory);
         ids = fopen(path, "r");
         if (!ids) fail(path);
         status = sxml_name_pool_intern_name(sxml_processor_get_name_pool(processor),
@@ -60,14 +87,14 @@ static void run(sxml_processor *processor, sxml_item document, const char *direc
         check(status, error);
         request.dynamic_context.variable_bindings = (sxml_variable_binding_view){&binding, 1};
     }
-    for (int i = -warmup; i < count; ++i) {
-        char id[32];
-        if (ids && fscanf(ids, "%31s", id) != 1) fail("Missing test ID");
+    for (int repeat = -warmup; repeat < count; ++repeat) {
+        char node_id[32];
+        if (ids && fscanf(ids, "%31s", node_id) != 1) fail("Missing test ID");
         const uint64_t start = now_ns();
         sxml_item parameter = {0};
         if (ids) {
             sxml_string text;
-            status = sxml_string_from_utf8(view(id), &text);
+            status = sxml_string_from_utf8(view(node_id), &text);
             check(status, error);
             status = sxml_atomic_item_make(sxml_processor_get_item_heap(processor),
                 &(sxml_atomic_item_request){.type = {SXML_TYPE_XS_STRING}, .datum = {
@@ -93,11 +120,11 @@ static void run(sxml_processor *processor, sxml_item document, const char *direc
         sxml_sequence_release(result);
         if (ids) sxml_item_release(parameter);
         const uint64_t elapsed = now_ns() - start;
-        if (i >= 0) fprintf(output, "%s\n", saved);
-        sample(name, i < 0 ? "warmup" : "hot", i, elapsed);
+        if (repeat >= 0) (void)fprintf(output, "%s\n", saved);
+        sample((bench_sample){.name = name, .phase = repeat < 0 ? "warmup" : "hot", .run = repeat, .elapsed_nanoseconds = elapsed});
     }
-    if (ids) fclose(ids);
-    fclose(output);
+    if (ids) (void)fclose(ids);
+    (void)fclose(output);
     sxml_xquery_query_destroy(query);
 }
 
@@ -112,7 +139,7 @@ static sxml_item parse_validated(sxml_processor *processor, sxml_byte_view input
         .processor = processor, .schema_documents = {.schema_documents = &source, .schema_document_count = 1},
         .error_record = &error}, &schema);
     check(status, error);
-    free((void *)schema_text.bytes);
+    release_file(schema_text);
     sxml_arena_tree *arena = NULL;
     status = sxml_arena_tree_create(allocator, &(sxml_arena_tree_configuration){
         .allocator = allocator, .item_heap = sxml_processor_get_item_heap(processor),
@@ -179,20 +206,26 @@ int main(int argc, char **argv) {
                                   }, &document),
         (sxml_error_record){0});
     }
-    free((void *)bytes.bytes);
-    sample("setup", "import", 0, now_ns() - begin);
+    release_file(bytes);
+    sample((bench_sample){.name = "setup", .phase = "import", .run = 0, .elapsed_nanoseconds = now_ns() - begin});
     sample_memory("import");
     const char *const queries[] = {"inventory", "highway-classes", "resolve-way-nodes", "id-scan", "lookup"};
     const char *only = getenv("SXML_BENCH_QUERY");
-    for (size_t i = 0; i < sizeof queries / sizeof queries[0]; ++i) {
-        if (only == NULL || strcmp(queries[i], only) == 0) {
-            run(processor, document, argv[2], argv[3], queries[i], atoi(argv[4]), atoi(argv[5]));
+    const query_runs runs = {.processor = processor,
+                             .document = document,
+                             .directory = argv[2],
+                             .source_directory = argv[3],
+                             .warmup = count_argument(argv[4]),
+                             .count = count_argument(argv[5])};
+    for (size_t query_index = 0; query_index < sizeof queries / sizeof queries[0]; ++query_index) {
+        if (only == NULL || strcmp(queries[query_index], only) == 0) {
+            run(&runs, queries[query_index]);
         }
     }
     sxml_item_release(document);
     sxml_processor_destroy(processor);
     if (store.allocations != NULL) fail("Mapped allocations leaked");
-    if (scratch != NULL) fprintf(stderr, "Peak mapped bytes: %zu\n", store.peak_byte_count);
+    if (scratch != NULL) (void)fprintf(stderr, "Peak mapped bytes: %zu\n", store.peak_byte_count);
     sample_memory("exit");
     return 0;
 }
