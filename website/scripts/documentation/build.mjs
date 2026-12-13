@@ -359,6 +359,9 @@ function buildBindingReference({ id, label, codeLanguage, guideUrl, intro, entry
     entry.source = source(entry)
   }
   const byName = new Map(entries.map(entry => [entry.name, entry]))
+  // A member of a type the reference does not document (a Kotlin extension
+  // function on OutputStream) is an entry of its own.
+  const isTopLevel = entry => !entry.owner || !byName.has(entry.owner)
   const localRef = name => markdownLink(code(name), byName.get(name).url)
   const groups = new Map([
     ['types', 'Options, results, and errors'],
@@ -386,7 +389,7 @@ function buildBindingReference({ id, label, codeLanguage, guideUrl, intro, entry
     ).trim()
   }
   for (const [groupId, title] of groups) {
-    const topEntries = entries.filter(entry => entry.module === groupId && !entry.owner)
+    const topEntries = entries.filter(entry => entry.module === groupId && isTopLevel(entry))
     if (!topEntries.length) continue
     sidebar.push({ text: title, link: '/reference/' + id + '/' + groupId })
     write('reference/' + id + '/' + groupId + '.md', body(
@@ -415,7 +418,7 @@ const { entries: swift, sidebar: swiftSidebar } = buildBindingReference({
   label: 'Swift API',
   codeLanguage: 'swift',
   guideUrl: '/guide/swift',
-  intro: 'The Sxml Swift 6 module wraps the native C host shim with ARC memory management, Swift 6 non-Sendable isolation, typed errors, and prebuilt archives for macOS, iOS, and Linux.',
+  intro: 'The Sxml Swift 6 module calls the sxml C API directly, with ARC memory management, Swift 6 non-Sendable isolation, typed errors, and prebuilt archives for macOS, iOS, and Linux.',
   entrySnippet: 'import Sxml\n\nlet processor = try Processor()\nlet doc = try processor.parse("<jobs><job name=\'build\'/></jobs>")\nlet result = try processor.evaluate("/jobs/job/@name ! string()", context: doc)',
   rawSymbols: readSwift(root, process.argv[3]),
   primaryKinds: ['class'],
@@ -426,7 +429,7 @@ const { entries: kotlin, sidebar: kotlinSidebar } = buildBindingReference({
   label: 'Kotlin API',
   codeLanguage: 'kotlin',
   guideUrl: '/guide/kotlin',
-  intro: 'The dev.tinyactors.sxml package wraps the native C host shim via JNI with AutoCloseable handles, content-hashed native loading, and self-contained JVM JAR and Android AAR archives.',
+  intro: 'The dev.tinyactors.sxml package calls the sxml C API through JNI, with AutoCloseable handles, content-hashed native loading, and self-contained JVM JAR and Android AAR archives.',
   entrySnippet: 'import dev.tinyactors.sxml.Processor\n\nProcessor().use { processor ->\n    val doc = processor.parse("<jobs><job name=\'build\'/></jobs>")\n    val result = processor.evaluate("/jobs/job/@name ! string()", context = doc)\n}',
   rawSymbols: readKotlin(root),
   primaryKinds: ['class', 'object'],
