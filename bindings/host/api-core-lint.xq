@@ -23,7 +23,7 @@ declare variable $types := (
 );
 
 declare function local:base($type as xs:string) as xs:string {
-  normalize-space(replace(replace($type, '\bconst\b', ''), '\*', ''))
+  normalize-space(replace(replace(replace($type, '\bconst\b', ''), '\bstruct ', ''), '\*', ''))
 };
 
 declare function local:names($what as xs:string, $spec as xs:string*, $header as xs:string*) as xs:string* {
@@ -124,6 +124,7 @@ return if (empty($differences)) then
   count($core/(* except function)) || ' types, ' || count($core/*[empty(@seeded)]) || ' reviewed)&#10;'
 else error(QName('', 'API'), 'api.xml <core> differs from include/sxml/:&#10;  ' ||
   string-join($differences, '&#10;  '))
+
 
 
 
