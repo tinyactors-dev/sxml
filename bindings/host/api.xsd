@@ -508,18 +508,8 @@
           <xs:complexType>
             <xs:sequence>
               <xs:element ref="omit" minOccurs="0"/>
-              <xs:element name="param" minOccurs="0" maxOccurs="unbounded">
-                <xs:complexType>
-                  <xs:attribute name="name" type="c-name" use="required"/>
-                  <xs:attribute name="c-type" type="xs:string" use="required"/>
-                  <xs:attributeGroup ref="crossing"/>
-                </xs:complexType>
-              </xs:element>
-              <xs:element name="result" minOccurs="0">
-                <xs:complexType>
-                  <xs:attributeGroup ref="crossing"/>
-                </xs:complexType>
-              </xs:element>
+              <xs:element name="param" type="core-param" minOccurs="0" maxOccurs="unbounded"/>
+              <xs:element name="result" type="core-result" minOccurs="0"/>
             </xs:sequence>
             <xs:attribute name="name" type="c-name" use="required"/>
             <xs:attribute name="header" type="xs:token" use="required"/>
@@ -542,16 +532,21 @@
   </xs:element><xs:complexType name="core-struct">
     <xs:sequence>
       <xs:element ref="omit" minOccurs="0"/>
-      <xs:element name="field" minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="field" minOccurs="0" maxOccurs="unbounded"><xs:annotation>
+      <xs:documentation>A field. A callback field lists the parameters core passes and the result the binding returns: in is what core lends the binding for the call, out is core's storage the binding fills, state is the binding's own pointer handed back.</xs:documentation>
+    </xs:annotation>
         <xs:complexType>
-          <xs:attribute name="name" type="c-name" use="required"/>
+          <xs:sequence>
+      <xs:element name="param" type="core-param" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="result" type="core-result" minOccurs="0"/>
+    </xs:sequence><xs:attribute name="name" type="c-name" use="required"/>
           <xs:attribute name="c-type" type="xs:string" use="required"/>
           <xs:attributeGroup ref="crossing"/>
         </xs:complexType>
       </xs:element>
     </xs:sequence>
     <xs:attributeGroup ref="core-declaration"/>
-  <xs:assert test="every $p in field/@present-if satisfies field[@name = $p]/@c-type = '_Bool'"/></xs:complexType><xs:attributeGroup name="core-declaration">
+  <xs:assert test="every $p in field/@present-if satisfies field[@name = $p]/@c-type = '_Bool'"/><xs:assert test="every $f in field[param or result] satisfies $f/@crossing = 'callback'"/></xs:complexType><xs:attributeGroup name="core-declaration">
     <xs:attribute name="type" type="c-name" use="required"/>
     <xs:attribute name="header" use="required">
       <xs:annotation>
@@ -617,4 +612,10 @@
         <xs:enumeration value="swift"/>
         <xs:enumeration value="kotlin"/>
       </xs:restriction>
-    </xs:simpleType></xs:schema>
+    </xs:simpleType><xs:complexType name="core-param">
+      <xs:attribute name="name" type="c-name" use="required"/>
+      <xs:attribute name="c-type" type="xs:string" use="required"/>
+      <xs:attributeGroup ref="crossing"/>
+    </xs:complexType><xs:complexType name="core-result">
+      <xs:attributeGroup ref="crossing"/>
+    </xs:complexType></xs:schema>

@@ -12,6 +12,7 @@
 //   constants  sorted [{ name, value }]
 
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 
 const FORMAT = 'c-api/1';
@@ -149,6 +150,83 @@ walk(root, node => {
   if (node.id) nodesById.set(node.id, node);
 });
 
+// The file each node starts in. Clang prints a location's file only when it
+// differs from the location printed before it, in the order of the dump.
+const fileOfNode = new Map();
+{
+  let file = null;
+  const see = point => {
+    for (const p of [point, point?.spellingLoc, point?.expansionLoc]) {
+      if (p?.file) file = resolve(p.file);
+    }
+  };
+  walk(root, node => {
+    see(node.loc);
+    see(node.range?.begin);
+    if (node.id) fileOfNode.set(node.id, file);
+    see(node.range?.end);
+  });
+}
+const sources = new Map();
+function sourceText(file) {
+  if (!sources.has(file)) sources.set(file, readFileSync(file, 'utf8'));
+  return sources.get(file);
+}
+
+// Splits a parameter list at the commas outside parentheses.
+function splitParameters(list) {
+  const parts = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < list.length; i += 1) {
+    if (list[i] === '(') depth += 1;
+    else if (list[i] === ')') depth -= 1;
+    else if (list[i] === ',' && depth === 0) {
+      parts.push(list.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  parts.push(list.slice(start).trim());
+  return parts.filter(part => part !== '' && part !== 'void');
+}
+
+// A function-pointer field's signature: its return type and parameter types
+// as clang reads them, each parameter named as the header names it.
+function callbackSignature(field) {
+  const type = portableType(field.type?.qualType ?? '');
+  const match = /^(.*?)\s*\(\*\)\((.*)\)$/s.exec(type);
+  if (!match) return null;
+  const types = splitParameters(match[2]);
+  const file = fileOfNode.get(field.id);
+  const begin = field.range?.begin?.offset;
+  const end = field.range?.end?.offset;
+  let names = types.map(() => '');
+  if (file && begin !== undefined && end !== undefined) {
+    const text = sourceText(file).slice(begin, end + 1);
+    const list = /\(\s*\*\s*\w+\s*\)\s*\(([\s\S]*)\)\s*$/.exec(text);
+    if (list) {
+      const declared = splitParameters(list[1]);
+      if (declared.length === types.length) {
+        names = declared.map(part => {
+          const name = /([A-Za-z_]\w*)\s*$/.exec(part)?.[1] ?? '';
+          const rest = part.slice(0, part.length - name.length).trim();
+          return rest === '' || rest === 'const' ? '' : name;
+        });
+      }
+    }
+  }
+  return {
+    returns: match[1],
+    params: types.map((paramType, index) => ({ name: names[index], type: paramType })),
+  };
+}
+
+function describeField(field) {
+  const entry = { name: field.name ?? '', type: portableType(field.type?.qualType ?? '') };
+  const signature = callbackSignature(field);
+  return signature ? { ...entry, ...signature } : entry;
+}
+
 // Track current file across top-level declarations (Clang omits loc.file when unchanged).
 const lowerPrefix = prefix.toLowerCase();
 const upperPrefix = prefix.toUpperCase();
@@ -211,10 +289,7 @@ for (const node of headerDecls) {
   if (record && record.kind === 'RecordDecl') {
     const fields = (record.inner ?? [])
       .filter(child => child.kind === 'FieldDecl')
-      .map(field => ({
-        name: field.name ?? '',
-        type: portableType(field.type?.qualType ?? ''),
-      }));
+      .map(describeField);
     entry = {
       name: node.name,
       kind: record.completeDefinition ? record.tagUsed : 'opaque',
@@ -240,7 +315,7 @@ for (const node of headerDecls) {
   if (node.kind !== 'RecordDecl' || !node.completeDefinition || typesMap.has(node.name) || !typedefNames.has(node.name)) continue;
   const fields = (node.inner ?? [])
     .filter(child => child.kind === 'FieldDecl')
-    .map(field => ({ name: field.name ?? '', type: portableType(field.type?.qualType ?? '') }));
+    .map(describeField);
   typesMap.set(node.name, { name: node.name, kind: node.tagUsed, fields });
 }
 const types = [...typesMap.values()].sort((a, b) => (a.name < b.name ? -1 : 1));

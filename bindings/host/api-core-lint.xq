@@ -57,9 +57,9 @@ declare function local:crossing($what as xs:string, $c-type as xs:string, $node 
       $what || ': a counted value crosses as counted, not ' || $crossing
     else if ($crossing = 'struct' and not($base = $core/(struct, interface-operations)/@type)) then
       $what || ': crossing struct needs a struct type, not ' || $c-type
-    else if (empty($node/../@seeded) and $crossing = ('counted', 'handle', 'out') and empty($node/@ownership)) then
+    else if (empty($node/ancestor::*/@seeded) and $crossing = ('counted', 'handle', 'out') and empty($node/@ownership)) then
       $what || ': reviewed, but its crossing ' || $crossing || ' states no ownership'
-    else if (empty($node/../@seeded) and $crossing = ('in', 'view') and empty($node/(@lifetime, @until, @kept-by))) then
+    else if (empty($node/ancestor::*/@seeded) and $crossing = ('in', 'view') and empty($node/(@lifetime, @until, @kept-by))) then
       $what || ': reviewed, but its crossing ' || $crossing || ' states no lifetime, until or kept-by'
     else ()
   )
@@ -100,7 +100,20 @@ let $differences := (
       local:compare($t?name || ' fields', $spec/field ! (@name || ': ' || @c-type),
         $t?fields?* ! (?name || ': ' || ?type)),
       for $field in $spec/field
-      return local:crossing($t?name || '.' || $field/@name, $field/@c-type, $field)
+      let $what := $t?name || '.' || $field/@name
+      let $signature := $t?fields?*[?name = $field/@name]
+      return (
+        local:crossing($what, $field/@c-type, $field),
+        (: A callback states its parameters and result as a function does. :)
+        if ($field/@crossing = 'callback') then (
+          local:compare($what || ' parameters', $field/param ! (@name || ': ' || @c-type),
+            $signature?params?* ! (?name || ': ' || ?type)),
+          if (exists($field/result) ne (string($signature?returns) ne 'void')) then
+            $what || ': a <result> is needed exactly when it returns a value' else (),
+          for $p in $field/param return local:crossing($what || '(' || $p/@name || ')', $p/@c-type, $p),
+          for $r in $field/result return local:crossing($what || ' result', string($signature?returns), $r)
+        ) else ()
+      )
     ) else ()
   )
 )
@@ -109,4 +122,5 @@ return if (empty($differences)) then
   count($core/(* except function)) || ' types, ' || count($core/*[empty(@seeded)]) || ' reviewed)&#10;'
 else error(QName('', 'API'), 'api.xml <core> differs from include/sxml/:&#10;  ' ||
   string-join($differences, '&#10;  '))
+
 
