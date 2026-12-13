@@ -657,15 +657,20 @@ typedef struct sxml_file_system_operations {
     sxml_status (*remove)(void *state, sxml_byte_view path);
     sxml_status (*move)(void *state, const sxml_file_move_request *request);
     /* Creates the file or directory and writes its absolute path to
-       *created_path. */
+       *created_path, which must stay valid until the next call to this
+       file system; sxml copies it before then. */
     sxml_status (*create_temporary)(void *state, const sxml_file_temporary_request *request,
                                     sxml_byte_view *created_path);
-    /* Writes the absolute path of a directory to *path. */
+    /* Writes the absolute path of a directory to *path, which must stay
+       valid while the processor uses this file system: sxml may read it
+       after other calls to the file system, such as resolving a relative
+       TEMPORARY directory against the CURRENT one. */
     sxml_status (*get_directory)(void *state, sxml_file_directory_kind directory_kind,
                                  sxml_byte_view *path);
     /* Writes the canonical absolute path of an existing path to
        *canonical_path: no ".", "..", or symbolic links
-       (file:path-to-native). */
+       (file:path-to-native). It must stay valid until the next call to
+       this file system; sxml copies it before then. */
     sxml_status (*canonicalize)(void *state, sxml_byte_view path,
                                 sxml_byte_view *canonical_path);
 } sxml_file_system_operations;
