@@ -14,7 +14,7 @@
     <xs:restriction base="xs:token">
       <xs:enumeration value="for-call"/>
       <xs:enumeration value="until-next-processor-call"/>
-      <xs:enumeration value="for-owner-life"/>
+      <xs:enumeration value="for-owner-life"/><xs:enumeration value="static"/>
       <xs:enumeration value="owned"/>
     </xs:restriction>
   </xs:simpleType>
@@ -63,7 +63,7 @@
       <xs:assert test="count(scenarios/scenario/@id) = count(distinct-values(scenarios/scenario/@id))"/>
       <xs:assert test="every $c in .//h:code[matches(., '^sxml_host_\w+$')] satisfies $c = (types/*/@name, operations/operation/@name)"/>
       <xs:assert test="every $s in operations/operation/details/status/@code satisfies $s = types/enum[@name = 'sxml_status']/constant/@name"/>
-    <xs:assert test="every $o in core/*/@object satisfies $o = objects/object/@name"/><xs:assert test="every $r in core/(handle, counted)/(@release, @retain) satisfies $r = core/function/@name"/><xs:assert test="every $u in core//@until ! tokenize(string(.)) satisfies $u = core/function/@name"/><xs:assert test="every $k in core//@kept-by satisfies $k = (core/function/@name, core/handle/@type)"/><xs:assert test="every $r in core/function/@receiver satisfies $r = core/(handle, counted)/@type"/><xs:assert test="count(core/function/@name) = count(distinct-values(core/function/@name))"/><xs:assert test="count(core/*[not(self::function)]/@type) = count(distinct-values(core/*[not(self::function)]/@type))"/></xs:complexType>
+    <xs:assert test="every $o in core/*/@object satisfies $o = objects/object/@name"/><xs:assert test="every $r in core/(handle, counted)/(@release, @retain) satisfies $r = core/function/@name"/><xs:assert test="every $u in core//@until ! tokenize(string(.)) satisfies ($u = core/function/@name or $u = core/*/field[@crossing = 'callback']/(../@type || '.' || @name))"/><xs:assert test="every $k in core//@kept-by satisfies $k = (core/function/@name, core/handle/@type)"/><xs:assert test="every $r in core/function/@receiver satisfies $r = core/(handle, counted)/@type"/><xs:assert test="count(core/function/@name) = count(distinct-values(core/function/@name))"/><xs:assert test="count(core/*[not(self::function)]/@type) = count(distinct-values(core/*[not(self::function)]/@type))"/></xs:complexType>
   </xs:element>
   <xs:element name="headers">
     <xs:complexType>
@@ -563,10 +563,16 @@
     <xs:attribute name="lifetime" type="lifetime"/>
     <xs:attribute name="until">
       <xs:annotation>
-        <xs:documentation>The functions whose call ends a view.</xs:documentation>
+        <xs:documentation>The calls that end a view: core functions by name, or a callback the binding implements as type.field.</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
-        <xs:list itemType="c-name"/>
+        <xs:list>
+          <xs:simpleType>
+            <xs:restriction base="xs:token">
+              <xs:pattern value="[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?"/>
+            </xs:restriction>
+          </xs:simpleType>
+        </xs:list>
       </xs:simpleType>
     </xs:attribute>
     <xs:attribute name="kept-by" type="c-name">
