@@ -3,7 +3,7 @@ import { basename, dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { load } from '@tinyactors/sxml'
 import { readC } from './c-api.mjs'
-import { renderConceptsPage, renderHostSourcePages } from './concepts.mjs'
+import { renderConceptsPage, renderSpecPage } from './concepts.mjs'
 import { readJavaScript } from './js-api.mjs'
 import { readKotlin } from './kotlin-api.mjs'
 import { readSwift, sanitizeBindingProse } from './swift-api.mjs'
@@ -515,22 +515,25 @@ const exampleLanguages = {
 const guideSidebar = [
   { text: 'Documentation', link: '/guide/' },
   { text: 'Concepts & Host API', link: '/guide/concepts' },
-  { text: 'Host C ABI Reference', link: '/guide/host-abi' },
+  { text: 'Core Functions by Object', link: '/guide/host-abi' },
 ]
 const swiftByName = new Map(swift.map(entry => [entry.name, entry.url]))
 const kotlinByName = new Map(kotlin.map(entry => [entry.name, entry.url]))
+// Each core function's contract is the C reference's: its first paragraph,
+// and a link to the whole (the reference leaves out inline functions).
+for (const operation of hostApi.operations) {
+  const entry = cByName.get(operation.name)
+  operation.summary = (entry?.prose ?? '').split(/\n\s*\n/)[0].replace(/\s+/g, ' ').trim()
+  operation.url = entry?.url
+}
 const { markdown: conceptsPage, hostAbiPage, agentMarkdown: conceptsAgentPage } = renderConceptsPage(hostApi, {
   javascript: jsByName,
   kotlin: kotlinByName,
   swift: swiftByName,
 })
-const { headerPage, specPage } = renderHostSourcePages({
-  headerSource: read(join(root, 'bindings/host/sxml_host.h')),
-  specSource: read(join(root, 'bindings/host/api.xml')),
-})
+const specPage = renderSpecPage(read(join(root, 'bindings/host/api.xml')))
 write('guide/concepts.md', conceptsPage)
 write('guide/host-abi.md', hostAbiPage)
-write('guide/host-header.md', headerPage)
 write('guide/host-spec.md', specPage)
 write('public/api/guides/concepts.md', conceptsAgentPage)
 write('public/api/host.json', read(join(root, 'bindings/host/api.json')))

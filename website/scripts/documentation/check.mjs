@@ -76,7 +76,7 @@ for (const directory of docDirs) {
       if (!linkExists(href)) throw new Error('Missing built page or download ' + href + ' on ' + route)
       if (href.includes('#') && /^\/(?:guide\/|reference\/(?:c|cli|javascript|swift|kotlin)\/)/.test(href)) checkAnchor(href)
     }
-    if (route === '/guide/host-header' || route === '/guide/host-spec') continue
+    if (route === '/guide/host-spec') continue
     if (content.includes('loadSxml')) {
       throw new Error('Broken symbol name loadSxml found on ' + route)
     }

@@ -18,12 +18,6 @@
       <xs:enumeration value="owned"/>
     </xs:restriction>
   </xs:simpleType>
-  <xs:simpleType name="tier">
-    <xs:restriction base="xs:token">
-      <xs:enumeration value="core"/>
-      <xs:enumeration value="c-low-level"/>
-    </xs:restriction>
-  </xs:simpleType>
   <xs:complexType name="rich-text" mixed="true">
     <xs:group ref="h:inline" minOccurs="0" maxOccurs="unbounded"/>
   </xs:complexType>
@@ -49,20 +43,15 @@
         <xs:element ref="headers"/>
         <xs:element ref="objects"/>
         <xs:element ref="types"/>
-        <xs:element ref="operations"/><xs:element ref="core"/>
+        <xs:element ref="core"/>
         <xs:element ref="surface"/>
         <xs:element ref="scenarios"/>
       </xs:sequence>
-      <xs:assert test="count((types/*, operations/operation)/@name) = count(distinct-values((types/*, operations/operation)/@name))"/>
-      <xs:assert test="every $o in objects/object satisfies ($o/@type = types/opaque/@name and (every $op in ($o/@opens, $o/@closes) ! tokenize(.) satisfies $op = operations/operation/@name))"/>
-      <xs:assert test="every $r in operations/operation/@receiver satisfies $r = objects/object/@name"/>
+      <xs:assert test="count(types/*/@name) = count(distinct-values(types/*/@name))"/>
+      <xs:assert test="every $o in objects/object satisfies ($o/@type = core/(handle, counted)/@type and (every $f in ($o/@opens, $o/@closes) ! tokenize(.) satisfies $f = core/function/@name))"/>
       <xs:assert test="every $o in surface/class/@object satisfies $o = objects/object/@name"/>
-      <xs:assert test="every $o in objects/object satisfies $o/@name = surface/class/@object"/>
-      <xs:assert test="every $h in (operations/operation/@header, types/*/@header) satisfies $h = headers/header/@path"/>
-      <xs:assert test="every $e in types/record/field/@enum satisfies $e = types/enum/@name"/>
+      <xs:assert test="every $o in objects/object satisfies $o/@name = surface/class/@object"/><xs:assert test="every $h in types/*/@header satisfies $h = headers/header/@path"/>
       <xs:assert test="count(scenarios/scenario/@id) = count(distinct-values(scenarios/scenario/@id))"/>
-      <xs:assert test="every $c in .//h:code[matches(., '^sxml_host_\w+$')] satisfies $c = (types/*/@name, operations/operation/@name)"/>
-      <xs:assert test="every $s in operations/operation/details/status/@code satisfies $s = types/enum[@name = 'sxml_status']/constant/@name"/>
     <xs:assert test="every $o in core/*/@object satisfies $o = objects/object/@name"/><xs:assert test="every $r in core/(handle, counted)/(@release, @retain) satisfies $r = core/function/@name"/><xs:assert test="every $u in core//@until ! tokenize(string(.)) satisfies ($u = core/function/@name or $u = core/*/field[@crossing = 'callback']/(../@type || '.' || @name))"/><xs:assert test="every $k in core//@kept-by satisfies $k = (core/function/@name, core/handle/@type, '#created')"/><xs:assert test="every $r in core/function/@receiver satisfies $r = core/(handle, counted)/@type"/><xs:assert test="count(core/function/@name) = count(distinct-values(core/function/@name))"/><xs:assert test="count(core/*[not(self::function)]/@type) = count(distinct-values(core/*[not(self::function)]/@type))"/></xs:complexType>
   </xs:element>
   <xs:element name="headers">
@@ -72,14 +61,6 @@
           <xs:complexType>
             <xs:attribute name="path" type="xs:token" use="required"/>
             <xs:attribute name="prefix" type="c-name" use="required"/>
-            <xs:attribute name="scope" default="full">
-              <xs:simpleType>
-                <xs:restriction base="xs:token">
-                  <xs:enumeration value="full"/>
-                  <xs:enumeration value="enums"/>
-                </xs:restriction>
-              </xs:simpleType>
-            </xs:attribute>
           </xs:complexType>
         </xs:element>
       </xs:sequence>
@@ -129,10 +110,7 @@
   <xs:element name="types">
     <xs:complexType>
       <xs:choice maxOccurs="unbounded">
-        <xs:element ref="opaque"/>
-        <xs:element ref="alias"/>
         <xs:element ref="enum"/>
-        <xs:element ref="record"/>
       </xs:choice>
     </xs:complexType>
   </xs:element>
@@ -140,17 +118,6 @@
     <xs:attribute name="name" type="c-name" use="required"/>
     <xs:attribute name="header" type="xs:token"/>
   </xs:attributeGroup>
-  <xs:element name="opaque">
-    <xs:complexType>
-      <xs:attributeGroup ref="declared"/>
-    </xs:complexType>
-  </xs:element>
-  <xs:element name="alias">
-    <xs:complexType>
-      <xs:attributeGroup ref="declared"/>
-      <xs:attribute name="type" type="xs:string" use="required"/>
-    </xs:complexType>
-  </xs:element>
   <xs:element name="enum">
     <xs:complexType>
       <xs:sequence>
@@ -174,82 +141,6 @@
       <xs:attribute name="kotlin-name" type="xs:token"/>
       <xs:attribute name="swift-name" type="xs:token"/>
       <xs:assert test="count(constant/@name) = count(distinct-values(constant/@name))"/>
-    </xs:complexType>
-  </xs:element>
-  <xs:element name="record">
-    <xs:complexType>
-      <xs:sequence>
-        <xs:element name="field" maxOccurs="unbounded">
-          <xs:complexType>
-            <xs:complexContent>
-              <xs:extension base="rich-text">
-                <xs:attribute name="name" type="xs:string" use="required"/>
-                <xs:attribute name="type" type="xs:string" use="required"/>
-                <xs:attribute name="lifetime" type="lifetime"/>
-                <xs:attribute name="enum" type="c-name"/>
-              </xs:extension>
-            </xs:complexContent>
-          </xs:complexType>
-        </xs:element>
-      </xs:sequence>
-      <xs:attributeGroup ref="declared"/>
-      <xs:attribute name="kind" use="required">
-        <xs:simpleType>
-          <xs:restriction base="xs:token">
-            <xs:enumeration value="struct"/>
-            <xs:enumeration value="union"/>
-          </xs:restriction>
-        </xs:simpleType>
-      </xs:attribute>
-    </xs:complexType>
-  </xs:element>
-  <xs:element name="operations">
-    <xs:complexType>
-      <xs:sequence>
-        <xs:element ref="operation" maxOccurs="unbounded"/>
-      </xs:sequence>
-    </xs:complexType>
-  </xs:element>
-  <xs:element name="operation">
-    <xs:complexType>
-      <xs:sequence>
-        <xs:element name="summary" type="rich-text"/>
-        <xs:element name="param" minOccurs="0" maxOccurs="3">
-          <xs:complexType mixed="true">
-            <xs:group ref="h:inline" minOccurs="0" maxOccurs="unbounded"/>
-            <xs:attribute name="name" type="xs:string" use="required"/>
-            <xs:attribute name="type" type="xs:string" use="required"/>
-            <xs:attribute name="direction" default="in">
-              <xs:simpleType>
-                <xs:restriction base="xs:token">
-                  <xs:enumeration value="in"/>
-                  <xs:enumeration value="out"/>
-                </xs:restriction>
-              </xs:simpleType>
-            </xs:attribute>
-            <xs:attribute name="lifetime" type="lifetime" default="for-call"/>
-          </xs:complexType>
-        </xs:element>
-        <xs:element name="details" minOccurs="0">
-          <xs:complexType>
-            <xs:choice maxOccurs="unbounded">
-              <xs:group ref="h:block"/>
-              <xs:element name="status">
-                <xs:complexType mixed="true">
-                  <xs:group ref="h:inline" minOccurs="0" maxOccurs="unbounded"/>
-                  <xs:attribute name="code" type="c-name" use="required"/>
-                </xs:complexType>
-              </xs:element>
-              <xs:element name="note" type="rich-text"/>
-            </xs:choice>
-          </xs:complexType>
-        </xs:element>
-      </xs:sequence>
-      <xs:attributeGroup ref="declared"/>
-      <xs:attribute name="returns" type="xs:string" use="required"/>
-      <xs:attribute name="tier" type="tier" use="required"/>
-      <xs:attribute name="group" type="operation-group"/>
-      <xs:attribute name="receiver" type="xs:NCName"/>
     </xs:complexType>
   </xs:element>
   <!-- The bindings' surface (D341): each class and protocol of the

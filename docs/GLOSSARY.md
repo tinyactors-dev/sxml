@@ -127,7 +127,7 @@ One spelling per concept. Identifiers use these words exactly. Add a term
 | `child_slot` | One place in the content of a schema element role: the roles allowed there, once or any number of times, required or not; the children of an element fill its role's slots in order, as the schema for schema documents allows |
 | `choice_item_type` | An item type matching items of any of its alternatives (`(A \| B)`) |
 | `choice_operand_group` | Operands of which at most one is evaluated (the branches of a conditional), which may each consume a streamed input (XSLT 4.0, 19.8) |
-| `chunk_source` | An iterable of byte or text chunks a JavaScript resolver answers an XML document with (`ChunkSource`), read through the host shim's byte reader as the document is parsed (D294) |
+| `chunk_source` | An iterable of byte or text chunks a JavaScript resolver answers an XML document with (`ChunkSource`), read through core's byte reader as the document is parsed (D294) |
 | `civil_timezone` | The timezone offset in conventional use at a place and time (F&O 4.0, fn:civil-timezone) |
 | `clause_segment` | The FLWOR clauses between two tuple stream clauses, lowered as nested MAP, LET and CONDITIONAL without the tuple stream as a value |
 | `cldr_file` | A CLDR XML file read into a table of its leaf elements by distinguished path, with its aliases (src/cldr_internal.h; D221) |
@@ -428,7 +428,7 @@ One spelling per concept. Identifiers use these words exactly. Add a term
 | `hash_algorithm` | One of the algorithms `fn:hash` names: MD5, SHA-1, SHA-256, BLAKE3, CRC-32 (F&O 4.0, fn:hash) |
 | `hash_index` | An open-addressing table from key hash to entry index, built for an entry block |
 | `highlights_query` | A tree-sitter query (the grammar's `queries/highlights.scm`) whose captures name what each node is for highlighting, such as `keyword` or `function.method` |
-| `host_shim` | The C layer in `bindings/host/` that the JavaScript, Kotlin and Swift bindings share: handles, flat requests, one error per processor, side results and JSON-shaped input, over the public API only, with the resolver as a state and function (D238) |
+| `host_shim` | The C layer in `bindings/host/` that the JavaScript, Kotlin and Swift bindings shared until each called core directly and D343 deleted it: handles, flat requests, one error per processor, side results and JSON-shaped input, over the public API only, with the resolver as a state and function (D238) |
 | `html_element` | An element the XHTML method recognizes as HTML: in the XHTML namespace, or with HTML5 in no namespace with an HTML5 element name |
 | `html_working_tree` | The HTML parser's mutable node table during tree construction (adoption agency, foster parenting), sent to the tree builder once the document ends |
 | `id_table` | The IDs and IDREFs a schema validator has met under one validation root, checked at its end (cvc-id) |
@@ -650,7 +650,7 @@ One spelling per concept. Identifiers use these words exactly. Add a term
 | `output_definition` | The serialization parameters and `build-tree` of one `xsl:output` declaration, named or unnamed (XSLT 4.0, 26.1) |
 | `output_sink` | What receives an `output_chunk` in the JavaScript package (`OutputSink`): a function, or an object with `write` and optionally `close` and `abort` (D294) |
 | `output_stream` | Interface that receives bytes, written in order; a command-line program writes through `sxml_cli_output_stream` |
-| `output_writer` | The host shim's receiver of a processor's serializations a chunk at a time (`sxml_host_output_writer`, `sxml_host_set_output`): output events of bytes, and of the bounds of each serialized result document (D294) |
+| `output_writer` | The host shim's receiver of a processor's serializations a chunk at a time (`sxml_host_output_writer`, `sxml_host_set_output`), until the shim was deleted (D343): output events of bytes, and of the bounds of each serialized result document (D294). The bindings now give core an `sxml_output_stream` |
 | `overriding_declaration` | A child of `xsl:override`: the using package's replacement of a component of the used package (XSLT 4.0, 3.4.5.3) |
 | `package` | An XSLT package: the principal module or the module an `xsl:use-package` read, with the modules it includes and imports; an `xsl:stylesheet` is an implicit package (XSLT 4.0, 3.4; D160) |
 | `package_table` | The packages and component instances of one stylesheet lowering, which binds every reference to a component (D160) |

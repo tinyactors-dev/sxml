@@ -1,7 +1,7 @@
 xquery version "4.0";
 
 (:
- : Lower bindings/host/api.xml (plus optional Clang c-api/1 JSON layout dumps)
+ : Lower bindings/host/api.xml
  : into checked-in artifacts for every host binding:
  :
  :   --param=target=json        -> bindings/host/api.json
@@ -12,7 +12,6 @@ xquery version "4.0";
  : Run via:
  :   sxml xquery --context-item=bindings/host/api.xml \
  :     --param=target=<target> \
- :     [--param=host_described=/path/to/sxml_host.api.json] \
  :     bindings/host/api-generate.xq --method=text
  :)
 
@@ -20,7 +19,6 @@ declare namespace api = "https://www.tinyactors.dev/ns/sxml/api";
 declare namespace local = "https://www.tinyactors.dev/ns/sxml/api/generate";
 
 declare variable $target as xs:string external := "json";
-declare variable $host_described as xs:string external := "";
 
 declare variable $nl as xs:string := "&#10;";
 
@@ -49,17 +47,6 @@ declare function local:ts-string($s as xs:string) as xs:string {
 
 declare function local:swift-string($s as xs:string) as xs:string {
   """" || replace(replace($s, "\\", "\\\\"), """", "\\""") || """"
-};
-
-declare function local:all-layouts($path as xs:string) as map(*)? {
-  if ($path = "") then ()
-  else
-    let $doc := json-doc($path)
-    return map:merge(
-      for $t in $doc?types?*
-      where map:contains($t, "layout")
-      return map:entry(string($t?name), $t?layout)
-    )
 };
 
 declare function local:emit-json($api as element(api:api)) as xs:string {
@@ -103,25 +90,6 @@ declare function local:emit-json($api as element(api:api)) as xs:string {
       map:entry("closes", string($o/@closes)),
       map:entry("outlivedBy", array { tokenize(normalize-space(string($o/@outlived-by)), " ")[. ne ""] }),
       map:entry("summary", normalize-space(string($o)))
-    ))
-  }
-  let $operations := array {
-    for $op in $api/api:operations/api:operation
-    return map:merge((
-      map:entry("name", string($op/@name)),
-      map:entry("returns", string($op/@returns)),
-      map:entry("tier", string($op/@tier)),
-      map:entry("group", string($op/@group)),
-      if ($op/@receiver) then map:entry("receiver", string($op/@receiver)) else (),
-      map:entry("summary", normalize-space(string($op/api:summary))),
-      map:entry("params", array {
-        for $p in $op/api:param
-        return map {
-          "name": string($p/@name),
-          "type": string($p/@type),
-          "direction": string($p/@direction)
-        }
-      })
     ))
   }
   let $scenarios := array {
@@ -200,15 +168,12 @@ declare function local:emit-json($api as element(api:api)) as xs:string {
     ))) else ()
     ))
   }
-  let $layouts := local:all-layouts($host_described)
   let $root := map:merge((
     map:entry("format", "sxml-host-api/1"),
     map:entry("summary", normalize-space(string($api/api:summary))),
     map:entry("constants", $constants),
     map:entry("enums", $enums),
     map:entry("objects", $objects),
-    map:entry("operations", $operations),
-    if (exists($layouts)) then map:entry("layouts", $layouts) else (),
     map:entry("scenarios", $scenarios)
   ))
   return serialize($root, map { "method": "json", "indent": true() }) || $nl

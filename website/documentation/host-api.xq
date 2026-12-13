@@ -23,7 +23,7 @@ map {
     for $e in /api:api/api:types/api:enum
     return map {
       "name": string($e/@name),
-      "header": string(($e/@header, "bindings/host/sxml_host.h")[1]),
+      "header": string($e/@header),
       "stripPrefix": string($e/@strip-prefix),
       "title": string($e/@title),
       "note": string($e/@note),
@@ -44,38 +44,21 @@ map {
       }
     }
   },
-  "records": array {
-    for $r in /api:api/api:types/api:record
-    return map {
-      "name": string($r/@name),
-      "summary": normalize-space(string($r/api:summary)),
-      "fields": array {
-        for $f in $r/api:field
-        return map {
-          "name": string($f/@name),
-          "type": string($f/@type),
-          "summary": normalize-space(string($f))
-        }
-      }
-    }
-  },
   "operations": array {
-    for $op in /api:api/api:operations/api:operation
+    (: Every core function, by the object it acts on; build.mjs adds each
+       one's contract from the C reference. :)
+    for $f in /api:api/api:core/api:function
     return map {
-      "name": string($op/@name),
-      "returns": string($op/@returns),
-      "tier": string($op/@tier),
-      "group": string($op/@group),
-      "receiver": string($op/@receiver),
-      "summary": normalize-space(string($op/api:summary)),
-      "details": array { $op/api:details/* ! normalize-space(string(.)) },
+      "name": string($f/@name),
+      "returns": string($f/@returns),
+      "group": string($f/@group),
+      "receiver": string($f/@object),
       "params": array {
-        for $p in $op/api:param
+        for $p in $f/api:param
         return map {
           "name": string($p/@name),
-          "type": string($p/@type),
-          "direction": string($p/@direction),
-          "summary": normalize-space(string($p))
+          "type": string($p/@c-type),
+          "direction": if ($p/@crossing = "out") then "out" else "in"
         }
       }
     }

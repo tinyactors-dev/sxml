@@ -142,9 +142,9 @@ if(SXML_BUILD_APPS)
     add_subdirectory(apps)
 endif()
 
-# The host shim (D238) under the bindings, in every build; before the
-# JavaScript package, whose modules link its sources, and after tests/,
-# whose host_shim test links it.
+# What the bindings share (api.xml, D342): sxml_call, which the JavaScript
+# package links, and the checks of api.xml; after tests/, whose call test
+# links sxml_call.
 add_subdirectory(bindings/host)
 
 # The JavaScript package (D10, D138): the export files in every build,

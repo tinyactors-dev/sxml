@@ -52,11 +52,9 @@ try {
   // 1. Validate bindings/host/api.xml against bindings/host/api.xsd.
   run(sxmlBin, ['validate', '--schema=bindings/host/api.xsd', 'bindings/host/api.xml']);
 
-  // 2. Describe bindings/host/sxml_host.h and the re-exported enum headers
-  //    via Clang AST + probes.
+  // 2. Describe the headers of the shared enums via Clang AST + probes.
   const describeScript = join(scriptDir, 'api-describe.mjs');
   const describeSpecs = [
-    { out: 'sxml_host.api.json', args: ['bindings/host/sxml_host.h', 'sxml_host_', 'include', '--layouts'] },
     { out: 'status.h.json', args: ['include/sxml/status.h', 'sxml_', 'include'] },
     { out: 'processor.h.json', args: ['include/sxml/processor.h', 'sxml_', 'include'] },
     { out: 'xslt.h.json', args: ['include/sxml/xslt.h', 'sxml_', 'include'] },
@@ -76,7 +74,6 @@ try {
 
   // 3. Lint bindings/host/api.xml against the Clang descriptions.
   const describedParam = [
-    jsonPaths['sxml_host.api.json'],
     jsonPaths['status.h.json'],
     jsonPaths['processor.h.json'],
     jsonPaths['xslt.h.json'],
@@ -118,7 +115,7 @@ try {
     {
       name: 'json',
       path: 'bindings/host/api.json',
-      extra: [`--param=host_described=${jsonPaths['sxml_host.api.json']}`],
+      extra: [],
     },
     {
       name: 'typescript',

@@ -333,7 +333,7 @@ sxml bundle --name=orders --base-uri=urn:orders/ --entrypoint=main.xq --exi \
 SXML_BE_SXML=1 ./orders-full xpath '20 + 22'
 ```
 
-### Host shim & bindings (`bindings/host/`, JS/WASM, Swift, Kotlin)
+### Bindings (`bindings/host/api.xml`, JS/WASM, Swift, Kotlin)
 
 - Stateless `Sxml.inspectBundle(bytes)` -> `BundleInfo`
 - `Bundle` handle (`Sxml.openBundle(bytes)` / `processor.openBundle(bytes)`)

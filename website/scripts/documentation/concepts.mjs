@@ -10,29 +10,26 @@ const escapeHtml = text =>
     .replaceAll('}', '&#125;')
 
 const GROUP_META = [
-  { id: 'lifecycle', title: 'Processor lifecycle & errors', lede: 'Create and destroy processors, query linked optional features, and inspect flat error records.' },
-  { id: 'values', title: 'Values, parsing & serialization', lede: 'Parse XML into owned document nodes, construct validated strings, release values, and serialize.' },
+  { id: 'lifecycle', title: 'Processor lifecycle', lede: 'Create and destroy processors and query linked optional features.' },
+  { id: 'values', title: 'Values, parsing & serialization', lede: 'Parse XML into owned document nodes, make and read items and sequences, release values, and serialize.' },
   { id: 'xpath', title: 'XPath 4.0', lede: 'Compile an expression once with static namespaces and external variable declarations, then evaluate repeatedly.' },
   { id: 'xquery', title: 'XQuery 4.0 & Update', lede: 'Compile main modules, import libraries through the resolver, run queries or updates, and serialize with prolog declarations.' },
   { id: 'xslt', title: 'XSLT 4.0', lede: 'Compile stylesheets with static parameters and run apply-templates, call-template, or call-function transformations.' },
-  { id: 'xsd', title: 'XSD 1.1 validation', lede: 'Compile one or more schema documents into a reusable schema handle and validate nodes or raw XML text.' },
-  { id: 'schematron', title: 'ISO Schematron', lede: 'Compile phase-selected rule sets, inspect metadata, and validate documents into structured JSON findings.' },
+  { id: 'xsd', title: 'XSD 1.1 validation', lede: 'Compile one or more schema documents into a reusable schema handle and validate nodes or XML text.' },
+  { id: 'schematron', title: 'ISO Schematron', lede: 'Compile phase-selected rule sets, inspect metadata, and validate documents into reports.' },
   { id: 'exi', title: 'EXI 1.0 binary XML', lede: 'Encode trees as compact EXI streams and decode EXI streams back into document nodes.' },
-  { id: 'bundles', title: 'Application bundles (.fast)', lede: 'Inspect, open, mount, write, and execute portable precompiled .fast application bundles.' },
-  { id: 'streaming', title: 'Chunked streaming I/O', lede: 'Install chunked output writers and incremental byte readers without buffering whole documents.' },
-  { id: 'memory', title: 'Low-level counting allocator', lede: 'Allocate and release scratch or resolver-response buffers tracked by the processor leak counter.' },
+  { id: 'bundles', title: 'Application bundles (.fast)', lede: 'Inspect, open, write, and run portable precompiled .fast application bundles.' },
+  { id: 'memory', title: 'Memory', lede: 'Allocators, counting allocators, arenas and output buffers.' },
 ]
 
 function renderOwnershipDiagram(hostApi) {
   const compiledHandles = hostApi.objects.filter(o => o.phase === 'build-time')
-  const coreCount = hostApi.operations.filter(op => op.tier === 'core').length
-  const lowCount = hostApi.operations.length - coreCount
   const boxWidth = Math.floor((756 - (compiledHandles.length - 1) * 11) / Math.max(1, compiledHandles.length))
   const step = boxWidth + 11
 
   const compiledBoxes = compiledHandles.map((obj, i) => {
     const x = 22 + i * step
-    const sub = obj.subtitle || obj.type.replace('sxml_host_', '')
+    const sub = obj.subtitle || obj.type.replace('sxml_', '')
     return [
       `<rect x="${x}" y="264" width="${boxWidth}" height="62" rx="7" class="ad-node ad-node--slate"/>`,
       `<text x="${x + 12}" y="285" class="ad-title">${escapeHtml(titleCase(obj.name))}</text>`,
@@ -42,20 +39,20 @@ function renderOwnershipDiagram(hostApi) {
   }).join('\n    ')
 
   return `<figure class="api-diagram" aria-label="SXML handle ownership and lifecycle graph">
-  <figcaption class="api-diagram__cap">Handle ownership and lifetimes across every binding (${hostApi.objects.length} handles · ${coreCount} core / ${lowCount} low-level ops). Every processor-owned handle must be released before its Processor; opened Bundles can be mounted or run across processors.</figcaption>
+  <figcaption class="api-diagram__cap">Handle ownership and lifetimes across every binding (${hostApi.objects.length} handles · ${hostApi.operations.length} core functions). Every processor-owned handle must be released before its Processor; opened Bundles can be mounted or run across processors.</figcaption>
   <svg class="api-diagram__svg" viewBox="0 0 800 346" role="img" aria-label="Processor outlives Value and five compiled program handles: Expression, Query, Stylesheet, Schema, and Schematron. Bundle archives mount onto or run on a Processor. Synchronous Resolver and Streaming callbacks attach to Processor.">
     <rect x="8" y="8" width="784" height="106" rx="10" class="ad-zone ad-zone--run"/>
     <text x="22" y="26" class="ad-zone-lbl ad-zone-lbl--pine">ROOT RUNTIME HANDLE · ONE THREAD AT A TIME (SERIALIZED)</text>
     <rect x="22" y="36" width="468" height="64" rx="8" class="ad-node ad-node--pine"/>
     <text x="36" y="57" class="ad-title">Processor</text>
     <text x="476" y="56" text-anchor="end" class="ad-edge-lbl">serialized · leak-counted</text>
-    <text x="36" y="75" class="ad-sub">sxml_host_processor · allocator, name pool, features, scratch</text>
-    <text x="36" y="91" class="ad-sub">processor_create → processor_destroy (0 live leaks)</text>
+    <text x="36" y="75" class="ad-sub">sxml_processor · allocator, name pool, item heap, features</text>
+    <text x="36" y="91" class="ad-sub">sxml_processor_create → sxml_processor_destroy</text>
     <rect x="520" y="36" width="258" height="64" rx="8" class="ad-node ad-node--amber"/>
     <text x="534" y="57" class="ad-title">Host callbacks</text>
     <text x="764" y="56" text-anchor="end" class="ad-edge-lbl">non-reentrant</text>
     <text x="534" y="75" class="ad-sub">Resolver (16 resource kinds)</text>
-    <text x="534" y="91" class="ad-sub">Output writer &amp; byte reader</text>
+    <text x="534" y="91" class="ad-sub">Output stream &amp; byte reader</text>
     <path d="M490 68 H513" class="ad-arrow ad-arrow--amber"/>
     <polygon points="513,64 520,68 513,72" class="ad-head ad-head--amber"/>
     <path d="M256 100 V131" class="ad-arrow ad-arrow--pine"/>
@@ -64,13 +61,13 @@ function renderOwnershipDiagram(hostApi) {
     <rect x="8" y="138" width="784" height="64" rx="10" class="ad-zone ad-zone--val"/>
     <rect x="22" y="146" width="468" height="48" rx="7" class="ad-node ad-node--session"/>
     <text x="36" y="166" class="ad-title">Value</text>
-    <text x="90" y="166" class="ad-sub">sxml_host_value</text>
-    <text x="476" y="166" text-anchor="end" class="ad-edge-lbl">value_release</text>
+    <text x="90" y="166" class="ad-sub">sxml_sequence</text>
+    <text x="476" y="166" text-anchor="end" class="ad-edge-lbl">sequence_release</text>
     <text x="36" y="184" class="ad-sub">Owned XDM 4.0 document, node, atomic, map, array, or sequence</text>
     <rect x="504" y="146" width="274" height="48" rx="7" class="ad-node ad-node--session"/>
     <text x="518" y="166" class="ad-title">Bundle</text>
-    <text x="580" y="166" class="ad-sub">sxml_host_bundle</text>
-    <text x="764" y="166" text-anchor="end" class="ad-edge-lbl">bundle_close</text>
+    <text x="580" y="166" class="ad-sub">sxml_bundle</text>
+    <text x="764" y="166" text-anchor="end" class="ad-edge-lbl">bundle_destroy</text>
     <text x="518" y="184" class="ad-sub">Portable .fast archive · mount or run</text>
     <path d="M256 202 V231" class="ad-arrow ad-arrow--pine ad-arrow--dash"/>
     <polygon points="252,230 256,237 260,230" class="ad-head ad-head--pine"/>
@@ -87,8 +84,6 @@ function renderObjectCards(hostApi) {
     const myOps = hostApi.operations.filter(
       op => op.receiver === obj.name || obj.opens.includes(op.name),
     )
-    const coreOps = myOps.filter(op => op.tier === 'core').length
-    const lowOps = myOps.length - coreOps
     const phaseLabel = obj.phase === 'build-time' ? 'compiled' : 'runtime'
     const opensPreview = obj.opens.length <= 2
       ? obj.opens.map(fn => `<a href="/guide/host-abi#op-${escapeHtml(fn)}"><code>${escapeHtml(fn)}</code></a>`).join(', ')
@@ -101,7 +96,7 @@ function renderObjectCards(hostApi) {
       <span class="api-thread-pill api-thread-pill--${escapeHtml(obj.threading)}">${escapeHtml(obj.threading)}</span>
     </div>
   </header>
-  <p class="api-obj-card__type"><code>${escapeHtml(obj.type)}</code> · <span>${coreOps} core</span>${lowOps > 0 ? ` · <span>${lowOps} low-level</span>` : ''}</p>
+  <p class="api-obj-card__type"><code>${escapeHtml(obj.type)}</code> · <span>${myOps.length} functions</span></p>
   <p class="api-obj-card__desc">${escapeHtml(obj.summary)}</p>
   <p class="api-obj-card__life">${opensPreview} <span>→</span> <a href="/guide/host-abi#op-${escapeHtml(obj.closes)}"><code>${escapeHtml(obj.closes)}</code></a></p>
 </article>`
@@ -121,10 +116,10 @@ function renderBindingTable(hostApi, bindingMaps = {}) {
     return `<tr><td><strong>${escapeHtml(titleCase(obj.name))}</strong></td><td><code>${escapeHtml(obj.type)}</code></td><td>${linkOf('javascript', obj.jsName)}</td><td>${linkOf('kotlin', obj.kotlinName)}</td><td>${linkOf('swift', obj.swiftName)}</td><td>${escapeHtml(obj.summary)}</td></tr>`
   })
   const extraRows = [
-    `<tr><td><strong>Resolver</strong></td><td><code>sxml_host_resolve_function</code></td><td>${linkOf('javascript', 'Resolver')}</td><td>${linkOf('kotlin', 'Resolver')}</td><td>${linkOf('swift', 'Resolver')}</td><td>Synchronous callback for 16 resource kinds</td></tr>`,
-    `<tr><td><strong>Side results</strong></td><td><code>sxml_host_side_result_list</code></td><td>${linkOf('javascript', 'UpdateSink')} · ${linkOf('javascript', 'Message')}</td><td>${linkOf('kotlin', 'UpdateSink')} · ${linkOf('kotlin', 'Message')}</td><td>${linkOf('swift', 'UpdateSink')} · ${linkOf('swift', 'Message')}</td><td>Secondary documents, updates, messages, and reports</td></tr>`,
+    `<tr><td><strong>Resolver</strong></td><td><code>sxml_resource_resolver</code></td><td>${linkOf('javascript', 'Resolver')}</td><td>${linkOf('kotlin', 'Resolver')}</td><td>${linkOf('swift', 'Resolver')}</td><td>Synchronous callback for 16 resource kinds</td></tr>`,
+    `<tr><td><strong>Sinks</strong></td><td><code>sxml_xquery_update_sink</code>, <code>sxml_trace_sink</code></td><td>${linkOf('javascript', 'UpdateSink')} · ${linkOf('javascript', 'Message')}</td><td>${linkOf('kotlin', 'UpdateSink')} · ${linkOf('kotlin', 'Message')}</td><td>${linkOf('swift', 'UpdateSink')} · ${linkOf('swift', 'Message')}</td><td>Secondary documents, updates, messages, and reports</td></tr>`,
   ]
-  return `<table class="api-table"><thead><tr><th>Concept</th><th>C host (<code>sxml_host.h</code>)</th><th>JavaScript</th><th>Kotlin</th><th>Swift</th><th>Responsibility</th></tr></thead><tbody>\n${[...handleRows, ...extraRows].join('\n')}\n</tbody></table>`
+  return `<table class="api-table"><thead><tr><th>Concept</th><th>C (<code>include/sxml/</code>)</th><th>JavaScript</th><th>Kotlin</th><th>Swift</th><th>Responsibility</th></tr></thead><tbody>\n${[...handleRows, ...extraRows].join('\n')}\n</tbody></table>`
 }
 
 function renderLifetimeLegend() {
@@ -151,11 +146,11 @@ function renderLifetimeLegend() {
       </div>
       <div>
         <dt><code>until-next-processor-call</code></dt>
-        <dd>Borrowed view into processor scratch (<code>sxml_host_error_of</code>, <code>sxml_host_output_of</code>, side-result text views); invalidated by the next call on that processor.</dd>
+        <dd>Borrowed view into memory a call fills (an <code>sxml_error_record</code>'s description, an <code>sxml_output_buffer</code>'s bytes); invalidated by the next call that writes it.</dd>
       </div>
       <div>
         <dt><code>for-owner-life</code></dt>
-        <dd>Borrowed view valid while its owning compiled handle stays alive (such as <code>sxml_host_schematron_describe</code>).</dd>
+        <dd>Borrowed view valid while its owning compiled handle stays alive (such as <code>sxml_schematron_describe</code>).</dd>
       </div>
       <div>
         <dt><code>for-call</code></dt>
@@ -179,33 +174,20 @@ function renderOperationGroups(hostApi) {
     if (!ops || ops.length === 0) continue
     const cards = ops.map(op => {
       const sig = `${op.returns} ${op.name}(${op.params.map(p => `${p.type} ${p.name}`).join(', ')})`
-      const detailsHtml = op.details.length > 0
-        ? op.details.map(d => `<p class="api-op-card__detail">${escapeHtml(d)}</p>`).join('')
-        : ''
-      const paramsHtml = op.params.length > 0
-        ? `<dl class="api-op-card__params">${op.params.map(p => {
-          const recordName = p.type.match(/\bsxml_host_[a-z_]+\b/)?.[0]
-          const isRecord = recordName && hostApi.records.some(r => r.name === recordName)
-          const typeHtml = isRecord
-            ? `<a href="#struct-${escapeHtml(recordName)}"><code>${escapeHtml(p.type)}</code></a>`
-            : `<code>${escapeHtml(p.type)}</code>`
-          return `<div><dt><code>${escapeHtml(p.name)}</code> ${typeHtml}</dt><dd>${escapeHtml(p.summary)}</dd></div>`
-        }).join('')}</dl>`
-        : ''
-      const receiverPill = op.receiver
+      const pills = op.receiver
         ? `<a class="api-thread-pill api-thread-pill--receiver" href="/guide/concepts#obj-${escapeHtml(op.receiver)}">${escapeHtml(op.receiver)}</a>`
         : ''
-      const pills = [receiverPill, `<span class="api-thread-pill api-thread-pill--${op.tier === 'core' ? 'core' : 'low'}">${escapeHtml(op.tier)}</span>`].filter(Boolean).join('')
+      const heading = op.url
+        ? `<a href="${escapeHtml(op.url)}"><code>${escapeHtml(op.name)}</code></a>`
+        : `<code>${escapeHtml(op.name)}</code>`
       const lines = [
         `<article class="api-op-card" id="op-${escapeHtml(op.name)}">`,
         `  <header class="api-op-card__head">`,
-        `    <h4><code>${escapeHtml(op.name)}</code></h4>`,
+        `    <h4>${heading}</h4>`,
         `    <div class="api-pill-row">${pills}</div>`,
         `  </header>`,
         `  <p class="api-op-card__summary">${escapeHtml(op.summary)}</p>`,
         `  <pre class="api-op-card__sig"><code>${escapeHtml(sig)}</code></pre>`,
-        ...(paramsHtml ? [`  ${paramsHtml}`] : []),
-        ...(detailsHtml ? [`  ${detailsHtml}`] : []),
         `</article>`,
       ]
       return lines.join('\n')
@@ -260,55 +242,23 @@ function renderScenarios(hostApi) {
   ].join('\n')
 }
 
-function renderRecords(hostApi) {
-  return hostApi.records.map(rec => {
-    const rows = rec.fields.map(f =>
-      `| \`${f.name}\` | \`${f.type.replaceAll('|', '\\|')}\` | ${f.summary.replaceAll('|', '\\|')} |`,
-    )
-    return [
-      `### \`${rec.name}\` {#struct-${rec.name}}`,
-      '',
-      rec.summary || `Host ABI struct \`${rec.name}\`.`,
-      '',
-      '| Field | C type | Meaning |',
-      '| --- | --- | --- |',
-      ...rows,
-    ].join('\n')
-  }).join('\n\n')
-}
-
-export function renderHostSourcePages({ headerSource, specSource }) {
+export function renderSpecPage(specSource) {
   const tick = String.fromCharCode(96)
   const fence = tick.repeat(3)
-  const headerPage = [
-    '---',
-    'aside: false',
-    '---',
-    '',
-    '# Host C Header (`sxml_host.h`)',
-    '',
-    'Complete source of `bindings/host/sxml_host.h`, browsable directly on-site. Return to [Concepts](/guide/concepts), [Host C ABI reference](/guide/host-abi), or inspect the [Host API XML spec](/guide/host-spec) and [machine-readable JSON](/api/host.json).',
-    '',
-    `${fence}c`,
-    headerSource.trimEnd(),
-    fence,
-    '',
-  ].join('\n')
-  const specPage = [
+  return [
     '---',
     'aside: false',
     '---',
     '',
     '# Host API Specification (`api.xml`)',
     '',
-    'Canonical XML specification (`bindings/host/api.xml`) checked against the C headers on every build and used to generate TypeScript, Kotlin, and Swift bindings. Return to [Concepts](/guide/concepts), [Host C ABI reference](/guide/host-abi), or inspect [`sxml_host.h`](/guide/host-header) and [machine-readable JSON](/api/host.json).',
+    'Canonical XML specification (`bindings/host/api.xml`) checked against the C headers on every build and used to generate the TypeScript, Kotlin and Swift bindings and `sxml_call`. Return to [Concepts](/guide/concepts), the [core function reference](/guide/host-abi), or the [machine-readable JSON](/api/host.json).',
     '',
     `${fence}xml`,
     specSource.trimEnd(),
     fence,
     '',
   ].join('\n')
-  return { headerPage, specPage }
 }
 
 export function renderConceptsPage(hostApi, bindingMaps = {}) {
@@ -317,13 +267,13 @@ export function renderConceptsPage(hostApi, bindingMaps = {}) {
   const markdown = [
     '# Concepts & Host API',
     '',
-    `Every binding of \`sxml\` — JavaScript/WebAssembly, Kotlin/JVM, Swift, and custom C hosts — exposes the same ${handleCount} handles, synchronous resolver and streaming hooks, side-result pipeline, and ${hostApi.enums.length} shared enumerations. This page is generated directly from [\`bindings/host/api.xml\`](/guide/host-spec), which is checked against [\`bindings/host/sxml_host.h\`](/guide/host-header) on every build.`,
+    `Every binding of \`sxml\` — JavaScript/WebAssembly, Kotlin/JVM, Swift, and C programs — calls the same public C API and exposes the same ${handleCount} handles, synchronous resolver and streaming hooks, and ${hostApi.enums.length} shared enumerations. This page is generated directly from [\`bindings/host/api.xml\`](/guide/host-spec), which is checked against \`include/sxml/*.h\` on every build.`,
     '',
-    'Browse on-site: [Public C API](/reference/c/) · [JavaScript API](/reference/javascript/) · [Swift API](/reference/swift/) · [Kotlin API](/reference/kotlin/) · [Host C ABI operations & structs](/guide/host-abi) · [Host C header](/guide/host-header) · [Host XML spec](/guide/host-spec) · [JSON](/api/host.json)',
+    'Browse on-site: [Public C API](/reference/c/) · [JavaScript API](/reference/javascript/) · [Swift API](/reference/swift/) · [Kotlin API](/reference/kotlin/) · [Core functions by object](/guide/host-abi) · [Host XML spec](/guide/host-spec) · [JSON](/api/host.json)',
     '',
     '## Handles & ownership {#objects}',
     '',
-    'A `Processor` is the root runtime handle. It owns the counting allocator, name pool, item heap, enabled optional features, and last error and output buffers. Every `Value` and compiled program handle belongs to one `Processor` and must be released before the processor is destroyed. A `Bundle` holds an opened `.fast` archive and can be mounted on or executed by any `Processor`.',
+    'A `Processor` is the root runtime handle. It owns the allocator, name pool, item heap, type registry, enabled optional features and resource resolver. Every `Value` and compiled program handle belongs to one `Processor` and must be released before the processor is destroyed. A `Bundle` holds an opened `.fast` archive and can be mounted on or executed by any `Processor`.',
     '',
     renderOwnershipDiagram(hostApi),
     '',
@@ -331,7 +281,7 @@ export function renderConceptsPage(hostApi, bindingMaps = {}) {
     '',
     '## Threading & lifetimes {#lifetimes}',
     '',
-    'The host contract separates ownership from temporary scratch views so bindings can bridge C without unnecessary copies while guaranteeing deterministic cleanup (verified by `sxml_host_processor_destroy` returning `0` live allocations).',
+    'The C API separates ownership from temporary views so bindings can bridge C without unnecessary copies while guaranteeing deterministic cleanup (each binding\'s tests check that a counting allocator ends with `0` live allocations).',
     '',
     renderLifetimeLegend(),
     '',
@@ -343,7 +293,7 @@ export function renderConceptsPage(hostApi, bindingMaps = {}) {
     '',
     '## Shared enumerations {#enums}',
     '',
-    `All ${hostApi.enums.length} enumerations are defined once in [\`bindings/host/api.xml\`](/guide/host-spec), checked against \`include/sxml/*.h\` and [\`bindings/host/sxml_host.h\`](/guide/host-header), and generated into TypeScript (\`generated.ts\`), Kotlin (\`Generated.kt\`), and Swift (\`Generated.swift\`).`,
+    `All ${hostApi.enums.length} enumerations are defined once in [\`bindings/host/api.xml\`](/guide/host-spec), checked against \`include/sxml/*.h\`, and generated into TypeScript (\`generated.ts\`), Kotlin (\`Generated.kt\`), and Swift (\`Generated.swift\`).`,
     '',
     renderEnums(hostApi),
     '',
@@ -353,28 +303,22 @@ export function renderConceptsPage(hostApi, bindingMaps = {}) {
     '',
     renderScenarios(hostApi),
     '',
-    '## Host C ABI reference {#host-abi}',
+    '## Core functions {#host-abi}',
     '',
-    `Looking to write a new language binding or call \`sxml_host.h\` directly? Read the complete [${hostApi.operations.length} host operations and ${hostApi.records.length} structs](/guide/host-abi), or browse [\`sxml_host.h\`](/guide/host-header) and [\`api.xml\`](/guide/host-spec).`,
+    `Looking to write a new language binding or call the C API directly? Read the [${hostApi.operations.length} core functions by object and group](/guide/host-abi), the [public C API reference](/reference/c/), or [\`api.xml\`](/guide/host-spec).`,
     '',
   ].join('\n')
 
   const hostAbiPage = [
-    '# Host C ABI Reference',
+    '# Core Functions by Object',
     '',
-    `Complete operation and struct reference for [\`bindings/host/sxml_host.h\`](/guide/host-header), generated from [\`bindings/host/api.xml\`](/guide/host-spec). Return to [Concepts & Host API](/guide/concepts) for the ownership diagram, threading rules, cross-binding map, and shared enumerations.`,
+    `Every function of the public C API (\`include/sxml/*.h\`), grouped as [\`bindings/host/api.xml\`](/guide/host-spec) groups them and tagged with the object it acts on. Each name links to its full contract in the [C reference](/reference/c/). Return to [Concepts & Host API](/guide/concepts) for the ownership diagram, threading rules, cross-binding map, and shared enumerations.`,
     '',
-    '## Host operations {#operations}',
+    '## Functions {#operations}',
     '',
-    `${hostApi.operations.length} operations across ${GROUP_META.length} functional groups. Click any struct type in a parameter list to jump to its field table below.`,
+    `${hostApi.operations.length} functions across ${GROUP_META.filter(g => hostApi.operations.some(op => op.group === g.id)).length} functional groups.`,
     '',
     renderOperationGroups(hostApi),
-    '',
-    '## Host structs {#structs}',
-    '',
-    `${hostApi.records.length} request, configuration, and result structs from [\`bindings/host/sxml_host.h\`](/guide/host-header) with every field documented.`,
-    '',
-    renderRecords(hostApi),
     '',
   ].join('\n')
 
@@ -389,7 +333,7 @@ export function renderConceptsPage(hostApi, bindingMaps = {}) {
     '',
     '## Operations',
     '',
-    ...hostApi.operations.map(op => `- \`${op.name}\` [${op.group}, ${op.tier}${op.receiver ? ', receiver=' + op.receiver : ''}]: ${op.summary}`),
+    ...hostApi.operations.map(op => `- \`${op.name}\` [${op.group}${op.receiver ? ', object=' + op.receiver : ''}]: ${op.summary}`),
     '',
     '## Enumerations',
     '',

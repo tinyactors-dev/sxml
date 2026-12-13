@@ -11,7 +11,7 @@ data class ExiPreserve(
 
 /**
  * Options shared by [Processor.encodeExi] and [Processor.parseExi]
- * (`sxml_host_exi_options` in bindings/host/sxml_host.h).
+ * (`sxml_exi_options` in include/sxml/exi.h).
  * [ExiAlignment] is generated in Generated.kt.
  */
 data class ExiOptions(
