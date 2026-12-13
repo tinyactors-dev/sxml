@@ -7,8 +7,8 @@
 // a public member of a surface class the surface does not list.
 //
 // Usage: node bindings/host/check-surface.mjs --sxml=SXML --swift-symbols=FILE
-// Exits 77 (ctest's skip) when the website's packages (TypeScript) are not
-// installed.
+// Fails when the website's packages (TypeScript) are not installed: with no
+// CI, a check that cannot run must fail, not skip.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -32,8 +32,8 @@ for (const argument of process.argv.slice(2)) {
   }
 }
 if (!existsSync(join(root, 'website/node_modules/typescript'))) {
-  console.log('check-surface skipped: the website packages are not installed (npm ci in website/)');
-  process.exit(77);
+  console.error('check-surface: the website packages are not installed, so the JavaScript and Kotlin surfaces cannot be read (npm ci in website/)');
+  process.exit(1);
 }
 if (!existsSync(sxml) || !existsSync(swiftSymbols)) {
   console.error('check-surface: --sxml and --swift-symbols must name existing files');

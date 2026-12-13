@@ -86,6 +86,11 @@ if(sxml_swift_driver STREQUAL "" OR NOT EXISTS "${sxml_swift_driver}")
     add_test(NAME swift/linux
         COMMAND sh -c "echo 'swift/linux: skipped, no Swift toolchain found (set SXML_SWIFT or put swift on PATH)'; exit 77")
     set_tests_properties(swift/linux PROPERTIES SKIP_RETURN_CODE 77 LABELS bindings)
+    # The surface check needs Swift's symbol graph. It fails rather than
+    # skips or goes missing: with no CI, a check that cannot run must say so.
+    add_test(NAME host_surface_check
+        COMMAND sh -c "echo 'host_surface_check: no Swift toolchain found, so the bindings surface cannot be checked (set SXML_SWIFT or put swift on PATH)' >&2; exit 1")
+    set_tests_properties(host_surface_check PROPERTIES LABELS bindings)
     return()
 endif()
 
@@ -110,15 +115,18 @@ set_tests_properties(swift/linux PROPERTIES
 
 # The bindings' surface (D341): Swift's symbol graph of this package, then
 # bindings/host/check-surface.mjs compares the three bindings with
-# bindings/host/api.xml's surface.
-if(SXML_NODE_EXECUTABLE AND TARGET sxml_cli)
+# bindings/host/api.xml's surface. Without Node it fails, as without Swift.
+if(NOT SXML_NODE_EXECUTABLE OR NOT TARGET sxml_cli)
+    add_test(NAME host_surface_check
+        COMMAND sh -c "echo 'host_surface_check: needs node and the sxml command line tool' >&2; exit 1")
+    set_tests_properties(host_surface_check PROPERTIES LABELS bindings)
+else()
     add_test(NAME host_surface_check
         COMMAND sh -c "\"$0\" package --package-path \"$1\" --scratch-path \"$2\" dump-symbol-graph --minimum-access-level public >/dev/null && exec \"$3\" \"$1/bindings/host/check-surface.mjs\" \"--sxml=$4\" \"--swift-symbols=$2/out/symbolgraph/Sxml.symbols.json\""
             "${sxml_swift_driver}" "${PROJECT_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/swiftpm-symbols"
             "${SXML_NODE_EXECUTABLE}" "$<TARGET_FILE:sxml_cli>")
     set_tests_properties(host_surface_check PROPERTIES
         LABELS bindings
-        SKIP_RETURN_CODE 77
         TIMEOUT 900
         ENVIRONMENT "SXML_HOST_LIBRARY_PATH=${sxml_swift_library_directory}")
 endif()
